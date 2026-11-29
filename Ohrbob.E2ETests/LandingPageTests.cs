@@ -158,6 +158,52 @@ public class LandingPageTests : E2EPageTest
     }
 
     [Test]
+    public async Task LandingPage_DecorativeSquaresSlideIntoPlace()
+    {
+        _factory.CreateClient();
+        await Page.GotoAsync(_factory.ServerAddress);
+
+        // Both squares enter once over 1.5 s: the violet one from above, the
+        // grey one from below, ending exactly at their resting positions.
+        var metrics = await Page.EvaluateAsync<double[]>(@"() => {
+            const violet = document.querySelector('.landing-square--violet');
+            const grey = document.querySelector('.landing-square--yellow');
+            const pairs = [violet, grey].map(el => el.getAnimations()[0]);
+            const durations = pairs.map(anim => anim.effect.getTiming().duration / 1000);
+
+            pairs.forEach(anim => { anim.pause(); anim.currentTime = 0; });
+            const starts = [violet.getBoundingClientRect().top, grey.getBoundingClientRect().top];
+            pairs.forEach(anim => { anim.currentTime = 1500; });
+            const ends = [violet.getBoundingClientRect().top, grey.getBoundingClientRect().top];
+
+            return [...durations, ...starts, ...ends];
+        }");
+
+        Assert.That(metrics[0], Is.EqualTo(1.5).Within(0.01), "the violet square animates for 1.5 s");
+        Assert.That(metrics[1], Is.EqualTo(1.5).Within(0.01), "the grey square animates for 1.5 s");
+        Assert.That(metrics[2], Is.LessThan(metrics[4] - 100), "the violet square slides in from the top");
+        Assert.That(metrics[3], Is.GreaterThan(metrics[5] + 100), "the grey square slides in from the bottom");
+    }
+
+    [Test]
+    public async Task LandingPage_HeroLinesDoNotCollide()
+    {
+        _factory.CreateClient();
+        await Page.GotoAsync(_factory.ServerAddress);
+
+        // Descenders of one line must not touch the ascenders of the next
+        // ("podcasts" over "love"), so the display line-height stays above 1.
+        var metrics = await Page.EvaluateAsync<double[]>(
+            @"() => {
+                const style = getComputedStyle(document.querySelector('.landing-title'));
+                return [parseFloat(style.fontSize), parseFloat(style.lineHeight)];
+            }");
+
+        Assert.That(metrics[1] / metrics[0], Is.GreaterThanOrEqualTo(1.05),
+            "the hero headline needs breathing room between its lines");
+    }
+
+    [Test]
     public async Task LandingPage_UsesOneCentredContentColumn()
     {
         _factory.CreateClient();

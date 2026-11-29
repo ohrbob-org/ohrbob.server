@@ -1098,6 +1098,17 @@ body.with-player .app-toast-container {
     display: block;
 }
 
+/* The two squares enter the hero once, sliding in from the top and the bottom. */
+@keyframes landing-square-from-top {
+    from { transform: translateY(calc(-100% - 40vh)); }
+    to { transform: translateY(0); }
+}
+
+@keyframes landing-square-from-bottom {
+    from { transform: translateY(calc(100% + 40vh)); }
+    to { transform: translateY(0); }
+}
+
 .landing-square--violet {
     top: 10%;
     right: 0;
@@ -1105,15 +1116,17 @@ body.with-player .app-toast-container {
     aspect-ratio: 1;
     background: var(--metro-violet);
     opacity: 0.18;
+    animation: landing-square-from-top 1.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .landing-square--yellow {
     top: 54%;
-    right: clamp(140px, 18vw, 400px);
+    right: clamp(200px, 24vw, 480px);
     width: clamp(64px, 10vw, 132px);
     aspect-ratio: 1;
     background: var(--metro-yellow);
     opacity: 0.14;
+    animation: landing-square-from-bottom 1.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* A white silhouette of the logo sits over both decorative squares. */
@@ -1166,7 +1179,7 @@ body.with-player .app-toast-container {
     font-family: var(--metro-display);
     font-size: clamp(3.5rem, 9vw, 7.5rem);
     font-weight: 700;
-    line-height: 0.86;
+    line-height: 1.1;
     letter-spacing: -0.03em;
     overflow-wrap: break-word;
 }
@@ -1558,6 +1571,10 @@ body.with-player .app-toast-container {
 @media (prefers-reduced-motion: reduce) {
     .landing-ghost-link {
         transition: none;
+    }
+
+    .landing-square {
+        animation: none;
     }
 }
 
