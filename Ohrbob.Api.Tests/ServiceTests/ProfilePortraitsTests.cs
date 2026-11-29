@@ -109,12 +109,13 @@ public class ProfilePortraitsTests
     }
 
     [Test]
-    public void AbsoluteUrl_IsNull_WithoutAWebOriginOrCatalogue()
+    public void AbsoluteUrl_IsNull_WithoutAWebOrigin_AndFallsBackToTheLogo()
     {
         var profile = new Profile { Id = "profile-1" };
 
         Assert.That(ProfilePortraits.AbsoluteUrl(null, profile, Catalogue), Is.Null);
         Assert.That(ProfilePortraits.AbsoluteUrl("  ", profile, Catalogue), Is.Null);
-        Assert.That(ProfilePortraits.AbsoluteUrl("https://ohrbob.example", profile, Array.Empty<string>()), Is.Null);
+        Assert.That(ProfilePortraits.AbsoluteUrl("https://ohrbob.example", profile, Array.Empty<string>()),
+            Is.EqualTo("https://ohrbob.example/images/ohrbob-logo.svg"));
     }
 }

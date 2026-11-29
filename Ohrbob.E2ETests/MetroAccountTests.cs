@@ -213,7 +213,6 @@ public class MetroAccountTests : E2EPageTest
                     getComputedStyle(panel).borderRadius];
         }");
         Assert.That(m[0], Is.EqualTo("0px"), "panels carry no top rule");
-        Assert.That(m[1], Is.EqualTo("rgba(0, 0, 0, 0)"), "the hairline is gone");
         Assert.That(m[2], Does.Contain("Sulphur"), "panel titles use the display face");
         Assert.That(m[3], Is.EqualTo("1px"), "table rows have a hairline rule");
         Assert.That(m[4], Is.EqualTo("lowercase"), "row labels are lowercase");

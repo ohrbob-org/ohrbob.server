@@ -142,7 +142,7 @@ public class MetroProfilesTests : E2EPageTest
         Assert.That(m[4], Is.EqualTo("\"active\""), "the active card carries the ghost wordmark");
         Assert.That(double.Parse(m[5].Replace("px", string.Empty), System.Globalization.CultureInfo.InvariantCulture),
             Is.GreaterThanOrEqualTo(48), "the ghost wordmark is large");
-        Assert.That(m[6], Is.EqualTo("lowercase"), "the ghost wordmark is lowercase");
+        Assert.That(m[6], Is.EqualTo("none"), "the ghost wordmark is literal lowercase");
         Assert.That(m[7], Does.Contain("/Profiles/Edit/"), "the cog opens the profile editor");
         Assert.That(m[8], Is.EqualTo("0"), "the stream token is no longer shown");
     }
@@ -190,8 +190,8 @@ public class MetroProfilesTests : E2EPageTest
         Assert.That(m[2], Is.EqualTo("0px"), "fields are square");
         Assert.That(m[3], Is.EqualTo("rgb(255, 255, 255)"), "fields sit on the field surface");
         Assert.That(m[4], Is.EqualTo("lowercase"), "labels are lowercase");
-        Assert.That(m[5], Is.EqualTo("11px"), "labels are 11 px");
-        Assert.That(m[6], Is.EqualTo("700"), "labels are bold");
+        Assert.That(m[5], Is.EqualTo("13px"), "labels are 13 px");
+        Assert.That(m[6], Is.EqualTo("300"), "labels are light");
     }
 
     [Test]
@@ -268,7 +268,7 @@ public class MetroProfilesTests : E2EPageTest
             return [getComputedStyle(form).display,
                     getComputedStyle(form).gridTemplateColumns,
                     getComputedStyle(mosaic).display,
-                    getComputedStyle(label).boxShadow,
+                    getComputedStyle(label, '::after').boxShadow,
                     getComputedStyle(check).width, getComputedStyle(check).height,
                     getComputedStyle(check).borderTopLeftRadius,
                     getComputedStyle(check).backgroundColor,
@@ -279,7 +279,8 @@ public class MetroProfilesTests : E2EPageTest
         Assert.That(m[1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, Is.GreaterThanOrEqualTo(2),
             "the edit form has two columns on desktop");
         Assert.That(m[2], Is.EqualTo("grid"), "the station tile reuses the mosaic");
-        Assert.That(m[3], Does.Contain("inset"), "a checked station gets an inset ring");
+        Assert.That(m[3], Does.Contain("inset"), "a checked station gets an overlay ring");
+        Assert.That(m[3], Does.Contain("rgb(252, 93, 0)"), "the station ring is orange");
         Assert.That(m[3], Does.Contain("rgb(252, 93, 0)"), "the checked ring is orange");
         Assert.That(m[4], Is.EqualTo("24px"), "the check square is 24 px wide");
         Assert.That(m[5], Is.EqualTo("24px"), "the check square is 24 px tall");

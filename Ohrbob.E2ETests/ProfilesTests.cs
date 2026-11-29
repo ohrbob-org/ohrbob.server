@@ -92,7 +92,7 @@ public class ProfilesTests : E2EPageTest
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Profiles");
 
-        await Page.Locator("a:has-text('Edit')").First.ClickAsync();
+        await Page.Locator(".profile-card__cog").First.ClickAsync();
         await Page.Locator("[data-hue-slider]").EvaluateAsync(
             "(el) => { el.value = '60'; el.dispatchEvent(new Event('input', { bubbles: true })); }");
         await Page.Locator("input[type='submit']").ClickAsync();
