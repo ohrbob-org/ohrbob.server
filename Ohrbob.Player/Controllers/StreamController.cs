@@ -96,7 +96,19 @@ public class StreamController : ControllerBase
         bool streamEnabled = await IsStreamEnabledAsync(profile);
 
         var station = await GetActiveStationAsync(profile);
-        if (station == null) return Ok(new { streamEnabled });
+        if (station == null)
+        {
+            // Additive fields: older apps ignore them, newer apps can still show
+            // which profile is connected even when it has no stations.
+            return Ok(new
+            {
+                profileName = profile.Name,
+                profileColor = ProfileColors.Resolve(profile),
+                profilePortraitUrl = ProfilePortraits.AbsoluteUrl(
+                    _configuration["OhrbobPlayer:WebPublicUrl"], profile),
+                streamEnabled
+            });
+        }
 
         var currentEpisode = await ResolveCurrentEpisodeAsync(station, profile);
 

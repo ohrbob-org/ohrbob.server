@@ -435,6 +435,7 @@ public class StreamControllerTests
         {
             AccountId = "test-account",
             StreamToken = "token-123",
+            Name = "Kai",
             LastActiveStationId = deletedStationId,
             LastActiveEpisodeId = epId
         };
@@ -454,6 +455,8 @@ public class StreamControllerTests
         Assert.That(status, Is.Not.Null);
         Assert.That(status.stationId, Is.Null);
         Assert.That(status.current, Is.Null);
+        Assert.That(status.profileName, Is.EqualTo(profile.Name),
+            "the profile must still be identifiable when it has no station");
     }
 
     [Test]
