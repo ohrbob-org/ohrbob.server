@@ -11,6 +11,28 @@
         return luma > 0.55 ? 'var(--metro-navy)' : 'var(--metro-on-accent)';
     }
 
+    // Hue of a profile colour in degrees, mirroring ProfileColorHue on the server.
+    function hueFor(color) {
+        var match = /^#([0-9a-f]{6})$/i.exec(color || '');
+        if (!match) return 0;
+        var rgb = parseInt(match[1], 16);
+        var r = ((rgb >> 16) & 0xff) / 255;
+        var g = ((rgb >> 8) & 0xff) / 255;
+        var b = (rgb & 0xff) / 255;
+        var max = Math.max(r, g, b);
+        var min = Math.min(r, g, b);
+        var delta = max - min;
+        if (delta === 0) return 0;
+        var hue = max === r
+            ? ((g - b) / delta) % 6
+            : max === g
+                ? (b - r) / delta + 2
+                : (r - g) / delta + 4;
+        hue *= 60;
+        if (hue < 0) hue += 360;
+        return Math.round(hue * 10) / 10;
+    }
+
     function selectColor(picker, color, custom) {
         picker.querySelector('[data-color-value]').value = color;
         var preview = picker.querySelector('[data-color-preview]');
@@ -20,7 +42,10 @@
         // The portrait preview next to the picker follows the same colour.
         var form = picker.closest('form');
         var portraitPreview = form && form.querySelector('[data-portrait-preview]');
-        if (portraitPreview) portraitPreview.style.setProperty('--metro-avatar', color);
+        if (portraitPreview) {
+            portraitPreview.style.setProperty('--metro-avatar', color);
+            portraitPreview.style.setProperty('--avatar-hue', hueFor(color) + 'deg');
+        }
 
         picker.querySelectorAll('.profile-color-swatch').forEach(function (swatch) {
             swatch.classList.toggle('is-selected', !custom && swatch.dataset.color === color);

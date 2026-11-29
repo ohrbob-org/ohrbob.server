@@ -23,11 +23,12 @@
     {
         var isActive = item.Id == activeProfileId;
         var color = ProfileColors.Resolve(item);
+        var hue = ProfileColorHue.For(color).ToString(System.Globalization.CultureInfo.InvariantCulture);
         var portraitUrl = Portraits.Url(item);
 
         <article class="profile-card @(isActive ? "is-active" : "")">
             <div class="profile-card__head">
-                <div class="profile-avatar" data-profile-id="@item.Id" style="background-color: @color" aria-hidden="true">
+                <div class="profile-avatar" data-profile-id="@item.Id" style="background-color: @color; --avatar-hue: @(hue)deg" aria-hidden="true">
                     @if (portraitUrl != null)
                     {
                         <img src="@Url.Content("~" + portraitUrl)" alt="" />

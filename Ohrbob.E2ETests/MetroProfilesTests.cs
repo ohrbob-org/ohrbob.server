@@ -173,18 +173,30 @@ public class MetroProfilesTests : E2EPageTest
         var key = await target.GetAttributeAsync("data-portrait");
         Assert.That(key, Is.Not.Null.And.Not.Empty);
 
-        // The preview stays in sync before saving.
+        // The preview stays in sync before saving, and the picked tile is outlined
+        // even though the click focuses the button (theme.css resets that outline).
         await target.ClickAsync();
         await Expect(Page.Locator("[data-portrait-value]")).ToHaveValueAsync(key!);
         await Expect(target).ToHaveClassAsync(new System.Text.RegularExpressions.Regex(@"\bis-selected\b"));
+        await Expect(target).ToHaveCSSAsync("outline-style", "solid");
+        await Expect(target).ToHaveCSSAsync("outline-width", "2px");
         await Expect(Page.Locator("[data-portrait-preview] img")).ToHaveAttributeAsync(
             "src", new System.Text.RegularExpressions.Regex(System.Text.RegularExpressions.Regex.Escape(key!)));
+
+        // The portrait keeps its colours and rotates them by the profile colour's
+        // hue: #3b82f6 is 217.2 degrees, not a grayscale/luminosity tint.
+        await Page.Locator(".profile-color-swatch[data-color='#3b82f6']").ClickAsync();
+        await Expect(Page.Locator("[data-portrait-preview] img"))
+            .ToHaveCSSAsync("filter", "hue-rotate(217.2deg)");
 
         await Page.Locator("form.profile-form input[type='submit']").ClickAsync();
         await Page.WaitForURLAsync("**/Profiles");
 
-        // The saved portrait is used by the profile card and the header avatar.
+        // The saved portrait is used by the profile card and the header avatar,
+        // hue-shifted by the selected colour.
         await Expect(Page.Locator($".profile-card .profile-avatar img[src*='{key}']")).ToHaveCountAsync(1);
+        await Expect(Page.Locator(".profile-card .profile-avatar img"))
+            .ToHaveCSSAsync("filter", "hue-rotate(217.2deg)");
         await Expect(Page.Locator("#profileDropdown .profile-avatar img")).ToHaveCountAsync(1);
     }
 

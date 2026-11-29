@@ -53,9 +53,15 @@ the default.
 
 - Profile cards and the header/menu avatars render the portrait as an `<img>`
   inside the existing `.profile-avatar` tile.
-- The profile colour is the tile background; the image uses
-  `mix-blend-mode: luminosity`, so it keeps the picture's light and shade but
-  takes hue and saturation from the profile colour (the "hue shift").
+- The portrait keeps all of its colours and is hue-shifted by the profile
+  colour's HSL hue: `ProfileColorHue` (mirrored in `profile-color.js`) writes
+  `--avatar-hue`, and `.profile-avatar img` applies
+  `filter: hue-rotate(var(--avatar-hue))`. Every colour in the artwork rotates
+  by that amount instead of collapsing to a grayscale duotone.
+- The selected tile in the picker is outlined; the selector targets
+  `button.profile-portrait-option.is-selected` so the theme's
+  `button:focus:not(:focus-visible)` reset cannot remove the outline after a
+  click.
 - `Profiles/Edit` gains `_PortraitPicker`: a 96 px tinted preview plus the 100
   thumbnails (untinted, scrollable grid). `profile-portrait.js` keeps the
   hidden `Portrait` field and the preview in sync; `profile-color.js` keeps the

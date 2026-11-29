@@ -513,7 +513,10 @@ button.profile-color-swatch.is-selected {
     opacity: 1;
 }
 
-.profile-portrait-option.is-selected {
+/* `button:focus:not(:focus-visible)` in theme.css resets the outline after a
+   click, so the selected state targets the button element directly. */
+.profile-portrait-option.is-selected,
+button.profile-portrait-option.is-selected {
     outline: 2px solid var(--metro-orange);
     outline-offset: 1px;
 }
@@ -523,8 +526,8 @@ button.profile-color-swatch.is-selected {
     outline-offset: 2px;
 }
 
-/* Portraits are tinted with the profile colour: luminosity keeps the picture's
-   light and shade, the hue and saturation come from the avatar background. */
+/* Portraits keep their own colours and are hue-shifted by the hue of the
+   selected profile colour (all colours rotate together). */
 .profile-avatar {
     position: relative;
     overflow: hidden;
@@ -535,7 +538,7 @@ button.profile-color-swatch.is-selected {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    mix-blend-mode: luminosity;
+    filter: hue-rotate(var(--avatar-hue, 0deg));
 }
 
 /* Create and edit forms. */

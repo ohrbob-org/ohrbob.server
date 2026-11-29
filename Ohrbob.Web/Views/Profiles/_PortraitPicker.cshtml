@@ -4,6 +4,7 @@
 @{
     var selectedPortrait = Portraits.Resolve(Model);
     var portraitColor = ProfileColors.Resolve(Model);
+    var portraitHue = Ohrbob.Web.ProfileColorHue.For(portraitColor).ToString(System.Globalization.CultureInfo.InvariantCulture);
     var selectedUrl = Portraits.UrlFor(selectedPortrait);
 }
 <div class="form-group profile-portrait-field" data-profile-portrait>
@@ -15,7 +16,7 @@
     else
     {
         <div class="profile-portrait-picker">
-            <div class="profile-portrait-preview profile-avatar" data-portrait-preview style="--metro-avatar: @portraitColor" aria-hidden="true">
+            <div class="profile-portrait-preview profile-avatar" data-portrait-preview style="--metro-avatar: @portraitColor; --avatar-hue: @(portraitHue)deg" aria-hidden="true">
                 @if (selectedUrl != null)
                 {
                     <img src="@Url.Content("~" + selectedUrl)" alt="" />
