@@ -11,12 +11,18 @@ public class ProfilesController : Controller
     private readonly ProfilesApiService _profilesService;
     private readonly StationsApiService _stationsService;
     private readonly AccountApiService _accountService;
+    private readonly PortraitCatalog _portraits;
 
-    public ProfilesController(ProfilesApiService profilesService, StationsApiService stationsService, AccountApiService accountService)
+    public ProfilesController(
+        ProfilesApiService profilesService,
+        StationsApiService stationsService,
+        AccountApiService accountService,
+        PortraitCatalog portraits)
     {
         _profilesService = profilesService;
         _stationsService = stationsService;
         _accountService = accountService;
+        _portraits = portraits;
     }
 
     private string? GetAccountId() => User.FindFirst(Consts.OhrbobAccountIdClaim)?.Value;
@@ -44,7 +50,7 @@ public class ProfilesController : Controller
         if (string.IsNullOrEmpty(accountId)) return Forbid();
 
         if (!ProfileColors.IsValid(profile.Color)) ModelState.AddModelError(nameof(profile.Color), "Pick a valid color.");
-        if (!string.IsNullOrWhiteSpace(profile.Portrait) && !Ohrbob.Server.Shared.Data.ProfilePortraits.IsValid(profile.Portrait))
+        if (!string.IsNullOrWhiteSpace(profile.Portrait) && !_portraits.Portraits.Contains(profile.Portrait))
             ModelState.AddModelError(nameof(profile.Portrait), "Pick a valid portrait.");
 
         if (ModelState.IsValid)
@@ -93,7 +99,7 @@ public class ProfilesController : Controller
             return NotFound();
 
         if (!ProfileColors.IsValid(profile.Color)) ModelState.AddModelError(nameof(profile.Color), "Pick a valid color.");
-        if (!string.IsNullOrWhiteSpace(profile.Portrait) && !Ohrbob.Server.Shared.Data.ProfilePortraits.IsValid(profile.Portrait))
+        if (!string.IsNullOrWhiteSpace(profile.Portrait) && !_portraits.Portraits.Contains(profile.Portrait))
             ModelState.AddModelError(nameof(profile.Portrait), "Pick a valid portrait.");
 
         if (ModelState.IsValid)

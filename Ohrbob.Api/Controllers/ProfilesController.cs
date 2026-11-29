@@ -59,7 +59,7 @@ public class ProfilesController : ControllerBase
         };
         
         if (!ProfileColors.IsValid(profile.Color)) return BadRequest("Invalid color");
-        if (!string.IsNullOrWhiteSpace(profile.Portrait) && !ProfilePortraits.IsValid(profile.Portrait))
+        if (!string.IsNullOrWhiteSpace(profile.Portrait) && !ProfilePortraits.IsSupportedFile(profile.Portrait))
             return BadRequest("Invalid portrait");
         
         if (_accountService != null && _policy != null)
@@ -81,7 +81,7 @@ public class ProfilesController : ControllerBase
     public async Task<IActionResult> Update([FromBody] Profile profile)
     {
         if (!ProfileColors.IsValid(profile.Color)) return BadRequest("Invalid color");
-        if (!string.IsNullOrWhiteSpace(profile.Portrait) && !ProfilePortraits.IsValid(profile.Portrait))
+        if (!string.IsNullOrWhiteSpace(profile.Portrait) && !ProfilePortraits.IsSupportedFile(profile.Portrait))
             return BadRequest("Invalid portrait");
 
         var existing = await _profilesService.GetAsync(profile.Id);

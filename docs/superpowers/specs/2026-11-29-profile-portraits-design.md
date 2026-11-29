@@ -12,14 +12,24 @@ show the same picture, so the player API returns an absolute URL.
 
 ## Catalogue
 
-- `Ohrbob.Web/wwwroot/images/portraits/portrait-001.jpg` … `portrait-100.jpg`
-  (512×512 JPEG). A README in that folder documents the contract.
-- `ProfilePortraits` (`Ohrbob.Server.Shared/Data/ProfilePortraits.cs`) is the
-  single source of truth: `Count`, `Keys`, `KeyAt`, `IsValid`, `Resolve`,
-  `FileName`, `RelativeUrl`, `AbsoluteUrl`.
+- Portraits live in `Ohrbob.Web/wwwroot/images/portraits/`. Any `.jpg`, `.jpeg`,
+  `.png` or `.webp` file is usable; 512×512 is the intended size. A README in
+  that folder documents the contract.
+- The list is **discovered at startup** by `PortraitCatalog` (Ohrbob.Web):
+  supported images are normalized (bare file name, known extension), sorted
+  ordinally and capped to the files that actually exist. Non-images and
+  subfolders are ignored, so a missing or renamed file can never produce an
+  empty avatar.
+- The file name is the key stored on the profile. `ProfilePortraits`
+  (Ohrbob.Server.Shared) normalizes, validates, derives defaults and builds
+  root-relative or absolute URLs.
+- Ohrbob.Web publishes the list to the API (`PUT /api/portraits`, API key) at
+  startup (retrying while the API comes up, once per process). The API stores it
+  as the single `PortraitCatalogueCollection` document; the player reads it to
+  resolve picks and defaults for devices.
 
-The 100 files currently in the repo are generated placeholders; the final
-artwork replaces them 1:1.
+Replacing the folder's contents is therefore enough: restart the web, and the
+picker, defaults and player URLs follow the installed images.
 
 ## Data model
 
@@ -34,7 +44,10 @@ first read, and no backfill is required. (Hashes are stable across processes;
 
 `ProfilesService.GetUpdateDefinition` includes `Portrait`. On update, an empty
 `Portrait` means "unchanged", so clients that predate portraits cannot wipe an
-explicit choice. Both create and update reject keys outside the catalogue.
+explicit choice. Create and update reject values that are not a bare image file
+name (no paths, known extension); membership is enforced by the web picker and
+re-checked when a profile is rendered, so a deleted file quietly falls back to
+the default.
 
 ## Web frontend
 
@@ -70,8 +83,12 @@ frontend; the tint is a web-only presentation detail.
 
 ## Tests
 
-- `ProfilePortraitsTests`: catalogue, validation, deterministic defaults,
+- `ProfilePortraitsTests`: normalization, validation, deterministic defaults,
   explicit-choice precedence, relative/absolute URLs.
+- `PortraitCatalogTests`: startup discovery from a real folder, removal
+  fallback, empty/missing folder.
+- `PortraitsControllerTests`: publishing normalizes the list; reading returns
+  what was stored.
 - `ProfilesControllerTests`: update persists `Portrait`, empty update keeps the
   choice, invalid keys are rejected, create keeps a valid key.
 - `StreamControllerTests`: `/stream/status` exposes the absolute URL, explicit

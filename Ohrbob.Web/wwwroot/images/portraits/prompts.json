@@ -1,0 +1,569 @@
+{
+  "fennec fox": {
+    "colours": "warm saturated orange fur with cream muzzle and cheek markings, dark navy nose and inner ears",
+    "images": [
+      {
+        "file": "fennec_fox_00001_.png",
+        "background": "#3DB8AD"
+      },
+      {
+        "file": "fennec_fox_00002_.png",
+        "background": "#50A59E"
+      },
+      {
+        "file": "fennec_fox_00003_.png",
+        "background": "#2BCABD"
+      },
+      {
+        "file": "fennec_fox_00004_.png",
+        "background": "#57C7BE"
+      }
+    ]
+  },
+  "red fox": {
+    "colours": "deep rust-orange fur with white muzzle and throat, black ear tips",
+    "images": [
+      {
+        "file": "red_fox_00001_.png",
+        "background": "#4799C2"
+      },
+      {
+        "file": "red_fox_00002_.png",
+        "background": "#5089A5"
+      },
+      {
+        "file": "red_fox_00003_.png",
+        "background": "#689CB6"
+      },
+      {
+        "file": "red_fox_00004_.png",
+        "background": "#2B95CA"
+      }
+    ]
+  },
+  "arctic fox": {
+    "colours": "snowy white fur with pale blue-grey shading, dark nose",
+    "images": [
+      {
+        "file": "arctic_fox_00001_.png",
+        "background": "#3D57B8"
+      },
+      {
+        "file": "arctic_fox_00002_.png",
+        "background": "#5A6CAF"
+      },
+      {
+        "file": "arctic_fox_00003_.png",
+        "background": "#3556D4"
+      },
+      {
+        "file": "arctic_fox_00004_.png",
+        "background": "#667BCC"
+      }
+    ]
+  },
+  "wolf": {
+    "colours": "steel grey and charcoal fur with a lighter muzzle",
+    "images": [
+      {
+        "file": "wolf_00001_.png",
+        "background": "#B69568"
+      },
+      {
+        "file": "wolf_00002_.png",
+        "background": "#D1AB75"
+      },
+      {
+        "file": "wolf_00003_.png",
+        "background": "#CAB291"
+      },
+      {
+        "file": "wolf_00004_.png",
+        "background": "#8A6C42"
+      }
+    ]
+  },
+  "raccoon": {
+    "colours": "grey fur with a black eye mask and white brow stripes",
+    "images": [
+      {
+        "file": "raccoon_00001_.png",
+        "background": "#3DB87A"
+      },
+      {
+        "file": "raccoon_00002_.png",
+        "background": "#5AAF85"
+      },
+      {
+        "file": "raccoon_00003_.png",
+        "background": "#35D485"
+      },
+      {
+        "file": "raccoon_00004_.png",
+        "background": "#499770"
+      }
+    ]
+  },
+  "red panda": {
+    "colours": "rust-red fur with white cheek patches, black ears and nose",
+    "images": [
+      {
+        "file": "red_panda_00001_.png",
+        "background": "#35BAD4"
+      },
+      {
+        "file": "red_panda_00002_.png",
+        "background": "#338899"
+      },
+      {
+        "file": "red_panda_00003_.png",
+        "background": "#57C5DB"
+      },
+      {
+        "file": "red_panda_00004_.png",
+        "background": "#75C2D1"
+      }
+    ]
+  },
+  "giant panda": {
+    "colours": "black and white fur with black eye patches and black ears",
+    "images": [
+      {
+        "file": "giant_panda_00001_.png",
+        "background": "#8A452E"
+      },
+      {
+        "file": "giant_panda_00002_.png",
+        "background": "#C39383"
+      },
+      {
+        "file": "giant_panda_00003_.png",
+        "background": "#E29378"
+      },
+      {
+        "file": "giant_panda_00004_.png",
+        "background": "#E0B2A3"
+      }
+    ]
+  },
+  "brown bear": {
+    "colours": "warm chocolate brown fur with a lighter muzzle",
+    "images": [
+      {
+        "file": "brown_bear_00001_.png",
+        "background": "#57A4DB"
+      },
+      {
+        "file": "brown_bear_00002_.png",
+        "background": "#83A9C3"
+      },
+      {
+        "file": "brown_bear_00003_.png",
+        "background": "#277CB9"
+      },
+      {
+        "file": "brown_bear_00004_.png",
+        "background": "#94BEDB"
+      }
+    ]
+  },
+  "polar bear": {
+    "colours": "cream white fur with a black nose",
+    "images": [
+      {
+        "file": "polar_bear_00001_.png",
+        "background": "#602BCA"
+      },
+      {
+        "file": "polar_bear_00002_.png",
+        "background": "#7047C2"
+      },
+      {
+        "file": "polar_bear_00003_.png",
+        "background": "#8268B6"
+      },
+      {
+        "file": "polar_bear_00004_.png",
+        "background": "#8357DB"
+      }
+    ]
+  },
+  "koala": {
+    "colours": "soft grey fur, large fluffy ears, black leathery nose",
+    "images": [
+      {
+        "file": "koala_00001_.png",
+        "background": "#C7578F"
+      },
+      {
+        "file": "koala_00002_.png",
+        "background": "#D43585"
+      },
+      {
+        "file": "koala_00003_.png",
+        "background": "#BD7599"
+      },
+      {
+        "file": "koala_00004_.png",
+        "background": "#B83D7A"
+      }
+    ]
+  },
+  "deer": {
+    "colours": "tan fur with a pale throat and small antlers",
+    "images": [
+      {
+        "file": "deer_00001_.png",
+        "background": "#27B995"
+      },
+      {
+        "file": "deer_00002_.png",
+        "background": "#68B6A2"
+      },
+      {
+        "file": "deer_00003_.png",
+        "background": "#3F7883"
+      },
+      {
+        "file": "deer_00004_.png",
+        "background": "#83C3B3"
+      }
+    ]
+  },
+  "rabbit": {
+    "colours": "soft grey-brown fur, tall upright ears with pink inner ears",
+    "images": [
+      {
+        "file": "rabbit_00001_.png",
+        "background": "#993DB8"
+      },
+      {
+        "file": "rabbit_00002_.png",
+        "background": "#9050A5"
+      },
+      {
+        "file": "rabbit_00003_.png",
+        "background": "#AC35D4"
+      },
+      {
+        "file": "rabbit_00004_.png",
+        "background": "#AB57C7"
+      }
+    ]
+  },
+  "squirrel": {
+    "colours": "auburn fur with a cream chest and tufted ears",
+    "images": [
+      {
+        "file": "squirrel_00001_.png",
+        "background": "#1D6C87"
+      },
+      {
+        "file": "squirrel_00002_.png",
+        "background": "#ACCDD7"
+      },
+      {
+        "file": "squirrel_00003_.png",
+        "background": "#9AD9EA"
+      },
+      {
+        "file": "squirrel_00004_.png",
+        "background": "#249DA8"
+      }
+    ]
+  },
+  "hedgehog": {
+    "colours": "brown spines around a cream face and dark nose",
+    "images": [
+      {
+        "file": "hedgehog_00001_.png",
+        "background": "#38A838"
+      },
+      {
+        "file": "hedgehog_00002_.png",
+        "background": "#499749"
+      },
+      {
+        "file": "hedgehog_00003_.png",
+        "background": "#27B927"
+      },
+      {
+        "file": "hedgehog_00004_.png",
+        "background": "#47C247"
+      }
+    ]
+  },
+  "otter": {
+    "colours": "dark brown fur with a cream chin and small round ears",
+    "images": [
+      {
+        "file": "otter_00001_.png",
+        "background": "#68DFD5"
+      },
+      {
+        "file": "otter_00002_.png",
+        "background": "#209789"
+      },
+      {
+        "file": "otter_00003_.png",
+        "background": "#89E6D7"
+      },
+      {
+        "file": "otter_00004_.png",
+        "background": "#46D8AD"
+      }
+    ]
+  },
+  "badger": {
+    "colours": "grey fur with a black and white striped face",
+    "images": [
+      {
+        "file": "badger_00001_.png",
+        "background": "#DFC168"
+      },
+      {
+        "file": "badger_00002_.png",
+        "background": "#E6CF89"
+      },
+      {
+        "file": "badger_00003_.png",
+        "background": "#D7CDAC"
+      },
+      {
+        "file": "badger_00004_.png",
+        "background": "#7A6629"
+      }
+    ]
+  },
+  "lynx": {
+    "colours": "tawny fur with black ear tufts and a white cheek ruff",
+    "images": [
+      {
+        "file": "lynx_00001_.png",
+        "background": "#477AC2"
+      },
+      {
+        "file": "lynx_00002_.png",
+        "background": "#78A5E2"
+      },
+      {
+        "file": "lynx_00003_.png",
+        "background": "#2460A8"
+      },
+      {
+        "file": "lynx_00004_.png",
+        "background": "#94A0DB"
+      }
+    ]
+  },
+  "tiger": {
+    "colours": "orange fur with black stripes and a white muzzle",
+    "images": [
+      {
+        "file": "tiger_00001_.png",
+        "background": "#68DFB7"
+      },
+      {
+        "file": "tiger_00002_.png",
+        "background": "#297A5C"
+      },
+      {
+        "file": "tiger_00003_.png",
+        "background": "#47C294"
+      },
+      {
+        "file": "tiger_00004_.png",
+        "background": "#9FD1BE"
+      }
+    ]
+  },
+  "snow leopard": {
+    "colours": "pale grey fur with dark rosettes",
+    "images": [
+      {
+        "file": "snow_leopard_00001_.png",
+        "background": "#2B38CA"
+      },
+      {
+        "file": "snow_leopard_00002_.png",
+        "background": "#5762DB"
+      },
+      {
+        "file": "snow_leopard_00003_.png",
+        "background": "#8388C3"
+      },
+      {
+        "file": "snow_leopard_00004_.png",
+        "background": "#7881E2"
+      }
+    ]
+  },
+  "owl": {
+    "colours": "natural brown and cream feathers with golden eyes",
+    "images": [
+      {
+        "file": "owl_00001_.png",
+        "background": "#ACB0D7"
+      },
+      {
+        "file": "owl_00002_.png",
+        "background": "#4C46D8"
+      },
+      {
+        "file": "owl_00003_.png",
+        "background": "#AB9AEA"
+      },
+      {
+        "file": "owl_00004_.png",
+        "background": "#24A871"
+      }
+    ]
+  },
+  "raven": {
+    "colours": "glossy black feathers with a dark grey beak",
+    "images": [
+      {
+        "file": "raven_00001_.png",
+        "background": "#C7B957"
+      },
+      {
+        "file": "raven_00002_.png",
+        "background": "#978E49"
+      },
+      {
+        "file": "raven_00003_.png",
+        "background": "#D8CC46"
+      },
+      {
+        "file": "raven_00004_.png",
+        "background": "#8A822E"
+      }
+    ]
+  },
+  "parrot": {
+    "colours": "scarlet red feathers with blue and yellow wing accents and a cream face patch",
+    "images": [
+      {
+        "file": "parrot_00001_.png",
+        "background": "#2BCA60"
+      },
+      {
+        "file": "parrot_00002_.png",
+        "background": "#66CC88"
+      },
+      {
+        "file": "parrot_00003_.png",
+        "background": "#24A850"
+      },
+      {
+        "file": "parrot_00004_.png",
+        "background": "#1D8740"
+      }
+    ]
+  },
+  "penguin": {
+    "colours": "black and white plumage with an orange beak",
+    "images": [
+      {
+        "file": "penguin_00001_.png",
+        "background": "#872E1D"
+      },
+      {
+        "file": "penguin_00002_.png",
+        "background": "#975349"
+      },
+      {
+        "file": "penguin_00003_.png",
+        "background": "#BD7B75"
+      },
+      {
+        "file": "penguin_00004_.png",
+        "background": "#DB9A94"
+      }
+    ]
+  },
+  "tree frog": {
+    "colours": "vivid leaf green skin with a pale yellow throat and amber eyes",
+    "images": [
+      {
+        "file": "tree_frog_00001_.png",
+        "background": "#A55089"
+      },
+      {
+        "file": "tree_frog_00002_.png",
+        "background": "#D846A7"
+      },
+      {
+        "file": "tree_frog_00003_.png",
+        "background": "#A8247C"
+      },
+      {
+        "file": "tree_frog_00004_.png",
+        "background": "#D175B2"
+      }
+    ]
+  },
+  "axolotl": {
+    "colours": "pale pink skin with feathery external gills",
+    "images": [
+      {
+        "file": "axolotl_00001_.png",
+        "background": "#42D7CA"
+      },
+      {
+        "file": "axolotl_00002_.png",
+        "background": "#78E2A0"
+      },
+      {
+        "file": "axolotl_00003_.png",
+        "background": "#83C396"
+      },
+      {
+        "file": "axolotl_00004_.png",
+        "background": "#46D86A"
+      }
+    ]
+  },
+  "chameleon": {
+    "colours": "teal green scales with yellow banding and turret eyes",
+    "images": [
+      {
+        "file": "chameleon_00001_.png",
+        "background": "#B175BD"
+      },
+      {
+        "file": "chameleon_00002_.png",
+        "background": "#C557DB"
+      },
+      {
+        "file": "chameleon_00003_.png",
+        "background": "#C985D6"
+      },
+      {
+        "file": "chameleon_00004_.png",
+        "background": "#DA4EC2"
+      }
+    ]
+  },
+  "tortoise": {
+    "colours": "olive green scaly skin with a pale hooked beak",
+    "images": [
+      {
+        "file": "tortoise_00001_.png",
+        "background": "#B5264A"
+      },
+      {
+        "file": "tortoise_00002_.png",
+        "background": "#CA2B60"
+      },
+      {
+        "file": "tortoise_00003_.png",
+        "background": "#DF688F"
+      },
+      {
+        "file": "tortoise_00004_.png",
+        "background": "#A8385D"
+      }
+    ]
+  }
+}

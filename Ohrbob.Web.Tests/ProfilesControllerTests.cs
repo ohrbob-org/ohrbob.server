@@ -32,7 +32,8 @@ public class ProfilesControllerTests
 
     private ProfilesController CreateController()
     {
-        var controller = new ProfilesController(_profiles.Object, _stations.Object, _accounts.Object);
+        var controller = new ProfilesController(_profiles.Object, _stations.Object, _accounts.Object,
+            PortraitCatalog.ForTests(new[] { "arctic_fox_00001_.webp" }));
         var claims = new List<Claim> { new(Consts.OhrbobAccountIdClaim, TestAccountId) };
         controller.ControllerContext = new ControllerContext
         {

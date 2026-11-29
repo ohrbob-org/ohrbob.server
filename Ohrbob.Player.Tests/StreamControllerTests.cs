@@ -23,6 +23,24 @@ public class StreamControllerTests
 
     private const string TestWebUri = "https://web.test.local";
 
+    private static readonly string[] PortraitFiles =
+    {
+        "arctic_fox_00001_.webp",
+        "axolotl_00001_.webp",
+        "badger_00001_.webp"
+    };
+
+    private Task SeedPortraitCatalogueAsync(params string[] portraits) =>
+        _app.MongoDbContext.GetCollection<PortraitCatalogue>("PortraitCatalogueCollection")
+            .ReplaceOneAsync(
+                c => c.Id == PortraitCatalogue.DocumentId,
+                new PortraitCatalogue
+                {
+                    Portraits = portraits.Length == 0 ? PortraitFiles : portraits,
+                    UpdatedAt = DateTime.UtcNow
+                },
+                new ReplaceOptions { IsUpsert = true });
+
     [SetUp]
     public void Setup()
     {
@@ -204,7 +222,42 @@ public class StreamControllerTests
             AccountId = "test-account",
             StreamToken = "token-123",
             Name = "Kai",
-            Portrait = "portrait-007",
+            Portrait = "axolotl_00001_.webp",
+            LastActiveStationId = stationId,
+            LastActiveEpisodeId = episodeId,
+        };
+
+        await _app.MongoDbContext.GetCollection<Profile>("ProfileCollection").InsertOneAsync(profile);
+        await _app.MongoDbContext.GetCollection<Station>("StationCollection").InsertOneAsync(CreateOldestFirstStation(stationId));
+        await SeedEpisodesAsync(new Episode
+        {
+            Id = episodeId,
+            Title = "Ep 1",
+            FeedUrl = "https://feed.url",
+            PublishedAt = DateTime.UtcNow.AddDays(-1),
+            AudioUrl = "https://audio/1",
+        });
+
+        await SeedPortraitCatalogueAsync();
+        _client.DefaultRequestHeaders.Add("X-Stream-Token", "token-123");
+        var response = await _client.GetAsync("/stream/status");
+        response.EnsureSuccessStatusCode();
+
+        var status = await response.Content.ReadFromJsonAsync<StatusResponse>();
+        Assert.That(status!.profilePortraitUrl,
+            Is.EqualTo($"{TestWebUri}/images/portraits/axolotl_00001_.webp"));
+    }
+
+    [Test]
+    public async Task GetStatus_WithoutACatalogue_ReturnsNoPortraitUrl()
+    {
+        var stationId = ObjectId.GenerateNewId().ToString();
+        var episodeId = ObjectId.GenerateNewId().ToString();
+        var profile = new Profile
+        {
+            AccountId = "test-account",
+            StreamToken = "token-123",
+            Portrait = "axolotl_00001_.webp",
             LastActiveStationId = stationId,
             LastActiveEpisodeId = episodeId,
         };
@@ -225,8 +278,7 @@ public class StreamControllerTests
         response.EnsureSuccessStatusCode();
 
         var status = await response.Content.ReadFromJsonAsync<StatusResponse>();
-        Assert.That(status!.profilePortraitUrl,
-            Is.EqualTo($"{TestWebUri}/images/portraits/portrait-007.jpg"));
+        Assert.That(status!.profilePortraitUrl, Is.Null);
     }
 
     [Test]
@@ -253,12 +305,14 @@ public class StreamControllerTests
             AudioUrl = "https://audio/1",
         });
 
+        await SeedPortraitCatalogueAsync();
         _client.DefaultRequestHeaders.Add("X-Stream-Token", "token-123");
         var response = await _client.GetAsync("/stream/status");
         response.EnsureSuccessStatusCode();
 
         var status = await response.Content.ReadFromJsonAsync<StatusResponse>();
-        var expected = ProfilePortraits.RelativeUrl(ProfilePortraits.DefaultFor(profile.Id));
+        var expected = ProfilePortraits.RelativeUrl(
+            ProfilePortraits.DefaultFor(profile.Id, PortraitFiles));
         Assert.That(status!.profilePortraitUrl, Is.EqualTo(TestWebUri + expected));
     }
 
@@ -435,6 +489,7 @@ public class StreamControllerTests
         {
             AccountId = "test-account",
             StreamToken = "token-123",
+            Name = "Kai",
             LastActiveStationId = deletedStationId,
             LastActiveEpisodeId = epId
         };
@@ -454,6 +509,8 @@ public class StreamControllerTests
         Assert.That(status, Is.Not.Null);
         Assert.That(status.stationId, Is.Null);
         Assert.That(status.current, Is.Null);
+        Assert.That(status.profileName, Is.EqualTo(profile.Name),
+            "the profile must still be identifiable when it has no station");
     }
 
     [Test]

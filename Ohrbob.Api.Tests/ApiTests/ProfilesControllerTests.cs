@@ -512,12 +512,12 @@ public class ProfilesControllerTests
             Portrait = null
         });
 
-        profile!.Portrait = "portrait-042";
+        profile!.Portrait = "arctic_fox_00002_.webp";
         var result = await controller.Update(profile);
 
         Assert.That(result, Is.InstanceOf<Microsoft.AspNetCore.Mvc.OkObjectResult>());
         var updated = await profilesService.GetAsync(profile.Id);
-        Assert.That(updated!.Portrait, Is.EqualTo("portrait-042"));
+        Assert.That(updated!.Portrait, Is.EqualTo("arctic_fox_00002_.webp"));
     }
 
     [Test]
@@ -533,7 +533,7 @@ public class ProfilesControllerTests
         {
             AccountId = Guid.NewGuid().ToString(),
             Name = "Portrait",
-            Portrait = "portrait-011"
+            Portrait = "arctic_fox_00003_.webp"
         });
 
         profile!.Name = "Renamed";
@@ -542,7 +542,7 @@ public class ProfilesControllerTests
 
         Assert.That(result, Is.InstanceOf<Microsoft.AspNetCore.Mvc.OkObjectResult>());
         var updated = await profilesService.GetAsync(profile.Id);
-        Assert.That(updated!.Portrait, Is.EqualTo("portrait-011"));
+        Assert.That(updated!.Portrait, Is.EqualTo("arctic_fox_00003_.webp"));
     }
 
     [Test]
@@ -579,12 +579,12 @@ public class ProfilesControllerTests
         var result = await controller.Create(Guid.NewGuid().ToString(), new Profile
         {
             Name = "Portrait",
-            Portrait = "portrait-012"
+            Portrait = "arctic_fox_00004_.webp"
         });
 
         var created = (result.Result as Microsoft.AspNetCore.Mvc.OkObjectResult)?.Value as Profile;
         Assert.That(created, Is.Not.Null);
-        Assert.That(created!.Portrait, Is.EqualTo("portrait-012"));
+        Assert.That(created!.Portrait, Is.EqualTo("arctic_fox_00004_.webp"));
     }
 
     [Test]
