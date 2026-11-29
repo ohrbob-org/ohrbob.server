@@ -13,4 +13,6 @@ Square avatars that a profile can pick.
 - `Ohrbob.Web` publishes the discovered list to the API at startup; the player
   reads that list so devices can build absolute portrait URLs and derive the
   same defaults.
+- Profiles without a pick use the first image in this folder; if the folder is
+  empty, the ohrbob logo (`/images/ohrbob-logo.svg`) is used instead.
 - After changing the folder, restart/rebuild the web container so the scan runs.

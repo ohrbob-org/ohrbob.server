@@ -51,9 +51,11 @@ public class PortraitCatalog
     /// <summary>The portrait a profile exposes, or null when the catalogue is empty.</summary>
     public string? Resolve(Profile? profile) => ProfilePortraits.Resolve(profile, Portraits);
 
-    /// <summary>Root-relative URL for a profile's portrait.</summary>
-    public string? Url(Profile? profile) => ProfilePortraits.RelativeUrl(Resolve(profile));
+    /// <summary>Root-relative URL for a profile's portrait; the logo when none are installed.</summary>
+    public string Url(Profile? profile) =>
+        ProfilePortraits.RelativeUrl(Resolve(profile)) ?? ProfilePortraits.LogoPath;
 
-    /// <summary>Root-relative URL for a catalogue entry.</summary>
-    public string? UrlFor(string? fileName) => ProfilePortraits.RelativeUrl(fileName);
+    /// <summary>Root-relative URL for a catalogue entry; the logo when there is none.</summary>
+    public string UrlFor(string? fileName) =>
+        ProfilePortraits.RelativeUrl(fileName) ?? ProfilePortraits.LogoPath;
 }

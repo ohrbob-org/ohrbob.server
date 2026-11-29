@@ -55,10 +55,12 @@ public class ProfilesController : ControllerBase
             StreamToken = Guid.NewGuid().ToString(),
             AllowedStationIds = request.AllowedStationIds ?? Array.Empty<string>(),
             Color = request.Color,
-            Portrait = request.Portrait
+            Portrait = request.Portrait,
+            HueOffset = request.HueOffset
         };
         
         if (!ProfileColors.IsValid(profile.Color)) return BadRequest("Invalid color");
+        if (profile.HueOffset is < -180 or > 180) return BadRequest("Invalid hue offset");
         if (!string.IsNullOrWhiteSpace(profile.Portrait) && !ProfilePortraits.IsSupportedFile(profile.Portrait))
             return BadRequest("Invalid portrait");
         
@@ -83,6 +85,7 @@ public class ProfilesController : ControllerBase
         if (!ProfileColors.IsValid(profile.Color)) return BadRequest("Invalid color");
         if (!string.IsNullOrWhiteSpace(profile.Portrait) && !ProfilePortraits.IsSupportedFile(profile.Portrait))
             return BadRequest("Invalid portrait");
+        if (profile.HueOffset is < -180 or > 180) return BadRequest("Invalid hue offset");
 
         var existing = await _profilesService.GetAsync(profile.Id);
         if (existing == null) return NotFound();

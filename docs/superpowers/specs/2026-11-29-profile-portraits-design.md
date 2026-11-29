@@ -36,11 +36,12 @@ picker, defaults and player URLs follow the installed images.
 `Profile.Portrait` holds the key (`portrait-042`) or `null`. Explicit choices are
 stored; everything else is derived.
 
-There is deliberately **no migration**: `Resolve(profile)` falls back to
-`DefaultFor(profile.Id)`, a deterministic FNV-1a hash of the profile id mapped
-onto the catalogue. Existing profiles therefore get a stable portrait on their
-first read, and no backfill is required. (Hashes are stable across processes;
-`string.GetHashCode` is not, and was avoided for that reason.)
+There is deliberately **no migration**: `Resolve(profile)` falls back to the
+**first installed portrait** (`ProfilePortraits.Default`) when a profile has not
+picked one. Existing profiles therefore show a portrait immediately, and no
+backfill is required; if that file disappears, the next installed portrait is
+used. When the folder is empty, web and player fall back to the ohrbob logo
+(`/images/ohrbob-logo.svg`) instead of showing no avatar.
 
 `ProfilesService.GetUpdateDefinition` includes `Portrait`. On update, an empty
 `Portrait` means "unchanged", so clients that predate portraits cannot wipe an
@@ -53,21 +54,29 @@ the default.
 
 - Profile cards and the header/menu avatars render the portrait as an `<img>`
   inside the existing `.profile-avatar` tile.
-- The portrait keeps all of its colours and is hue-shifted by the profile
-  colour's HSL hue: `ProfileColorHue` (mirrored in `profile-color.js`) writes
-  `--avatar-hue`, and `.profile-avatar img` applies
-  `filter: hue-rotate(var(--avatar-hue))`. Every colour in the artwork rotates
-  by that amount instead of collapsing to a grayscale duotone.
+- The colour palette is replaced by a single **hue shift slider** (`_HueSlider`,
+  `profile-hue.js`): -180..180, default 0 (centre tick), signed readout.
+  `0` keeps the portrait's own colours; the value rotates every colour of the
+  artwork via `filter: hue-rotate(var(--avatar-hue))` on
+  `.profile-avatar img`, and `--avatar-hue` is rendered server-side from
+  `Profile.HueOffset`.
+- The profile colour follows the portrait: `profile-hue.js` reads the image's
+  first pixel (top left), rotates its hue by the slider value and writes the
+  resulting hex into the hidden `Color` field (and the preview tile), so saving
+  persists a colour that matches the artwork's background. Measurements are
+  cached per image URL in the browser; if the image cannot be read, the stored
+  colour is left untouched.
 - The selected tile in the picker is outlined; the selector targets
   `button.profile-portrait-option.is-selected` so the theme's
   `button:focus:not(:focus-visible)` reset cannot remove the outline after a
   click.
-- `Profiles/Edit` gains `_PortraitPicker`: a 96 px tinted preview plus the 100
-  thumbnails (untinted, scrollable grid). `profile-portrait.js` keeps the
-  hidden `Portrait` field and the preview in sync; `profile-color.js` keeps the
-  preview's tint in sync with the colour picker.
-- The picker is only on Edit; new profiles get their automatic portrait from
-  the deterministic default.
+- `Profiles/Edit` shows the portrait picker first (a 96 px tinted preview plus
+  the installed thumbnails, untinted and scrollable) and then the hue slider.
+  `profile-portrait.js` keeps the hidden `Portrait` field, the preview and its
+  reference hue in sync; `profile-hue.js` keeps the colour, the slider readout
+  and the tint in sync.
+- The picker is on Create and Edit; leaving it untouched keeps the automatic
+  default (the first installed portrait).
 
 ## Rolling deployments
 

@@ -14,7 +14,13 @@
 
         var preview = picker.querySelector('[data-portrait-preview] img');
         var picked = option && option.querySelector('img');
-        if (preview && picked) preview.src = picked.src;
+        if (preview && picked) {
+            preview.src = picked.src;
+            // The profile colour follows the new portrait's background.
+            var form = picker.closest('form');
+            var huePicker = form && form.querySelector('[data-profile-color]');
+            if (huePicker && window.ohrbobProfileHue) window.ohrbobProfileHue.apply(huePicker);
+        }
     }
 
     document.addEventListener('click', function (event) {

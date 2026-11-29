@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 
 namespace Ohrbob.Server.Shared.Data;
 
@@ -16,6 +15,9 @@ public static class ProfilePortraits
 {
     /// <summary>Root-relative folder that serves the portraits.</summary>
     public const string Folder = "/images/portraits";
+
+    /// <summary>Avatar used when the frontend has no portraits installed.</summary>
+    public const string LogoPath = "/images/ohrbob-logo.svg";
 
     /// <summary>File extensions the web frontend serves as portraits.</summary>
     public static readonly string[] Extensions = { ".jpg", ".jpeg", ".png", ".webp" };
@@ -47,34 +49,17 @@ public static class ProfilePortraits
         catalogue.Contains(fileName, StringComparer.Ordinal);
 
     /// <summary>
-    /// Deterministic fallback used when a profile has not picked a portrait yet.
-    /// Derived from the profile id so profiles stay stable without a migration;
-    /// null when no portraits are available.
+    /// The fallback for profiles that have not picked a portrait: the first
+    /// installed image. Null when the catalogue is empty.
     /// </summary>
-    public static string? DefaultFor(string? profileId, IReadOnlyList<string>? catalogue)
-    {
-        if (catalogue is null || catalogue.Count == 0) return null;
+    public static string? Default(IReadOnlyList<string>? catalogue) =>
+        catalogue is { Count: > 0 } ? catalogue[0] : null;
 
-        // FNV-1a: string.GetHashCode is randomised per process, so it would hand
-        // out a different portrait on every deploy.
-        unchecked
-        {
-            var hash = 2166136261u;
-            foreach (var value in Encoding.UTF8.GetBytes(profileId ?? string.Empty))
-            {
-                hash ^= value;
-                hash *= 16777619u;
-            }
-
-            return catalogue[(int)(hash % (uint)catalogue.Count)];
-        }
-    }
-
-    /// <summary>The portrait a profile exposes: its valid pick, else its default.</summary>
+    /// <summary>The portrait a profile exposes: its valid pick, else the first image.</summary>
     public static string? Resolve(Profile? profile, IReadOnlyList<string>? catalogue) =>
         Contains(catalogue, profile?.Portrait)
             ? profile!.Portrait
-            : DefaultFor(profile?.Id, catalogue);
+            : Default(catalogue);
 
     /// <summary>Root-relative URL for a portrait file, or null when there is none.</summary>
     public static string? RelativeUrl(string? fileName) =>
@@ -86,9 +71,10 @@ public static class ProfilePortraits
     /// </summary>
     public static string? AbsoluteUrl(string? webBaseUrl, Profile? profile, IReadOnlyList<string>? catalogue)
     {
-        var relative = RelativeUrl(Resolve(profile, catalogue));
-        return string.IsNullOrWhiteSpace(webBaseUrl) || relative is null
-            ? null
-            : webBaseUrl.TrimEnd('/') + relative;
+        if (string.IsNullOrWhiteSpace(webBaseUrl)) return null;
+
+        // No portraits installed: devices get the ohrbob logo instead of nothing.
+        var relative = RelativeUrl(Resolve(profile, catalogue)) ?? LogoPath;
+        return webBaseUrl.TrimEnd('/') + relative;
     }
 }

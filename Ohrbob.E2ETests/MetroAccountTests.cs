@@ -123,7 +123,7 @@ public class MetroAccountTests : E2EPageTest
     }
 
     [Test]
-    public async Task AccountTiles_UseFiveThreeTwoOneGridAndOrangeActiveRule()
+    public async Task AccountTiles_UseFiveThreeTwoOneGrid()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
         await Expect(Page.Locator(".account-tile").First).ToBeVisibleAsync();
@@ -150,13 +150,12 @@ public class MetroAccountTests : E2EPageTest
         Assert.That(m[1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, Is.EqualTo(5),
             "five tiles sit in one row on desktop");
         Assert.That(m[2], Is.EqualTo("0px"), "tiles are square");
-        Assert.That(m[3], Is.EqualTo("1px"), "tiles sit on a 1 px hairline");
+        Assert.That(m[3], Is.EqualTo("0px"), "tiles carry no border");
         Assert.That(m[4], Does.Contain("Sulphur"), "tile titles use the display face");
         Assert.That(m[5], Is.EqualTo("30px"), "tile titles are 30 px");
         Assert.That(m[6], Is.EqualTo("11px"), "tile kickers are 11 px");
         Assert.That(m[7], Is.EqualTo("lowercase"), "tile kickers are lowercase");
-        Assert.That(m[8], Does.Contain("inset"), "the active tile gets an inset rule");
-        Assert.That(m[8], Does.Contain("rgb(252, 93, 0)"), "the active rule is orange");
+        Assert.That(m[8], Is.EqualTo("none"), "the last-clicked tile keeps no highlight");
 
         // 5 / 3 / 2 / 1 columns at the breakpoints.
         await Page.SetViewportSizeAsync(1000, 900);
@@ -213,7 +212,7 @@ public class MetroAccountTests : E2EPageTest
                     tdStyle.verticalAlign,
                     getComputedStyle(panel).borderRadius];
         }");
-        Assert.That(m[0], Is.EqualTo("1px"), "panels are hairline-separated");
+        Assert.That(m[0], Is.EqualTo("0px"), "panels carry no top rule");
         Assert.That(m[1], Is.EqualTo("rgba(0, 0, 0, 0)"), "the hairline is gone");
         Assert.That(m[2], Does.Contain("Sulphur"), "panel titles use the display face");
         Assert.That(m[3], Is.EqualTo("1px"), "table rows have a hairline rule");
@@ -291,7 +290,7 @@ public class MetroAccountTests : E2EPageTest
                     getComputedStyle(name).fontSize];
         }");
         Assert.That(before[0], Is.EqualTo("0px"), "theme choices are square");
-        Assert.That(before[1], Is.EqualTo("1px"), "theme choices sit on a hairline");
+        Assert.That(before[1], Is.EqualTo("0px"), "theme choices carry no hairline");
         Assert.That(before[2], Is.EqualTo("rgb(255, 255, 255)"), "the light preview is white");
         Assert.That(before[3], Is.EqualTo("rgb(0, 25, 87)"), "the dark preview is navy");
         Assert.That(before[4], Does.Contain("Sulphur"), "theme names use the display face");
@@ -311,32 +310,31 @@ public class MetroAccountTests : E2EPageTest
     }
 
     [Test]
-    public async Task ApiKeys_AreMonoOnHairlineRows_AndQrModalIsMetro()
+    public async Task ApiKeys_AreMonoCards_AndQrModalIsMetro()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
         await Page.ClickAsync("#api-keys-tab");
         await Expect(Page.Locator("#api-keys-pane")).ToBeVisibleAsync();
-        await Expect(Page.Locator(".api-key-row")).ToHaveCountAsync(2);
+        await Expect(Page.Locator(".api-key-card")).ToHaveCountAsync(2);
 
-        var row = await Page.EvaluateAsync<string[]>(@"() => {
-            const row = document.querySelector('.api-key-row');
-            const token = row.querySelector('code');
-            const action = row.querySelector('.api-key-action');
-            const cellStyle = getComputedStyle(row.querySelector('td'));
+        var card = await Page.EvaluateAsync<string[]>(@"() => {
+            const card = document.querySelector('.api-key-card');
+            const token = card.querySelector('code');
+            const action = card.querySelector('.api-key-action');
             const actionStyle = getComputedStyle(action);
             return [getComputedStyle(token).fontFamily,
                     getComputedStyle(token).fontSize,
-                    cellStyle.borderBottomWidth,
+                    getComputedStyle(card).borderTopWidth,
                     actionStyle.borderRadius,
                     actionStyle.borderTopWidth,
                     actionStyle.minHeight];
         }");
-        Assert.That(row[0].ToLowerInvariant(), Does.Contain("mono"), "API keys are mono");
-        Assert.That(row[1], Is.EqualTo("11px"), "API keys are 11 px");
-        Assert.That(row[2], Is.EqualTo("1px"), "key rows have a hairline rule");
-        Assert.That(row[3], Is.EqualTo("0px"), "key actions are square");
-        Assert.That(row[4], Is.EqualTo("1px"), "key actions sit on a hairline");
-        Assert.That(row[5], Is.EqualTo("44px"), "key actions meet the 44 px touch target");
+        Assert.That(card[0].ToLowerInvariant(), Does.Contain("mono"), "API keys are mono");
+        Assert.That(card[1], Is.EqualTo("11px"), "API keys are 11 px");
+        Assert.That(card[2], Is.EqualTo("0px"), "key cards carry no hairline");
+        Assert.That(card[3], Is.EqualTo("0px"), "key actions are square");
+        Assert.That(card[4], Is.EqualTo("1px"), "key actions sit on a hairline");
+        Assert.That(card[5], Is.EqualTo("44px"), "key actions meet the 44 px touch target");
 
         Assert.That(await Page.EvaluateAsync<bool>("() => typeof window.showConnectionQr === 'function'"),
             Is.True, "showConnectionQr stays available");
@@ -372,7 +370,7 @@ public class MetroAccountTests : E2EPageTest
         Assert.That(modal[5], Is.EqualTo("0px"), "the QR area is square");
         Assert.That(modal[6].ToLowerInvariant(), Does.Contain("mono"), "deep link values are mono");
         Assert.That(modal[7], Is.EqualTo("lowercase"), "QR labels are lowercase");
-        Assert.That(modal[8], Is.EqualTo("11px"), "QR labels are 11 px");
+        Assert.That(modal[8], Is.EqualTo("13px"), "QR labels match the larger form labels");
         Assert.That(modal[9], Does.StartWith("ohrbob://connect?"), "the deep link is filled in");
 
         await Expect(Page.Locator("#qrServerUrl")).ToHaveValueAsync(new Regex(".+"));
@@ -413,7 +411,7 @@ public class MetroAccountTests : E2EPageTest
             Is.True, "the create form must submit through htmx, keeping the document and playback alive");
 
         // The swapped-in account page contains the new key.
-        await Expect(Page.Locator(".api-key-row", new() { HasTextString = "Hallway Speaker" }))
+        await Expect(Page.Locator(".api-key-card", new() { HasTextString = "Hallway Speaker" }))
             .ToHaveCountAsync(1);
     }
 
@@ -490,9 +488,9 @@ public class MetroAccountTests : E2EPageTest
 
         await Page.ClickAsync("#accountTabsBack");
         await Page.ClickAsync("#api-keys-tab");
-        await Expect(Page.Locator(".api-key-row").First).ToBeVisibleAsync();
+        await Expect(Page.Locator(".api-key-card").First).ToBeVisibleAsync();
         var apiKeys = await Page.EvaluateAsync<string[]>(@"() => {
-            const wrap = document.querySelector('.api-key-table-wrap');
+            const wrap = document.querySelector('.api-key-cards');
             return [document.documentElement.scrollWidth.toString(),
                     window.innerWidth.toString(),
                     wrap.getBoundingClientRect().right.toString()];
@@ -500,7 +498,7 @@ public class MetroAccountTests : E2EPageTest
         Assert.That(int.Parse(apiKeys[0]), Is.LessThanOrEqualTo(int.Parse(apiKeys[1]) + 1),
             "the API-key pane does not scroll sideways at 390 px");
         Assert.That(double.Parse(apiKeys[2]), Is.LessThanOrEqualTo(double.Parse(apiKeys[1])),
-            "the API-key table stays inside the viewport");
+            "the API-key cards stay inside the viewport");
     }
 
     private async Task<int> ColumnCountAsync()

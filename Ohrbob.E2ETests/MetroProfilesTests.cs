@@ -61,6 +61,11 @@ public class MetroProfilesTests : E2EPageTest
         _factory.CreateClient();
     }
 
+    private async Task SetHueAsync(int hue) =>
+        await Page.Locator("[data-hue-slider]").EvaluateAsync(
+            "(el, value) => { el.value = String(value); el.dispatchEvent(new Event('input', { bubbles: true })); }",
+            hue);
+
     [TearDown]
     public async Task TearDown()
     {
@@ -96,19 +101,14 @@ public class MetroProfilesTests : E2EPageTest
         await Expect(Page.Locator("#profileDropdown .profile-avatar img")).ToHaveCountAsync(1);
 
         await Page.GotoAsync($"{_factory.ServerAddress}/Profiles/Create");
-        var swatch = await Page.EvaluateAsync<double[]>(@"() => {
-            const s = document.querySelector('.profile-color-swatch');
-            const p = document.querySelector('.profile-color-preview');
-            return [parseFloat(getComputedStyle(s).width), parseFloat(getComputedStyle(s).borderRadius),
-                    parseFloat(getComputedStyle(p).width)];
-        }");
-        Assert.That(swatch[0], Is.EqualTo(32));
-        Assert.That(swatch[1], Is.EqualTo(0));
-        Assert.That(swatch[2], Is.EqualTo(96));
+        var slider = Page.Locator("[data-hue-slider]");
+        await Expect(slider).ToHaveAttributeAsync("min", "-180");
+        await Expect(slider).ToHaveAttributeAsync("max", "180");
+        await Expect(Page.Locator("[data-hue-value]")).ToBeVisibleAsync();
     }
 
     [Test]
-    public async Task ProfileCard_ShowsActiveStateMonoTokenAndActions()
+    public async Task ProfileCard_ShowsActiveStateAndActions()
     {
         await Context.AddCookiesAsync(new[]
         {
@@ -118,134 +118,55 @@ public class MetroProfilesTests : E2EPageTest
 
         var card = Page.Locator(".profile-card.is-active").First;
         await Expect(card).ToBeVisibleAsync();
-        await Expect(card.Locator(".profile-active")).ToHaveTextAsync("active");
+        await Expect(card.Locator(".profile-card__token")).ToHaveCountAsync(0);
+        await Expect(card.Locator(".profile-card__actions")).ToHaveCountAsync(0);
+        await Expect(card.Locator(".profile-card__cog")).ToHaveCountAsync(1);
 
         var m = await Page.EvaluateAsync<string[]>(@"() => {
             const card = document.querySelector('.profile-card.is-active');
             const name = card.querySelector('.profile-card__name');
-            const token = card.querySelector('.profile-card__token code');
-            const label = card.querySelector('.profile-active');
-            const actions = card.querySelector('.profile-card__actions');
-            const nameStyle = getComputedStyle(name);
-            const labelStyle = getComputedStyle(label);
-            const channels = (value) => value.match(/[\d.]+/g).slice(0, 3).map(Number);
-            const luminance = ([r, g, b]) => {
-                const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-                return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-            };
-            const contrast = (fg, bg) => {
-                const a = luminance(channels(fg));
-                const b = luminance(channels(bg));
-                return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-            };
-            return [nameStyle.fontFamily, nameStyle.fontSize,
-                    labelStyle.color, labelStyle.textTransform,
-                    getComputedStyle(token).fontFamily, getComputedStyle(token).fontSize,
+            const cog = card.querySelector('.profile-card__cog');
+            const ghost = getComputedStyle(card, '::before');
+            return [getComputedStyle(name).fontFamily, getComputedStyle(name).fontSize,
                     getComputedStyle(card).backgroundColor,
-                    getComputedStyle(actions).borderTopWidth,
                     getComputedStyle(card).boxShadow,
-                    contrast(labelStyle.color, getComputedStyle(card).backgroundColor).toFixed(2)];
+                    ghost.content, ghost.fontSize, ghost.textTransform,
+                    cog.getAttribute('href') ?? '',
+                    String(card.querySelectorAll('.profile-card__token').length)];
         }");
         Assert.That(m[0], Does.Contain("Sulphur"), "the profile name uses the display face");
         Assert.That(m[1], Is.EqualTo("24px"), "the profile name is 24 px");
-        Assert.That(m[2], Is.EqualTo("rgb(194, 65, 12)"), "the active label uses the accessible now-accent orange");
-        Assert.That(m[3], Is.EqualTo("lowercase"), "the active label is lowercase");
-        Assert.That(m[4].ToLowerInvariant(), Does.Contain("mono"), "the stream token is mono");
-        Assert.That(m[5], Is.EqualTo("11px"), "the stream token is 11 px");
-        Assert.That(m[6], Is.EqualTo("rgb(255, 255, 255)"), "the card sits on a tile surface");
-        Assert.That(m[7], Is.EqualTo("1px"), "the action footer is hairline-separated");
-        Assert.That(m[8], Does.Contain("inset"), "the active tile gets an inset ring");
-        Assert.That(m[8], Does.Contain("rgb(252, 93, 0)"), "the active ring is orange");
-        Assert.That(double.Parse(m[9], System.Globalization.CultureInfo.InvariantCulture),
-            Is.GreaterThanOrEqualTo(4.5), "the 10 px active label meets AA contrast");
+        Assert.That(m[2], Is.EqualTo("rgb(255, 255, 255)"), "the card sits on a tile surface");
+        Assert.That(m[3], Does.Contain("inset"), "the active tile gets an inset ring");
+        Assert.That(m[3], Does.Contain("rgb(252, 93, 0)"), "the active ring is orange");
+        Assert.That(m[4], Is.EqualTo("\"active\""), "the active card carries the ghost wordmark");
+        Assert.That(double.Parse(m[5].Replace("px", string.Empty), System.Globalization.CultureInfo.InvariantCulture),
+            Is.GreaterThanOrEqualTo(48), "the ghost wordmark is large");
+        Assert.That(m[6], Is.EqualTo("lowercase"), "the ghost wordmark is lowercase");
+        Assert.That(m[7], Does.Contain("/Profiles/Edit/"), "the cog opens the profile editor");
+        Assert.That(m[8], Is.EqualTo("0"), "the stream token is no longer shown");
     }
 
     [Test]
-    public async Task PortraitPicker_SelectsAPortraitAndPersistsIt()
+    public async Task HueSlider_UpdatesThePortraitTint()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Profiles/Edit/{_profileId}");
 
-        var options = Page.Locator(".profile-portrait-option");
-        var count = await options.CountAsync();
-        Assert.That(count, Is.GreaterThan(0), "the picker lists the portraits installed on disk");
+        var slider = Page.Locator("[data-hue-slider]");
+        await Expect(slider).ToHaveAttributeAsync("min", "-180");
+        await Expect(slider).ToHaveAttributeAsync("max", "180");
 
-        var target = options.Nth(count - 1);
-        var key = await target.GetAttributeAsync("data-portrait");
-        Assert.That(key, Is.Not.Null.And.Not.Empty);
+        await SetHueAsync(-60);
+        await Expect(slider).ToHaveValueAsync("-60");
+        await Expect(Page.Locator("[data-hue-value]")).ToHaveTextAsync("-60\u00b0");
+        await Expect(Page.Locator("[data-color-value]")).ToHaveValueAsync(
+            new System.Text.RegularExpressions.Regex("^#[0-9a-f]{6}$"));
+        await HueFilter.AssertRotationAsync(Page, "[data-portrait-preview] img", -60);
 
-        // The preview stays in sync before saving, and the picked tile is outlined
-        // even though the click focuses the button (theme.css resets that outline).
-        await target.ClickAsync();
-        await Expect(Page.Locator("[data-portrait-value]")).ToHaveValueAsync(key!);
-        await Expect(target).ToHaveClassAsync(new System.Text.RegularExpressions.Regex(@"\bis-selected\b"));
-        await Expect(target).ToHaveCSSAsync("outline-style", "solid");
-        await Expect(target).ToHaveCSSAsync("outline-width", "2px");
-        await Expect(Page.Locator("[data-portrait-preview] img")).ToHaveAttributeAsync(
-            "src", new System.Text.RegularExpressions.Regex(System.Text.RegularExpressions.Regex.Escape(key!)));
-
-        // The portrait keeps its colours and rotates them by the profile colour's
-        // hue: #3b82f6 is 217.2 degrees, not a grayscale/luminosity tint.
-        await Page.Locator(".profile-color-swatch[data-color='#3b82f6']").ClickAsync();
-        await Expect(Page.Locator("[data-portrait-preview] img"))
-            .ToHaveCSSAsync("filter", "hue-rotate(217.2deg)");
-
-        await Page.Locator("form.profile-form input[type='submit']").ClickAsync();
-        await Page.WaitForURLAsync("**/Profiles");
-
-        // The saved portrait is used by the profile card and the header avatar,
-        // hue-shifted by the selected colour.
-        await Expect(Page.Locator($".profile-card .profile-avatar img[src*='{key}']")).ToHaveCountAsync(1);
-        await Expect(Page.Locator(".profile-card .profile-avatar img"))
-            .ToHaveCSSAsync("filter", "hue-rotate(217.2deg)");
-        await Expect(Page.Locator("#profileDropdown .profile-avatar img")).ToHaveCountAsync(1);
-    }
-
-    [Test]
-    public async Task ColorPicker_SelectsSwatchAndUpdatesPreview()
-    {
-        await Page.GotoAsync($"{_factory.ServerAddress}/Profiles/Create");
-
-        await Page.Locator(".profile-color-swatch[data-color='#3b82f6']").ClickAsync();
-
-        await Expect(Page.Locator("[data-color-value]")).ToHaveValueAsync("#3b82f6");
-        await Expect(Page.Locator("[data-color-preview]"))
-            .ToHaveCSSAsync("background-color", "rgb(59, 130, 246)");
-
-        var m = await Page.EvaluateAsync<string[]>(@"() => {
-            const picked = Array.from(document.querySelectorAll('.profile-color-swatch'))
-                .find(s => s.dataset.color === '#3b82f6');
-            const custom = document.querySelector('.profile-color-custom');
-            const preview = document.querySelector('[data-color-preview]');
-            const pickedStyle = getComputedStyle(picked);
-            const customStyle = getComputedStyle(custom);
-            const previewStyle = getComputedStyle(preview);
-            return [picked.classList.contains('is-selected') ? 'yes' : 'no',
-                    pickedStyle.outlineWidth, pickedStyle.outlineStyle, pickedStyle.outlineColor,
-                    customStyle.backgroundImage, customStyle.width, customStyle.borderRadius,
-                    previewStyle.width, previewStyle.height,
-                    previewStyle.fontFamily, previewStyle.fontSize];
-        }");
-        Assert.That(m[0], Is.EqualTo("yes"), "the clicked swatch is selected");
-        Assert.That(m[1], Is.EqualTo("2px"), "the selected swatch is outlined by 2 px");
-        Assert.That(m[3], Is.EqualTo("rgb(252, 93, 0)"), "the selection outline is orange");
-        Assert.That(m[4], Does.Contain("conic-gradient"), "the custom swatch is a conic gradient");
-        Assert.That(m[5], Is.EqualTo("32px"), "the custom swatch matches the 32 px swatches");
-        Assert.That(m[6], Is.EqualTo("0px"), "the custom swatch is square");
-        Assert.That(m[7], Is.EqualTo("96px"), "the preview is 96 px wide");
-        Assert.That(m[8], Is.EqualTo("96px"), "the preview is 96 px tall");
-        Assert.That(m[9], Does.Contain("Sulphur"), "the preview initial uses the display face");
-        Assert.That(m[10], Is.EqualTo("32px"), "the preview initial is 32 px");
-
-        // Pale swatches switch the initial to navy ink for contrast (and the
-        // selector script must keep that in sync, not only the background).
-        await Page.Locator(".profile-color-swatch[data-color='#f59e0b']").ClickAsync();
-        await Expect(Page.Locator("[data-color-preview]"))
-            .ToHaveCSSAsync("color", "rgb(0, 25, 87)");
-
-        // The custom colour input is invisible but still keyboard-reachable.
-        await Page.Locator("[data-color-custom]").FocusAsync();
-        await Expect(Page.Locator(".profile-color-custom"))
-            .ToHaveCSSAsync("outline-color", "rgb(252, 93, 0)");
+        // 0 is the neutral position: the portrait keeps its own colours.
+        await SetHueAsync(0);
+        await Expect(Page.Locator("[data-hue-value]")).ToHaveTextAsync("0\u00b0");
+        await HueFilter.AssertRotationAsync(Page, "[data-portrait-preview] img", 0);
     }
 
     [Test]

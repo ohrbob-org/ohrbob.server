@@ -16,7 +16,6 @@
 
     var hasActive = Model.ActiveProfile != null && !string.IsNullOrEmpty(Model.ActiveProfile.Id);
     var activeColor = Ohrbob.Server.Shared.Data.ProfileColors.Resolve(Model.ActiveProfile);
-    var activeHue = Ohrbob.Web.ProfileColorHue.For(activeColor).ToString(System.Globalization.CultureInfo.InvariantCulture);
     var activePortraitUrl = Portraits.Url(Model.ActiveProfile);
 }
 
@@ -25,7 +24,7 @@
         <span class="badge app-profile-tier @(Model.Tier == Ohrbob.Server.Shared.Data.SubscriptionTier.Morebob ? "is-morebob" : "")" title="Subscription tier">@Model.Tier</span>
         @if (hasActive)
         {
-            <span class="profile-avatar" data-profile-id="@Model.ActiveProfile.Id" style="--metro-avatar: @activeColor; --avatar-hue: @(activeHue)deg">
+            <span class="profile-avatar" data-profile-id="@Model.ActiveProfile.Id" style="--metro-avatar: @activeColor; --avatar-hue: @(Model.ActiveProfile.HueOffset)deg">
                 @if (activePortraitUrl != null)
                 {
                     <img src="@Url.Content("~" + activePortraitUrl)" alt="" />
@@ -41,25 +40,42 @@
     <ul class="dropdown-menu dropdown-menu-end profile-menu" aria-labelledby="profileDropdown">
         @if (Model.AllProfiles.Any())
         {
-            @foreach (var profile in Model.AllProfiles.Where(p => p.Id != Model.ActiveProfile.Id))
+            @foreach (var profile in Model.AllProfiles)
             {
+                var isActiveProfile = profile.Id == Model.ActiveProfile.Id;
                 var color = Ohrbob.Server.Shared.Data.ProfileColors.Resolve(profile);
-                var hue = Ohrbob.Web.ProfileColorHue.For(color).ToString(System.Globalization.CultureInfo.InvariantCulture);
                 var portraitUrl = Portraits.Url(profile);
                 <li>
-                    <form asp-controller="Profiles" asp-action="Select" method="post">
-                        <input type="hidden" name="id" value="@profile.Id" />
-                        <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
-                        <button type="submit" class="dropdown-item d-flex align-items-center gap-2 py-2">
-                            <span class="profile-avatar" data-profile-id="@profile.Id" style="--metro-avatar: @color; --avatar-hue: @(hue)deg">
+                    @if (isActiveProfile)
+                    {
+                        <span class="dropdown-item d-flex align-items-center gap-2 py-2 is-active" aria-current="true">
+                            <span class="profile-avatar" data-profile-id="@profile.Id" style="--metro-avatar: @color; --avatar-hue: @(profile.HueOffset)deg">
                                 @if (portraitUrl != null)
                                 {
                                     <img src="@Url.Content("~" + portraitUrl)" alt="" />
                                 }
                             </span>
                             @profile.Name
-                        </button>
-                    </form>
+                            <i class="bi bi-check-lg ms-auto" aria-hidden="true"></i>
+                            <span class="visually-hidden">(current profile)</span>
+                        </span>
+                    }
+                    else
+                    {
+                        <form asp-controller="Profiles" asp-action="Select" method="post">
+                            <input type="hidden" name="id" value="@profile.Id" />
+                            <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                            <button type="submit" class="dropdown-item d-flex align-items-center gap-2 py-2">
+                                <span class="profile-avatar" data-profile-id="@profile.Id" style="--metro-avatar: @color; --avatar-hue: @(profile.HueOffset)deg">
+                                    @if (portraitUrl != null)
+                                    {
+                                        <img src="@Url.Content("~" + portraitUrl)" alt="" />
+                                    }
+                                </span>
+                                @profile.Name
+                            </button>
+                        </form>
+                    }
                 </li>
             }
             @if (Model.AllProfiles.Count > 1)

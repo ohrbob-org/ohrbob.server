@@ -201,10 +201,11 @@ body.with-player {
 }
 
 .profile-card {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;
-    border: 1px solid var(--metro-hairline);
+    overflow: hidden;
     border-radius: 0;
     background: var(--metro-tile);
     color: var(--metro-ink);
@@ -212,6 +213,62 @@ body.with-player {
 
 .profile-card.is-active {
     box-shadow: inset 0 0 0 2px var(--metro-orange);
+}
+
+/* The active card is marked by a huge ghost wordmark behind its content. */
+.profile-card.is-active::before {
+    content: "active";
+    position: absolute;
+    top: 42%;
+    left: 8px;
+    z-index: 0;
+    color: var(--metro-ink);
+    font-family: var(--metro-display);
+    font-size: clamp(5rem, 26vw, 11rem);
+    font-weight: 700;
+    line-height: 0.8;
+    letter-spacing: -0.04em;
+    opacity: 0.14;
+    transform: translateY(-50%);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.profile-card__head,
+.profile-card__meta {
+    position: relative;
+    z-index: 1;
+}
+
+.profile-card__cog {
+    position: relative;
+    display: inline-grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    margin-left: auto;
+    color: var(--metro-muted);
+    font-size: 16px;
+    line-height: 1;
+    text-decoration: none;
+    transition: color var(--metro-transition), background-color var(--metro-transition);
+}
+
+.profile-card__cog:hover,
+.profile-card__cog:focus {
+    color: var(--metro-orange);
+}
+
+/* Keep the 30 px icon but give it a 44 px touch target. */
+.profile-card__cog::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
 }
 
 .profile-card__head {
@@ -250,45 +307,8 @@ body.with-player {
     white-space: nowrap;
 }
 
-.profile-active {
-    margin: 5px 0 0;
-    color: var(--metro-now-accent);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    line-height: 1;
-    text-transform: uppercase;
-}
-
 .profile-card__meta {
     padding: 0 16px 14px;
-}
-
-.profile-card__token {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    margin: 0;
-    overflow: hidden;
-}
-
-.profile-card__label {
-    flex: 0 0 auto;
-    color: var(--metro-muted);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    line-height: 1.4;
-    text-transform: uppercase;
-}
-
-.profile-card__token code {
-    overflow: hidden;
-    color: var(--metro-muted);
-    font-family: var(--bs-font-monospace);
-    font-size: 11px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .profile-card__stations {
@@ -296,26 +316,6 @@ body.with-player {
     color: var(--metro-muted);
     font-size: 11px;
     line-height: 1.3;
-}
-
-.profile-card__actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: auto;
-    padding: 8px 12px;
-    border-top: 1px solid var(--metro-hairline);
-}
-
-.profile-card__actions form {
-    margin: 0;
-}
-
-.profile-card__actions-group {
-    display: flex;
-    align-items: center;
-    gap: 4px;
 }
 
 .profile-card__action {
@@ -329,8 +329,8 @@ body.with-player {
     background: transparent;
     color: var(--metro-ink);
     font-family: var(--metro-body);
-    font-size: 10px;
-    font-weight: 700;
+    font-size: 1.2em;
+    font-weight: 300;
     letter-spacing: 0.12em;
     line-height: 1;
     text-decoration: none;
@@ -376,96 +376,62 @@ body.with-player {
     opacity: 0.55;
 }
 
-/* Colour picker: 32 px square swatches and a 96 px preview tile. */
-.profile-color-picker {
+/* Hue slider: a 0-360 range with the hue wheel as its track. */
+.profile-hue-control {
     display: flex;
-    align-items: flex-start;
-    gap: 24px;
-    flex-wrap: wrap;
-}
-
-.profile-color-swatches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    max-width: 320px;
-    padding: 4px;
-}
-
-.profile-color-swatch {
-    position: relative;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border: 1px solid var(--metro-hairline);
-    border-radius: 0;
-    background-clip: padding-box;
-    cursor: pointer;
-}
-
-/* `button:focus:not(:focus-visible)` in theme.css resets the outline after a
-   click, so the selected state targets the button element directly. */
-.profile-color-swatch.is-selected,
-button.profile-color-swatch.is-selected {
-    outline: 2px solid var(--metro-orange);
-    outline-offset: 2px;
-}
-
-.profile-color-swatch.is-selected::after {
-    content: "";
-    position: absolute;
-    left: 10px;
-    top: 7px;
-    width: 12px;
-    height: 6px;
-    border-left: 2px solid var(--metro-on-accent);
-    border-bottom: 2px solid var(--metro-on-accent);
-    transform: rotate(-45deg);
-    mix-blend-mode: difference;
-    pointer-events: none;
-}
-
-.profile-color-swatch:focus-visible {
-    outline: 2px solid var(--metro-orange);
-    outline-offset: 2px;
-}
-
-.profile-color-custom:focus-within {
-    outline: 2px solid var(--metro-orange);
-    outline-offset: 2px;
-}
-
-.profile-color-custom {
-    overflow: hidden;
-    background: conic-gradient(#ef4444, #f59e0b, #22c55e, #0891b2, #3b82f6, #8b5cf6, #ec4899, #ef4444);
-}
-
-.profile-color-custom input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    padding: 0;
-    border: 0;
-    opacity: 0;
-    cursor: pointer;
-}
-
-.profile-color-preview {
-    display: flex;
-    flex: 0 0 96px;
     align-items: center;
-    justify-content: center;
-    width: 96px;
-    height: 96px;
+    gap: 16px;
+}
+
+.profile-hue-slider {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 10px;
+    margin: 8px 0;
+    border: 0;
     border-radius: 0;
-    color: var(--metro-on-accent);
-    font-family: var(--metro-display);
-    font-size: 32px;
-    font-weight: 700;
-    line-height: 1;
-    text-transform: uppercase;
-    text-shadow: none;
+    appearance: none;
+    -webkit-appearance: none;
+    /* The slider is a relative rotation: the centre tick marks 0 (no shift). */
+    background:
+        linear-gradient(to right, transparent calc(50% - 1px), var(--metro-ink) calc(50% - 1px),
+                        var(--metro-ink) calc(50% + 1px), transparent calc(50% + 1px)),
+        linear-gradient(to right,
+                        color-mix(in srgb, var(--metro-ink) 12%, transparent),
+                        color-mix(in srgb, var(--metro-ink) 38%, transparent) 50%,
+                        color-mix(in srgb, var(--metro-ink) 12%, transparent));
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.profile-hue-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--metro-ink);
+    border-radius: 0;
+    background: var(--metro-canvas);
+}
+
+.profile-hue-slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--metro-ink);
+    border-radius: 0;
+    background: var(--metro-canvas);
+}
+
+.profile-hue-slider:focus-visible {
+    outline: 2px solid var(--metro-orange);
+    outline-offset: 4px;
+}
+
+.profile-hue-value {
+    min-width: 4ch;
+    color: var(--metro-ink);
+    font-family: var(--metro-mono, monospace);
+    font-size: 13px;
+    text-align: right;
 }
 
 /* Portrait picker: a 96 px tinted preview next to the 100-image grid. */
@@ -513,6 +479,44 @@ button.profile-color-swatch.is-selected {
     opacity: 1;
 }
 
+/* Phones: the configured portrait is the hero, the alternatives scroll in one
+   row underneath, and the hue slider sits below both. */
+@media (max-width: 767.98px) {
+    .profile-portrait-picker {
+        display: block;
+    }
+
+    .profile-portrait-preview {
+        display: grid;
+        width: min(62vw, 240px);
+        height: auto;
+        aspect-ratio: 1;
+        margin: 0 auto;
+    }
+
+    .profile-portrait-grid {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 8px;
+        max-height: none;
+        max-width: none;
+        margin-top: 16px;
+        padding: 4px 2px 8px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scroll-snap-type: x proximity;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .profile-portrait-option {
+        flex: 0 0 64px;
+        width: 64px;
+        height: 64px;
+        aspect-ratio: auto;
+        scroll-snap-align: start;
+    }
+}
+
 /* `button:focus:not(:focus-visible)` in theme.css resets the outline after a
    click, so the selected state targets the button element directly. */
 .profile-portrait-option.is-selected,
@@ -541,6 +545,17 @@ button.profile-portrait-option.is-selected {
     filter: hue-rotate(var(--avatar-hue, 0deg));
 }
 
+.profile-delete {
+    margin-top: 28px;
+}
+
+@media (max-width: 767.98px) {
+    .profile-delete {
+        display: flex;
+        justify-content: center;
+    }
+}
+
 /* Create and edit forms. */
 .profile-form {
     max-width: 480px;
@@ -554,7 +569,6 @@ button.profile-portrait-option.is-selected {
 .profile-form__actions {
     margin-top: 8px;
     padding-top: 16px;
-    border-top: 1px solid var(--metro-hairline);
 }
 
 .profile-token {
@@ -628,8 +642,19 @@ button.profile-portrait-option.is-selected {
     border: 0;
 }
 
+/* The cover art is painted above an inset shadow, so the selected ring is an
+   overlay pseudo-element that sits above the collage and the label body. */
 .btn-check:checked + .profile-station-tile__label {
+    box-shadow: none;
+}
+
+.btn-check:checked + .profile-station-tile__label::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
     box-shadow: inset 0 0 0 2px var(--metro-orange);
+    pointer-events: none;
 }
 
 .btn-check:focus-visible + .profile-station-tile__label {
@@ -682,7 +707,6 @@ button.profile-portrait-option.is-selected {
         margin-top: 4px;
         padding-top: 20px;
         padding-left: 0;
-        border-top: 1px solid var(--metro-hairline);
         border-left: 0;
     }
 }
@@ -694,10 +718,6 @@ button.profile-portrait-option.is-selected {
 
     .profile-card__head {
         padding: 14px 14px 10px;
-    }
-
-    .profile-card__actions {
-        padding: 8px;
     }
 
     .profile-card__action {
@@ -841,7 +861,7 @@ button.profile-portrait-option.is-selected {
     border-bottom: 0;
     color: var(--metro-muted);
     font-size: 0.6875rem;
-    font-weight: 700;
+    font-weight: 300;
     letter-spacing: 0.16em;
     line-height: 1;
     text-transform: uppercase;
@@ -920,6 +940,16 @@ button.profile-portrait-option.is-selected {
     aspect-ratio: auto;
     font-size: 12px;
     text-shadow: none;
+}
+
+/* The current profile stays in the list, marked instead of selectable. */
+.profile-menu .dropdown-item.is-active {
+    color: var(--metro-ink);
+    cursor: default;
+}
+
+.profile-menu .dropdown-item.is-active .bi-check-lg {
+    color: var(--metro-orange);
 }
 
 /* Night pages carry the dark tokens on the body; keep the shell flat in both
@@ -1098,10 +1128,27 @@ body.with-player .app-toast-container {
 
 @media (max-width: 767.98px) {
     .app-header__inner {
-        gap: 16px;
+        position: relative;
+        gap: 10px;
     }
 
+    /* Phones keep the main sections centred in the bar; the tier badge gives way. */
     .app-nav {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        gap: 18px;
+        margin: 0;
+        transform: translate(-50%, -50%);
+    }
+
+    .app-nav-link {
+        padding-bottom: 8px;
+        font-size: 0.875rem;
+        letter-spacing: 0.06em;
+    }
+
+    .app-header .app-profile-tier {
         display: none;
     }
 
@@ -3474,7 +3521,7 @@ body.with-player .app-toast-container {
     width: 100%;
     min-height: 132px;
     padding: 16px;
-    border: 1px solid var(--metro-hairline);
+    border: 0;
     border-radius: 0;
     background: var(--metro-tile);
     color: var(--metro-ink);
@@ -3483,10 +3530,6 @@ body.with-player .app-toast-container {
     transition: border-color var(--metro-transition), box-shadow var(--metro-transition);
 }
 
-.account-tile:hover,
-.account-tile:focus {
-    border-color: var(--metro-orange);
-}
 
 .account-tile:focus-visible,
 .account-tab-link:focus-visible {
@@ -3494,12 +3537,18 @@ body.with-player .app-toast-container {
     outline-offset: 2px;
 }
 
-.account-tile.active,
-.account-tile.active:hover,
-.account-tile.active:focus {
-    border-color: var(--metro-orange);
-    box-shadow: inset 0 -3px 0 var(--metro-orange);
+/* ID-scoped so the click focus reset in theme.css cannot remove the ring. */
+#accountTabsNav .account-tile {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition: outline-color 200ms ease;
 }
+
+#accountTabsNav .account-tile:active,
+#accountTabsNav .account-tile.is-pressing {
+    outline-color: var(--metro-orange);
+}
+
 
 .account-tile__kicker {
     color: var(--metro-muted);
@@ -3551,7 +3600,6 @@ body.with-player .app-toast-container {
 
 .account-panel {
     padding: 22px 0 26px;
-    border-top: 1px solid var(--metro-hairline);
 }
 
 .account-panel + .account-panel {
@@ -3631,49 +3679,6 @@ body.with-player .app-toast-container {
     border-bottom: 0;
 }
 
-.account-table--keys {
-    min-width: 640px;
-}
-
-.account-table--keys thead th {
-    width: auto;
-    padding-top: 0;
-    border-bottom: 1px solid var(--metro-hairline);
-    font-size: 10px;
-    letter-spacing: 0.14em;
-}
-
-.api-key-table-wrap {
-    max-width: 100%;
-    margin-top: 16px;
-    overflow-x: auto;
-}
-
-.api-key-row td {
-    padding-top: 14px;
-    padding-bottom: 14px;
-}
-
-.api-key-row__name {
-    font-weight: 700;
-}
-
-.api-key-row code {
-    color: var(--metro-muted);
-    font-family: var(--bs-font-monospace);
-    font-size: 11px;
-    white-space: nowrap;
-}
-
-.api-key-row__actions {
-    text-align: right;
-}
-
-.api-key-row__actions form {
-    display: inline-block;
-    margin: 0;
-}
-
 .account-pill {
     display: inline-block;
     padding: 2px 6px;
@@ -3717,8 +3722,8 @@ body.with-player .app-toast-container {
     background: transparent;
     color: var(--metro-ink);
     font-family: var(--metro-body);
-    font-size: 10px;
-    font-weight: 700;
+    font-size: 1.2em;
+    font-weight: 300;
     letter-spacing: 0.12em;
     line-height: 1;
     text-decoration: none;
@@ -3763,6 +3768,70 @@ body.with-player .app-toast-container {
     border-color: var(--bs-danger);
     background: transparent;
     color: var(--bs-danger);
+}
+
+.api-key-cards {
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.api-key-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    padding: 14px 16px;
+    background: var(--metro-tile);
+}
+
+.api-key-card__head {
+    display: flex;
+    flex: 1 1 220px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.api-key-card__name {
+    overflow-wrap: anywhere;
+    font-family: var(--metro-display);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.api-key-card__token {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0;
+    color: var(--metro-muted);
+}
+
+.api-key-card__label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.api-key-card__token code {
+    font-family: var(--bs-font-monospace);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.api-key-card__actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+
+.api-key-card__actions form {
+    margin: 0;
 }
 
 .api-key-action {
@@ -3861,7 +3930,6 @@ body.with-player .app-toast-container {
     gap: 8px;
     min-width: 0;
     padding: 16px;
-    border: 1px solid var(--metro-hairline);
     background: var(--metro-tile);
 }
 
@@ -3925,11 +3993,9 @@ body.with-player .app-toast-container {
     gap: 8px;
     height: 100%;
     padding: 14px;
-    border: 1px solid var(--metro-hairline);
     background: var(--metro-tile);
     color: var(--metro-ink);
     cursor: pointer;
-    transition: border-color var(--metro-transition);
 }
 
 .theme-choice__label:hover {
@@ -4625,8 +4691,8 @@ body.minimal-shell:has(.onboarding-finishbar) .minimal-footer {
 
 .auth-page .form-label,
 .onboarding-card .form-label {
-    color: var(--metro-night-muted);
-    font-size: 10px;
+    color: var(--metro-night-text);
+    font-size: 0.8125rem;
 }
 
 .auth-page .form-control,
@@ -6306,10 +6372,8 @@ body:not(.metro-night) .onboarding-page.metro-night {
 .dropdown-header,
 .metro-tabs .nav-link,
 .metro-auto-start .ohrbob-auto-start-text,
-.profile-active,
-.profile-card__label,
 .profile-card__action,
-.profile-color-preview,
+.profile-hue-value,
 .profile-station-tile__meta,
 .collage-fallback,
 .app-nav-link,
@@ -6365,4 +6429,13 @@ body:not(.metro-night) .onboarding-page.metro-night {
 .connect-brand__sub,
 .connect-card__label {
     text-transform: lowercase;
+}
+
+/* Form labels are a step larger and use the foreground ink, which is white on
+   the night surfaces and near-black on the light canvas. */
+.form-label {
+    color: var(--metro-ink);
+    font-size: 0.8125rem;
+    font-weight: 300;
+    letter-spacing: 0.12em;
 }

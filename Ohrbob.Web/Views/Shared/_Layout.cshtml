@@ -62,12 +62,6 @@
                         <i class="bi bi-three-dots-vertical fs-5"></i>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        @if (User.Identity?.IsAuthenticated == true)
-                        {
-                            <li class="d-md-none"><a class="dropdown-item py-2" asp-controller="Discover" asp-action="Index" hx-boost="@(IsHtmxEnabled("Discover", "Index") ? "true" : "false")"><i class="bi bi-compass me-2"></i> Discover</a></li>
-                            <li class="d-md-none"><a class="dropdown-item py-2" asp-controller="Home" asp-action="Index" hx-boost="@(IsHtmxEnabled("Home", "Index") ? "true" : "false")"><i class="bi bi-broadcast me-2"></i> Listen</a></li>
-                            <li class="d-md-none"><hr class="dropdown-divider"></li>
-                        }
                         <li><a class="dropdown-item py-2" asp-controller="Home" asp-action="Features" hx-boost="@(IsHtmxEnabled("Home", "Features") ? "true" : "false")"><i class="bi bi-star me-2"></i> Features</a></li>
                         <li><a class="dropdown-item py-2" asp-controller="Home" asp-action="Clients" hx-boost="@(IsHtmxEnabled("Home", "Clients") ? "true" : "false")"><i class="bi bi-display me-2"></i> Clients</a></li>
                         <li><a class="dropdown-item py-2" asp-controller="Home" asp-action="About" hx-boost="@(IsHtmxEnabled("Home", "About") ? "true" : "false")"><i class="bi bi-book me-2"></i> Our Story</a></li>
@@ -214,7 +208,7 @@
     <script src="~/js/station-feed-refresh.js" asp-append-version="true"></script>
     <script src="~/js/station-playhead.js" asp-append-version="true"></script>
     <script src="~/js/account-tabs.js" asp-append-version="true"></script>
-    <script src="~/js/profile-color.js" asp-append-version="true"></script>
+    <script src="~/js/profile-hue.js" asp-append-version="true"></script>
     <script src="~/js/profile-portrait.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

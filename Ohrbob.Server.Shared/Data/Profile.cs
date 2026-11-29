@@ -20,6 +20,12 @@ public class Profile : DbEntry
     /// </summary>
     public string? Portrait { get; set; }
 
+    /// <summary>
+    /// Hue rotation applied to the portrait, in degrees from -180 to 180.
+    /// 0 keeps the portrait's own colours.
+    /// </summary>
+    public int HueOffset { get; set; }
+
     public string? LastActiveStationId { get; set; }
     public string? LastActiveEpisodeId { get; set; }
 }

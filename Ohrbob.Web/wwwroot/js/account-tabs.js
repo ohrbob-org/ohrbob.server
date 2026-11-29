@@ -18,6 +18,36 @@
         content.classList.add('d-none');
     }
 
+    // Account cards give a short press confirmation: the orange outline fades in
+    // on press, and the tab opens after 200 ms. Capture phase so the delayed
+    // activation replaces Bootstrap's immediate tab switch.
+    document.addEventListener('pointerdown', function (event) {
+        const tile = event.target.closest('#accountTabsNav .account-tab-link');
+        if (tile) tile.classList.add('is-pressing');
+    }, true);
+
+    document.addEventListener('pointercancel', function (event) {
+        const tile = event.target.closest('#accountTabsNav .account-tab-link');
+        if (tile) tile.classList.remove('is-pressing');
+    }, true);
+
+    document.addEventListener('click', function (event) {
+        const tile = event.target.closest('#accountTabsNav .account-tab-link');
+        if (!tile || !window.bootstrap || !bootstrap.Tab) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        tile.classList.add('is-pressing');
+
+        setTimeout(function () {
+            if (window.bootstrap && bootstrap.Tab) {
+                bootstrap.Tab.getOrCreateInstance(tile).show();
+            }
+            showDetails();
+            setTimeout(function () { tile.classList.remove('is-pressing'); }, 200);
+        }, 200);
+    }, true);
+
     // Delegated so it keeps working after HTMX boosted navigation swaps the page.
     document.addEventListener('click', function (event) {
         if (event.target.closest('.account-tab-link')) {

@@ -20,7 +20,8 @@
         <span asp-validation-for="Name" class="text-danger"></span>
     </div>
 
-    @await Html.PartialAsync("_ColorPicker", Model)
+    @await Html.PartialAsync("_PortraitPicker", Model)
+    @await Html.PartialAsync("_HueSlider", Model)
 
     <div class="profile-form__actions form-actions">
         <input type="submit" value="Create" class="btn btn-primary" />

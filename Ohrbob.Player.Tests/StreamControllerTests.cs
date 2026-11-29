@@ -249,7 +249,7 @@ public class StreamControllerTests
     }
 
     [Test]
-    public async Task GetStatus_WithoutACatalogue_ReturnsNoPortraitUrl()
+    public async Task GetStatus_WithoutACatalogue_UsesTheOhrbobLogo()
     {
         var stationId = ObjectId.GenerateNewId().ToString();
         var episodeId = ObjectId.GenerateNewId().ToString();
@@ -278,7 +278,8 @@ public class StreamControllerTests
         response.EnsureSuccessStatusCode();
 
         var status = await response.Content.ReadFromJsonAsync<StatusResponse>();
-        Assert.That(status!.profilePortraitUrl, Is.Null);
+        Assert.That(status!.profilePortraitUrl,
+            Is.EqualTo($"{TestWebUri}/images/ohrbob-logo.svg"));
     }
 
     [Test]
@@ -312,7 +313,7 @@ public class StreamControllerTests
 
         var status = await response.Content.ReadFromJsonAsync<StatusResponse>();
         var expected = ProfilePortraits.RelativeUrl(
-            ProfilePortraits.DefaultFor(profile.Id, PortraitFiles));
+            ProfilePortraits.Default(PortraitFiles));
         Assert.That(status!.profilePortraitUrl, Is.EqualTo(TestWebUri + expected));
     }
 

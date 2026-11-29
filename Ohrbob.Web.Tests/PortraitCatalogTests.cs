@@ -96,6 +96,7 @@ public class PortraitCatalogTests
 
         Assert.That(catalog.Portraits, Is.Empty);
         Assert.That(catalog.Resolve(new Profile { Id = "profile-1" }), Is.Null);
-        Assert.That(catalog.Url(new Profile { Id = "profile-1" }), Is.Null);
+        Assert.That(catalog.Url(new Profile { Id = "profile-1" }),
+            Is.EqualTo(ProfilePortraits.LogoPath), "an empty catalogue falls back to the logo");
     }
 }

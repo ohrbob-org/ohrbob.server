@@ -67,34 +67,16 @@ public class ProfilePortraitsTests
     }
 
     [Test]
-    public void DefaultFor_IsDeterministic_AndAlwaysInTheCatalogue()
+    public void Default_IsTheFirstInstalledPortrait()
     {
-        var id = Guid.NewGuid().ToString();
-        var first = ProfilePortraits.DefaultFor(id, Catalogue);
-
-        Assert.That(ProfilePortraits.DefaultFor(id, Catalogue), Is.EqualTo(first));
-        Assert.That(ProfilePortraits.Contains(Catalogue, first), Is.True);
+        Assert.That(ProfilePortraits.Default(Catalogue), Is.EqualTo("arctic_fox_00001_.webp"));
     }
 
     [Test]
-    public void DefaultFor_IsNull_WhenNoPortraitsAreInstalled()
+    public void Default_IsNull_WhenNoPortraitsAreInstalled()
     {
-        Assert.That(ProfilePortraits.DefaultFor("profile-1", Array.Empty<string>()), Is.Null);
-        Assert.That(ProfilePortraits.DefaultFor("profile-1", null), Is.Null);
-    }
-
-    [Test]
-    public void DefaultFor_SpreadsProfilesAcrossTheCatalogue()
-    {
-        var catalogue = ProfilePortraits.Normalize(
-            Enumerable.Range(1, 108).Select(i => $"animal_{i:00000}_.webp"));
-
-        var assigned = Enumerable.Range(0, 200)
-            .Select(_ => ProfilePortraits.DefaultFor(Guid.NewGuid().ToString(), catalogue))
-            .Distinct()
-            .Count();
-
-        Assert.That(assigned, Is.GreaterThan(80), "200 profile ids should not collapse onto a few portraits");
+        Assert.That(ProfilePortraits.Default(Array.Empty<string>()), Is.Null);
+        Assert.That(ProfilePortraits.Default(null), Is.Null);
     }
 
     [Test]
@@ -105,11 +87,11 @@ public class ProfilePortraitsTests
 
         // A pick whose file has been removed falls back to the default.
         Assert.That(ProfilePortraits.Resolve(new Profile { Id = "p", Portrait = "removed.webp" }, Catalogue),
-            Is.EqualTo(ProfilePortraits.DefaultFor("p", Catalogue)));
+            Is.EqualTo(ProfilePortraits.Default(Catalogue)));
 
         // The old key format is no longer a valid file name.
         Assert.That(ProfilePortraits.Resolve(new Profile { Id = "p", Portrait = "portrait-042" }, Catalogue),
-            Is.EqualTo(ProfilePortraits.DefaultFor("p", Catalogue)));
+            Is.EqualTo(ProfilePortraits.Default(Catalogue)));
     }
 
     [Test]
