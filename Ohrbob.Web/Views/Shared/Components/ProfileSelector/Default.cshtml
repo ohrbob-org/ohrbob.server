@@ -14,9 +14,8 @@
     }
 
     var hasActive = Model.ActiveProfile != null && !string.IsNullOrEmpty(Model.ActiveProfile.Id);
-    var activeInitial = hasActive && !string.IsNullOrEmpty(Model.ActiveProfile.Name) ? Model.ActiveProfile.Name[0].ToString().ToUpper() : "?";
     var activeColor = Ohrbob.Server.Shared.Data.ProfileColors.Resolve(Model.ActiveProfile);
-    var activeInk = ProfileColorInk.For(activeColor);
+    var activePortrait = Ohrbob.Server.Shared.Data.ProfilePortraits.Resolve(Model.ActiveProfile);
 }
 
 <div class="nav-item dropdown">
@@ -24,7 +23,9 @@
         <span class="badge app-profile-tier @(Model.Tier == Ohrbob.Server.Shared.Data.SubscriptionTier.Morebob ? "is-morebob" : "")" title="Subscription tier">@Model.Tier</span>
         @if (hasActive)
         {
-            <span class="profile-avatar" data-profile-id="@Model.ActiveProfile.Id" style="--metro-avatar: @activeColor; color: @activeInk;">@activeInitial</span>
+            <span class="profile-avatar" data-profile-id="@Model.ActiveProfile.Id" style="--metro-avatar: @activeColor;">
+                <img src="@Url.Content($"~/images/portraits/{Ohrbob.Server.Shared.Data.ProfilePortraits.FileName(activePortrait)}")" alt="" />
+            </span>
         }
         else
         {
@@ -37,14 +38,16 @@
         {
             @foreach (var profile in Model.AllProfiles.Where(p => p.Id != Model.ActiveProfile.Id))
             {
-                var initial = string.IsNullOrEmpty(profile.Name) ? "?" : profile.Name[0].ToString().ToUpper();
                 var color = Ohrbob.Server.Shared.Data.ProfileColors.Resolve(profile);
+                var portrait = Ohrbob.Server.Shared.Data.ProfilePortraits.Resolve(profile);
                 <li>
                     <form asp-controller="Profiles" asp-action="Select" method="post">
                         <input type="hidden" name="id" value="@profile.Id" />
                         <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
                         <button type="submit" class="dropdown-item d-flex align-items-center gap-2 py-2">
-                            <span class="profile-avatar" data-profile-id="@profile.Id" style="--metro-avatar: @color; color: @ProfileColorInk.For(color);">@initial</span>
+                            <span class="profile-avatar" data-profile-id="@profile.Id" style="--metro-avatar: @color;">
+                                <img src="@Url.Content($"~/images/portraits/{Ohrbob.Server.Shared.Data.ProfilePortraits.FileName(portrait)}")" alt="" />
+                            </span>
                             @profile.Name
                         </button>
                     </form>

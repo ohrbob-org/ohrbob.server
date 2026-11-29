@@ -17,6 +17,11 @@
         preview.style.backgroundColor = color;
         preview.style.color = inkFor(color);
 
+        // The portrait preview next to the picker follows the same colour.
+        var form = picker.closest('form');
+        var portraitPreview = form && form.querySelector('[data-portrait-preview]');
+        if (portraitPreview) portraitPreview.style.setProperty('--metro-avatar', color);
+
         picker.querySelectorAll('.profile-color-swatch').forEach(function (swatch) {
             swatch.classList.toggle('is-selected', !custom && swatch.dataset.color === color);
         });

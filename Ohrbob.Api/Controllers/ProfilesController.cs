@@ -54,10 +54,13 @@ public class ProfilesController : ControllerBase
             Name = request.Name,
             StreamToken = Guid.NewGuid().ToString(),
             AllowedStationIds = request.AllowedStationIds ?? Array.Empty<string>(),
-            Color = request.Color
+            Color = request.Color,
+            Portrait = request.Portrait
         };
         
         if (!ProfileColors.IsValid(profile.Color)) return BadRequest("Invalid color");
+        if (!string.IsNullOrWhiteSpace(profile.Portrait) && !ProfilePortraits.IsValid(profile.Portrait))
+            return BadRequest("Invalid portrait");
         
         if (_accountService != null && _policy != null)
         {
@@ -78,14 +81,23 @@ public class ProfilesController : ControllerBase
     public async Task<IActionResult> Update([FromBody] Profile profile)
     {
         if (!ProfileColors.IsValid(profile.Color)) return BadRequest("Invalid color");
+        if (!string.IsNullOrWhiteSpace(profile.Portrait) && !ProfilePortraits.IsValid(profile.Portrait))
+            return BadRequest("Invalid portrait");
+
+        var existing = await _profilesService.GetAsync(profile.Id);
+        if (existing == null) return NotFound();
 
         // The profile edit form does not round-trip subscriptions, so an empty list means
         // "unchanged" rather than "remove every subscription".
         if (profile.SubscribedStationIds == null || profile.SubscribedStationIds.Length == 0)
         {
-            var existing = await _profilesService.GetAsync(profile.Id);
-            if (existing == null) return NotFound();
             profile.SubscribedStationIds = existing.SubscribedStationIds;
+        }
+
+        // Clients that predate portraits must not wipe an explicit choice.
+        if (string.IsNullOrWhiteSpace(profile.Portrait))
+        {
+            profile.Portrait = existing.Portrait;
         }
 
         var updated = await _profilesService.UpdateAsync(profile);

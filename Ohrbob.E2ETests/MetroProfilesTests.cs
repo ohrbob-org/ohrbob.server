@@ -83,6 +83,7 @@ public class MetroProfilesTests : E2EPageTest
                     parseFloat(getComputedStyle(avatar).borderTopLeftRadius)];
         }");
         Assert.That(m, Is.EqualTo(new[] { 0d, 64d, 0d }));
+        await Expect(card.Locator(".profile-avatar img")).ToHaveCountAsync(1);
 
         // The header avatar keeps its own 34 px square, independent of the card tile.
         var header = await Page.EvaluateAsync<double[]>(@"() => {
@@ -92,6 +93,7 @@ public class MetroProfilesTests : E2EPageTest
                     parseFloat(getComputedStyle(avatar).borderTopLeftRadius)];
         }");
         Assert.That(header, Is.EqualTo(new[] { 34d, 34d, 0d }));
+        await Expect(Page.Locator("#profileDropdown .profile-avatar img")).ToHaveCountAsync(1);
 
         await Page.GotoAsync($"{_factory.ServerAddress}/Profiles/Create");
         var swatch = await Page.EvaluateAsync<double[]>(@"() => {
@@ -156,6 +158,33 @@ public class MetroProfilesTests : E2EPageTest
         Assert.That(m[8], Does.Contain("rgb(252, 93, 0)"), "the active ring is orange");
         Assert.That(double.Parse(m[9], System.Globalization.CultureInfo.InvariantCulture),
             Is.GreaterThanOrEqualTo(4.5), "the 10 px active label meets AA contrast");
+    }
+
+    [Test]
+    public async Task PortraitPicker_SelectsAPortraitAndPersistsIt()
+    {
+        await Page.GotoAsync($"{_factory.ServerAddress}/Profiles/Edit/{_profileId}");
+
+        var options = Page.Locator(".profile-portrait-option");
+        await Expect(options).ToHaveCountAsync(ProfilePortraits.Count);
+
+        var target = options.Nth(41); // portrait-042
+        var key = await target.GetAttributeAsync("data-portrait");
+        Assert.That(key, Is.EqualTo("portrait-042"));
+
+        // The preview stays in sync before saving.
+        await target.ClickAsync();
+        await Expect(Page.Locator("[data-portrait-value]")).ToHaveValueAsync(key!);
+        await Expect(target).ToHaveClassAsync(new System.Text.RegularExpressions.Regex(@"\bis-selected\b"));
+        await Expect(Page.Locator("[data-portrait-preview] img")).ToHaveAttributeAsync(
+            "src", new System.Text.RegularExpressions.Regex($"{key}\\.jpg$"));
+
+        await Page.Locator("form.profile-form input[type='submit']").ClickAsync();
+        await Page.WaitForURLAsync("**/Profiles");
+
+        // The saved portrait is used by the profile card and the header avatar.
+        await Expect(Page.Locator($".profile-card .profile-avatar img[src*='{key}']")).ToHaveCountAsync(1);
+        await Expect(Page.Locator("#profileDropdown .profile-avatar img")).ToHaveCountAsync(1);
     }
 
     [Test]

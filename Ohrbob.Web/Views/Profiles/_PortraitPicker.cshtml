@@ -1,0 +1,30 @@
+@model Ohrbob.Server.Shared.Data.Profile
+@using Ohrbob.Server.Shared.Data
+@{
+    var selectedPortrait = ProfilePortraits.Resolve(Model);
+    var portraitColor = ProfileColors.Resolve(Model);
+}
+<div class="form-group profile-portrait-field" data-profile-portrait>
+    <label class="form-label">Portrait</label>
+    <div class="profile-portrait-picker">
+        <div class="profile-portrait-preview profile-avatar" data-portrait-preview style="--metro-avatar: @portraitColor" aria-hidden="true">
+            <img src="@Url.Content($"~/images/portraits/{ProfilePortraits.FileName(selectedPortrait)}")" alt="" />
+        </div>
+        <div class="profile-portrait-grid" role="group" aria-label="Choose a portrait">
+            @foreach (var key in ProfilePortraits.Keys)
+            {
+                var isSelected = key == selectedPortrait;
+                <button type="button"
+                        class="profile-portrait-option @(isSelected ? "is-selected" : "")"
+                        data-portrait="@key"
+                        aria-pressed="@(isSelected ? "true" : "false")"
+                        aria-label="Portrait @key.Replace("portrait-", string.Empty)">
+                    <img src="@Url.Content($"~/images/portraits/{ProfilePortraits.FileName(key)}")" alt="" loading="lazy" />
+                </button>
+            }
+        </div>
+    </div>
+    <input type="hidden" name="Portrait" value="@selectedPortrait" data-portrait-value />
+    <p class="metro-hint">The profile colour tints the portrait everywhere in the app.</p>
+    <span class="text-danger" asp-validation-for="Portrait"></span>
+</div>

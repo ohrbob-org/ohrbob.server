@@ -20,14 +20,15 @@
 <div class="profile-grid">
     @foreach (var item in profiles)
     {
-        var initial = string.IsNullOrEmpty(item.Name) ? "?" : item.Name[0].ToString().ToUpper();
         var isActive = item.Id == activeProfileId;
         var color = ProfileColors.Resolve(item);
-        var avatarInk = ProfileColorInk.For(color);
+        var portrait = ProfilePortraits.Resolve(item);
 
         <article class="profile-card @(isActive ? "is-active" : "")">
             <div class="profile-card__head">
-                <div class="profile-avatar" data-profile-id="@item.Id" style="background-color: @color; color: @avatarInk" aria-hidden="true">@initial</div>
+                <div class="profile-avatar" data-profile-id="@item.Id" style="background-color: @color" aria-hidden="true">
+                    <img src="@Url.Content($"~/images/portraits/{ProfilePortraits.FileName(portrait)}")" alt="" />
+                </div>
                 <div class="profile-card__identity">
                     <h2 class="profile-card__name" title="@item.Name">@item.Name</h2>
                     @if (isActive)

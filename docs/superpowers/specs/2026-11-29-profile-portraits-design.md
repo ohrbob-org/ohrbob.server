@@ -1,0 +1,80 @@
+# Profile portraits — design
+
+## Intent
+
+Profiles are identified by a name, a colour and an initial today. Portraits give
+each profile a face: 100 bundled images, one per profile by default, user
+selectable in the profile editor. The profile colour tints the portrait so the
+existing colour identity stays recognisable.
+
+Clients that only speak the player API (Wi-Fi radios, widgets) must be able to
+show the same picture, so the player API returns an absolute URL.
+
+## Catalogue
+
+- `Ohrbob.Web/wwwroot/images/portraits/portrait-001.jpg` … `portrait-100.jpg`
+  (512×512 JPEG). A README in that folder documents the contract.
+- `ProfilePortraits` (`Ohrbob.Server.Shared/Data/ProfilePortraits.cs`) is the
+  single source of truth: `Count`, `Keys`, `KeyAt`, `IsValid`, `Resolve`,
+  `FileName`, `RelativeUrl`, `AbsoluteUrl`.
+
+The 100 files currently in the repo are generated placeholders; the final
+artwork replaces them 1:1.
+
+## Data model
+
+`Profile.Portrait` holds the key (`portrait-042`) or `null`. Explicit choices are
+stored; everything else is derived.
+
+There is deliberately **no migration**: `Resolve(profile)` falls back to
+`DefaultFor(profile.Id)`, a deterministic FNV-1a hash of the profile id mapped
+onto the catalogue. Existing profiles therefore get a stable portrait on their
+first read, and no backfill is required. (Hashes are stable across processes;
+`string.GetHashCode` is not, and was avoided for that reason.)
+
+`ProfilesService.GetUpdateDefinition` includes `Portrait`. On update, an empty
+`Portrait` means "unchanged", so clients that predate portraits cannot wipe an
+explicit choice. Both create and update reject keys outside the catalogue.
+
+## Web frontend
+
+- Profile cards and the header/menu avatars render the portrait as an `<img>`
+  inside the existing `.profile-avatar` tile.
+- The profile colour is the tile background; the image uses
+  `mix-blend-mode: luminosity`, so it keeps the picture's light and shade but
+  takes hue and saturation from the profile colour (the "hue shift").
+- `Profiles/Edit` gains `_PortraitPicker`: a 96 px tinted preview plus the 100
+  thumbnails (untinted, scrollable grid). `profile-portrait.js` keeps the
+  hidden `Portrait` field and the preview in sync; `profile-color.js` keeps the
+  preview's tint in sync with the colour picker.
+- The picker is only on Edit; new profiles get their automatic portrait from
+  the deterministic default.
+
+## Rolling deployments
+
+Adding a field to `Profile` breaks older services that deserialize the document
+(the first run of this feature made the pre-portrait player return 500s). Both
+`MongoDbContext` implementations (Api and Player) now register an
+`IgnoreExtraElementsConvention`, so a build that does not know a field keeps
+working. Deploy the player together with the API anyway; the convention makes
+the next schema addition safe, it does not make old binaries read new fields.
+
+## Player API
+
+`GET /stream/status` now includes
+`profilePortraitUrl` (absolute, e.g.
+`https://web.example/images/portraits/portrait-042.jpg`). It is built from
+`OhrbobPlayer:WebPublicUrl`, the same setting `/weburi` already uses, and is
+`null` when that setting is missing. The raw image is served by the web
+frontend; the tint is a web-only presentation detail.
+
+## Tests
+
+- `ProfilePortraitsTests`: catalogue, validation, deterministic defaults,
+  explicit-choice precedence, relative/absolute URLs.
+- `ProfilesControllerTests`: update persists `Portrait`, empty update keeps the
+  choice, invalid keys are rejected, create keeps a valid key.
+- `StreamControllerTests`: `/stream/status` exposes the absolute URL, explicit
+  or derived.
+- E2E `MetroProfilesTests`: avatars render images, the picker selects and
+  persists a portrait that the profile card and header then use.

@@ -21,9 +21,14 @@ public class StreamControllerTests
     private HttpClient _client;
     private readonly string _databaseName = "TestDb_" + Guid.NewGuid().ToString();
 
+    private const string TestWebUri = "https://web.test.local";
+
     [SetUp]
     public void Setup()
     {
+        // Environment variables outrank the test app's in-memory config, so pin
+        // the public web origin that portrait URLs are built from.
+        Environment.SetEnvironmentVariable("OhrbobPlayer__WebPublicUrl", TestWebUri);
         _app = new ApiTestApp<Program>(
             databaseName: _databaseName,
             setupMongoDbContext: true,
@@ -41,6 +46,7 @@ public class StreamControllerTests
     [TearDown]
     public void TearDown()
     {
+        Environment.SetEnvironmentVariable("OhrbobPlayer__WebPublicUrl", null);
         _app?.Dispose();
         _client?.Dispose();
     }
@@ -51,6 +57,7 @@ public class StreamControllerTests
         public string? stationName { get; set; }
         public string? profileName { get; set; }
         public string? profileColor { get; set; }
+        public string? profilePortraitUrl { get; set; }
         public bool? isCompiling { get; set; }
         public bool? isEmpty { get; set; }
         public bool? streamEnabled { get; set; }
@@ -185,6 +192,74 @@ public class StreamControllerTests
         var status = await response.Content.ReadFromJsonAsync<StatusResponse>();
         Assert.That(status!.profileName, Is.EqualTo("Kai"));
         Assert.That(status.profileColor, Is.EqualTo("#3b82f6"));
+    }
+
+    [Test]
+    public async Task GetStatus_ExposesAbsolutePortraitUrlForPlayerOnlyClients()
+    {
+        var stationId = ObjectId.GenerateNewId().ToString();
+        var episodeId = ObjectId.GenerateNewId().ToString();
+        var profile = new Profile
+        {
+            AccountId = "test-account",
+            StreamToken = "token-123",
+            Name = "Kai",
+            Portrait = "portrait-007",
+            LastActiveStationId = stationId,
+            LastActiveEpisodeId = episodeId,
+        };
+
+        await _app.MongoDbContext.GetCollection<Profile>("ProfileCollection").InsertOneAsync(profile);
+        await _app.MongoDbContext.GetCollection<Station>("StationCollection").InsertOneAsync(CreateOldestFirstStation(stationId));
+        await SeedEpisodesAsync(new Episode
+        {
+            Id = episodeId,
+            Title = "Ep 1",
+            FeedUrl = "https://feed.url",
+            PublishedAt = DateTime.UtcNow.AddDays(-1),
+            AudioUrl = "https://audio/1",
+        });
+
+        _client.DefaultRequestHeaders.Add("X-Stream-Token", "token-123");
+        var response = await _client.GetAsync("/stream/status");
+        response.EnsureSuccessStatusCode();
+
+        var status = await response.Content.ReadFromJsonAsync<StatusResponse>();
+        Assert.That(status!.profilePortraitUrl,
+            Is.EqualTo($"{TestWebUri}/images/portraits/portrait-007.jpg"));
+    }
+
+    [Test]
+    public async Task GetStatus_WithoutAPortrait_UsesTheDeterministicDefault()
+    {
+        var stationId = ObjectId.GenerateNewId().ToString();
+        var episodeId = ObjectId.GenerateNewId().ToString();
+        var profile = new Profile
+        {
+            AccountId = "test-account",
+            StreamToken = "token-123",
+            LastActiveStationId = stationId,
+            LastActiveEpisodeId = episodeId,
+        };
+
+        await _app.MongoDbContext.GetCollection<Profile>("ProfileCollection").InsertOneAsync(profile);
+        await _app.MongoDbContext.GetCollection<Station>("StationCollection").InsertOneAsync(CreateOldestFirstStation(stationId));
+        await SeedEpisodesAsync(new Episode
+        {
+            Id = episodeId,
+            Title = "Ep 1",
+            FeedUrl = "https://feed.url",
+            PublishedAt = DateTime.UtcNow.AddDays(-1),
+            AudioUrl = "https://audio/1",
+        });
+
+        _client.DefaultRequestHeaders.Add("X-Stream-Token", "token-123");
+        var response = await _client.GetAsync("/stream/status");
+        response.EnsureSuccessStatusCode();
+
+        var status = await response.Content.ReadFromJsonAsync<StatusResponse>();
+        var expected = ProfilePortraits.RelativeUrl(ProfilePortraits.DefaultFor(profile.Id));
+        Assert.That(status!.profilePortraitUrl, Is.EqualTo(TestWebUri + expected));
     }
 
     [Test]

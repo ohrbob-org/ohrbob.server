@@ -44,6 +44,8 @@ public class ProfilesController : Controller
         if (string.IsNullOrEmpty(accountId)) return Forbid();
 
         if (!ProfileColors.IsValid(profile.Color)) ModelState.AddModelError(nameof(profile.Color), "Pick a valid color.");
+        if (!string.IsNullOrWhiteSpace(profile.Portrait) && !Ohrbob.Server.Shared.Data.ProfilePortraits.IsValid(profile.Portrait))
+            ModelState.AddModelError(nameof(profile.Portrait), "Pick a valid portrait.");
 
         if (ModelState.IsValid)
         {
@@ -91,6 +93,8 @@ public class ProfilesController : Controller
             return NotFound();
 
         if (!ProfileColors.IsValid(profile.Color)) ModelState.AddModelError(nameof(profile.Color), "Pick a valid color.");
+        if (!string.IsNullOrWhiteSpace(profile.Portrait) && !Ohrbob.Server.Shared.Data.ProfilePortraits.IsValid(profile.Portrait))
+            ModelState.AddModelError(nameof(profile.Portrait), "Pick a valid portrait.");
 
         if (ModelState.IsValid)
         {

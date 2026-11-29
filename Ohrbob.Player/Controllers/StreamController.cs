@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Ohrbob.Player.Services;
 using Ohrbob.Player.Configuration;
@@ -23,13 +24,15 @@ public class StreamController : ControllerBase
     private readonly IMongoCollection<Feed> _feeds;
     private readonly IMongoCollection<Account> _accounts;
     private readonly SubscriptionTiersOptions _tierOptions;
+    private readonly IConfiguration _configuration;
 
     public StreamController(
         PlayerContextService contextService, 
         ListenStateService listenStateService, 
         PlaybackStrategyService playbackStrategy,
         MongoDbContext dbContext,
-        IOptions<SubscriptionTiersOptions> tierOptions)
+        IOptions<SubscriptionTiersOptions> tierOptions,
+        IConfiguration configuration)
     {
         _contextService = contextService;
         _listenStateService = listenStateService;
@@ -40,6 +43,7 @@ public class StreamController : ControllerBase
         _feeds = dbContext.GetCollection<Feed>("FeedCollection");
         _accounts = dbContext.GetCollection<Account>("AccountCollection");
         _tierOptions = tierOptions.Value;
+        _configuration = configuration;
     }
 
     private async Task<bool> IsStreamEnabledAsync(Profile profile)
@@ -106,6 +110,7 @@ public class StreamController : ControllerBase
                 stationId = station.Id,
                 profileName = profile.Name,
                 profileColor = ProfileColors.Resolve(profile),
+                profilePortraitUrl = ProfilePortraits.AbsoluteUrl(_configuration["OhrbobPlayer:WebPublicUrl"], profile),
                 stationName = station.Name,
                 isCompiling = isCompiling,
                 isEmpty = !isCompiling,
@@ -130,6 +135,7 @@ public class StreamController : ControllerBase
             stationId = station.Id,
             profileName = profile.Name,
             profileColor = ProfileColors.Resolve(profile),
+            profilePortraitUrl = ProfilePortraits.AbsoluteUrl(_configuration["OhrbobPlayer:WebPublicUrl"], profile),
             stationName = station.Name, 
             streamEnabled,
             current = new {

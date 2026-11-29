@@ -468,6 +468,76 @@ button.profile-color-swatch.is-selected {
     text-shadow: none;
 }
 
+/* Portrait picker: a 96 px tinted preview next to the 100-image grid. */
+.profile-portrait-picker {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    flex-wrap: wrap;
+}
+
+.profile-portrait-preview {
+    flex: 0 0 96px;
+    width: 96px;
+    height: 96px;
+}
+
+.profile-portrait-grid {
+    display: grid;
+    flex: 1 1 320px;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: 6px;
+    max-height: 264px;
+    max-width: 560px;
+    overflow-y: auto;
+    padding: 2px;
+}
+
+.profile-portrait-option {
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    background: var(--metro-tile);
+    cursor: pointer;
+}
+
+.profile-portrait-option img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.9;
+}
+
+.profile-portrait-option:hover img {
+    opacity: 1;
+}
+
+.profile-portrait-option.is-selected {
+    outline: 2px solid var(--metro-orange);
+    outline-offset: 1px;
+}
+
+.profile-portrait-option:focus-visible {
+    outline: 2px solid var(--metro-orange);
+    outline-offset: 2px;
+}
+
+/* Portraits are tinted with the profile colour: luminosity keeps the picture's
+   light and shade, the hue and saturation come from the avatar background. */
+.profile-avatar {
+    position: relative;
+    overflow: hidden;
+}
+
+.profile-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    mix-blend-mode: luminosity;
+}
+
 /* Create and edit forms. */
 .profile-form {
     max-width: 480px;

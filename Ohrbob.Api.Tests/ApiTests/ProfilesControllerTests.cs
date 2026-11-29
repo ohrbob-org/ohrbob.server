@@ -497,6 +497,114 @@ public class ProfilesControllerTests
     }
 
     [Test]
+    public async Task UpdateProfile_PersistsPortrait()
+    {
+        using var scope = _app.Services.CreateScope();
+        var profilesService = scope.ServiceProvider.GetRequiredService<ProfilesService>();
+        var controller = new Controllers.ProfilesController(
+            profilesService,
+            scope.ServiceProvider.GetRequiredService<StationsService>());
+
+        var profile = await profilesService.CreateAsync(new Profile
+        {
+            AccountId = Guid.NewGuid().ToString(),
+            Name = "Portrait",
+            Portrait = null
+        });
+
+        profile!.Portrait = "portrait-042";
+        var result = await controller.Update(profile);
+
+        Assert.That(result, Is.InstanceOf<Microsoft.AspNetCore.Mvc.OkObjectResult>());
+        var updated = await profilesService.GetAsync(profile.Id);
+        Assert.That(updated!.Portrait, Is.EqualTo("portrait-042"));
+    }
+
+    [Test]
+    public async Task UpdateProfile_WithEmptyPortrait_KeepsTheExistingChoice()
+    {
+        using var scope = _app.Services.CreateScope();
+        var profilesService = scope.ServiceProvider.GetRequiredService<ProfilesService>();
+        var controller = new Controllers.ProfilesController(
+            profilesService,
+            scope.ServiceProvider.GetRequiredService<StationsService>());
+
+        var profile = await profilesService.CreateAsync(new Profile
+        {
+            AccountId = Guid.NewGuid().ToString(),
+            Name = "Portrait",
+            Portrait = "portrait-011"
+        });
+
+        profile!.Name = "Renamed";
+        profile.Portrait = null;
+        var result = await controller.Update(profile);
+
+        Assert.That(result, Is.InstanceOf<Microsoft.AspNetCore.Mvc.OkObjectResult>());
+        var updated = await profilesService.GetAsync(profile.Id);
+        Assert.That(updated!.Portrait, Is.EqualTo("portrait-011"));
+    }
+
+    [Test]
+    public async Task UpdateProfile_WithInvalidPortrait_ShouldReturnBadRequest()
+    {
+        using var scope = _app.Services.CreateScope();
+        var profilesService = scope.ServiceProvider.GetRequiredService<ProfilesService>();
+        var controller = new Controllers.ProfilesController(
+            profilesService,
+            scope.ServiceProvider.GetRequiredService<StationsService>());
+
+        var profile = await profilesService.CreateAsync(new Profile
+        {
+            AccountId = Guid.NewGuid().ToString(),
+            Name = "Invalid Portrait"
+        });
+
+        profile!.Portrait = "../../etc/passwd";
+        var result = await controller.Update(profile);
+
+        Assert.That(result, Is.InstanceOf<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>());
+        var stored = await profilesService.GetAsync(profile.Id);
+        Assert.That(stored!.Portrait, Is.Null);
+    }
+
+    [Test]
+    public async Task CreateProfile_WithPortrait_KeepsIt()
+    {
+        using var scope = _app.Services.CreateScope();
+        var controller = new Controllers.ProfilesController(
+            scope.ServiceProvider.GetRequiredService<ProfilesService>(),
+            scope.ServiceProvider.GetRequiredService<StationsService>());
+
+        var result = await controller.Create(Guid.NewGuid().ToString(), new Profile
+        {
+            Name = "Portrait",
+            Portrait = "portrait-012"
+        });
+
+        var created = (result.Result as Microsoft.AspNetCore.Mvc.OkObjectResult)?.Value as Profile;
+        Assert.That(created, Is.Not.Null);
+        Assert.That(created!.Portrait, Is.EqualTo("portrait-012"));
+    }
+
+    [Test]
+    public async Task CreateProfile_WithInvalidPortrait_ShouldReturnBadRequest()
+    {
+        using var scope = _app.Services.CreateScope();
+        var controller = new Controllers.ProfilesController(
+            scope.ServiceProvider.GetRequiredService<ProfilesService>(),
+            scope.ServiceProvider.GetRequiredService<StationsService>());
+
+        var result = await controller.Create(Guid.NewGuid().ToString(), new Profile
+        {
+            Name = "Portrait",
+            Portrait = "portrait-999"
+        });
+
+        Assert.That(result.Result, Is.InstanceOf<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>());
+    }
+
+    [Test]
     public async Task UpdateProfile_WithInvalidColor_ShouldReturnBadRequest()
     {
         using var scope = _app.Services.CreateScope();
