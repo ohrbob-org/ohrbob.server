@@ -742,3 +742,10 @@ the closing section. Backgrounds stay full-bleed; only the content is capped.
 The anonymous app bar uses the same inset, and `.landing-decor` is inset by it,
 so `Login`, the violet decorative square, the tier card and the feature tiles
 share exactly one right edge. `LandingPageTests` asserts those edges.
+- The hero headline uses a 1.1 line-height (formerly 0.86), so descenders such
+  as the "p" in "podcasts" no longer touch the "l" of the next line.
+- The decorative squares play a one-off entrance on page open: the violet one
+  slides down from above the hero and the grey tile slides up from below, both
+  settling in 1.5 s (`cubic-bezier(0.16, 1, 0.3, 1)`). With
+  `prefers-reduced-motion: reduce` they render in place. The grey tile sits one
+  step further left (`right: clamp(200px, 24vw, 480px)`).
