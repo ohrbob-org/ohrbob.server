@@ -70,24 +70,21 @@ public class AccountBillingTests : E2EPageTest
     }
 
     [Test]
-    public async Task AccountTabs_OnNarrowScreen_ShowListThenDetailsWithBack()
+    public async Task AccountTabs_OnNarrowScreen_ShowPivotTabsAndContent()
     {
         await Page.SetViewportSizeAsync(375, 800);
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
 
         await Expect(Page.Locator("#accountTabsNav")).ToBeVisibleAsync();
-        await Expect(Page.Locator("#accountTabsContent")).ToBeHiddenAsync();
+        await Expect(Page.Locator("#accountTabsContent")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#accountTabsBack")).ToBeHiddenAsync();
 
         await Page.ClickAsync("#appearance-tab");
 
-        await Expect(Page.Locator("#accountTabsNav")).ToBeHiddenAsync();
-        await Expect(Page.Locator("#accountTabsContent")).ToBeVisibleAsync();
-        await Expect(Page.Locator("#accountTabsBack")).ToBeVisibleAsync();
-
-        await Page.ClickAsync("#accountTabsBack");
-
         await Expect(Page.Locator("#accountTabsNav")).ToBeVisibleAsync();
-        await Expect(Page.Locator("#accountTabsContent")).ToBeHiddenAsync();
+        await Expect(Page.Locator("#accountTabsContent")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#appearance-pane")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#accountTabsBack")).ToBeHiddenAsync();
     }
 
     [Test]

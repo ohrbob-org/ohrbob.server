@@ -17,6 +17,7 @@ public class MetroDiscoverTests : E2EPageTest
 {
     private readonly MongoClient _mongo = new("mongodb://localhost:27019");
     private Feed _seededFeed = null!;
+    private string _accountId = string.Empty;
 
     public override BrowserNewContextOptions ContextOptions() => new()
     {
@@ -41,6 +42,7 @@ public class MetroDiscoverTests : E2EPageTest
             await profileService.CreateProfileAsync(account.Id, new Profile { Name = "Main Profile" });
         }
 
+        _accountId = account.Id;
         SetAccount(account.Id);
 
         // The recommendation lanes are fed from the DB first, so a seeded Comedy feed is
@@ -198,15 +200,103 @@ public class MetroDiscoverTests : E2EPageTest
         await Expect(card).Not.ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bis-open\\b"));
         await Expect(toggle).ToHaveAttributeAsync("aria-expanded", "false");
 
-        // The add square is a real keyboard target too.
+        // The add square is a real keyboard target too — and it opens the feed details
+        // page before offering the station picker.
         await add.FocusAsync();
-        var modalId = await add.GetAttributeAsync("data-bs-target");
-        Assert.That(modalId, Is.Not.Null.And.Not.Empty);
+        var href = await add.GetAttributeAsync("href");
+        Assert.That(href, Does.Contain("/Discover/Feed"));
         await Page.Keyboard.PressAsync("Enter");
-        var modal = Page.Locator(modalId!);
-        await Expect(modal).ToBeVisibleAsync();
-        await modal.Locator("button:has-text('Cancel')").ClickAsync();
-        await Expect(modal).Not.ToBeVisibleAsync();
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Discover/Feed"));
+        await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 20000 });
+        await Expect(Page.Locator(".fd-feed-title")).ToContainTextAsync(_seededFeed.Title);
+    }
+
+    [Test]
+    public async Task FeedDetails_DragTitleFollowsPointerAndSnapsToNextTab()
+    {
+        await Page.SetViewportSizeAsync(390, 844);
+        await Page.GotoAsync($"{_factory.ServerAddress}/Discover");
+        await Expect(SeededCard).ToBeVisibleAsync(new() { Timeout = 15000 });
+
+        var href = await SeededCard.Locator(".card-feed-add").GetAttributeAsync("href");
+        await Page.GotoAsync($"{_factory.ServerAddress}{href}");
+        await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 20000 });
+
+        var box = await Page.Locator("#fd-tab-latest").BoundingBoxAsync();
+        Assert.That(box, Is.Not.Null);
+        var startX = box!.X + box.Width / 2;
+        var startY = box.Y + box.Height / 2;
+
+        await Page.Mouse.MoveAsync(startX, startY);
+        await Page.Mouse.DownAsync();
+        await Page.Mouse.MoveAsync(startX - 90, startY, new() { Steps = 6 });
+        var during = await Page.EvaluateAsync<string>(
+            "() => document.querySelector('#fdPivotPages').style.transform");
+        var navDuring = await Page.EvaluateAsync<string>(
+            "() => document.querySelector('#fdPivotNavTrack').style.transform");
+        Assert.That(during, Does.StartWith("translateX(-"));
+        Assert.That(during, Is.Not.EqualTo("translateX(-0px)"));
+        Assert.That(navDuring, Does.StartWith("translateX(-"));
+        Assert.That(navDuring, Is.Not.EqualTo("translateX(-0px)"));
+
+        await Page.Mouse.UpAsync();
+        await Expect(Page.Locator("#fd-tab-episodes")).ToHaveClassAsync(
+            new System.Text.RegularExpressions.Regex("\\bis-active\\b"), new() { Timeout = 3000 });
+        await Page.WaitForTimeoutAsync(450);
+
+        var secondOffset = await Page.EvaluateAsync<int>(
+            "() => { const p = document.querySelectorAll('.fd-pivot-page'); return p[1].offsetLeft - p[0].offsetLeft; }");
+        var after = await Page.EvaluateAsync<string>(
+            "() => document.querySelector('#fdPivotPages').style.transform");
+        Assert.That(after, Is.EqualTo($"translateX(-{secondOffset}px)"));
+    }
+
+    [Test]
+    public async Task FeedDetails_PivotsAndAddsTheFeedToANewStation()
+    {
+        await Page.GotoAsync($"{_factory.ServerAddress}/Discover");
+        await Expect(SeededCard).ToBeVisibleAsync(new() { Timeout = 15000 });
+
+        var href = await SeededCard.Locator(".card-feed-add").GetAttributeAsync("href");
+        Assert.That(href, Is.Not.Null.And.Not.Empty);
+
+        await Page.GotoAsync($"{_factory.ServerAddress}{href}");
+        await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 20000 });
+        await Expect(Page.Locator(".fd-feed-title")).ToContainTextAsync(_seededFeed.Title);
+        await Expect(Page.Locator(".fd-pivot-tab")).ToHaveCountAsync(5);
+        await Expect(Page.Locator("#fd-tab-latest")).ToHaveAttributeAsync("aria-selected", "true");
+
+        var initialTransform = await Page.EvaluateAsync<string>(
+            "() => document.querySelector('#fdPivotPages').style.transform");
+        Assert.That(initialTransform, Does.Contain("translateX"));
+
+        await Page.Locator("#fd-tab-episodes").ClickAsync();
+        await Expect(Page.Locator("#fd-tab-episodes")).ToHaveAttributeAsync("aria-selected", "true");
+        var movedTransform = await Page.EvaluateAsync<string>(
+            "() => document.querySelector('#fdPivotPages').style.transform");
+        var secondPageOffset = await Page.EvaluateAsync<int>(
+            "() => { const p = document.querySelectorAll('.fd-pivot-page'); return p[1].offsetLeft - p[0].offsetLeft; }");
+        Assert.That(movedTransform, Is.EqualTo($"translateX(-{secondPageOffset}px)"));
+        Assert.That(movedTransform, Is.Not.EqualTo(initialTransform));
+
+        await Page.Locator("#fd-tab-add").ClickAsync();
+        await Expect(Page.Locator("#fd-add-form")).ToBeVisibleAsync();
+        await Page.Locator("#fd-create-new").CheckAsync();
+        await Expect(Page.Locator("#fd-new-station-wrap")).ToBeVisibleAsync();
+
+        var stationName = $"Feed Details {Guid.NewGuid():N}";
+        await Page.Locator("#fd-new-station").FillAsync(stationName);
+        await Page.Locator("#fd-add-submit").ClickAsync();
+
+        await Expect(Page.Locator("#fd-add-status")).ToContainTextAsync("Feed added", new() { Timeout = 15000 });
+
+        var stations = await _factory.Services.GetRequiredService<StationsApiService>()
+            .GetStationsByAccountIdAsync(_accountId);
+        Assert.That(stations, Is.Not.Null);
+        Assert.That(stations!.Any(s =>
+                s.Station.Name == stationName &&
+                (s.Station.Feeds ?? Array.Empty<string>()).Contains(_seededFeed.Url)),
+            Is.True, "the feed should be attached to the station created from the add tab");
     }
 
     [Test]

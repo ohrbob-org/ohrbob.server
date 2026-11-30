@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ohrbob.Server.Shared.Data;
+using Ohrbob.Server.Shared.Requests;
+using Ohrbob.Web.Models;
 using Ohrbob.Web.Services;
 
 namespace Ohrbob.Web.Controllers;
@@ -110,6 +112,37 @@ public class StationsController : Controller
         }
 
         return View(stationDto);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> PlaylistPage(string id, int skip = 0)
+    {
+        var accountId = GetAccountId();
+        if (string.IsNullOrEmpty(accountId)) return Unauthorized();
+
+        var station = await _stationsService.GetStationDetailsByIdAsync(id);
+        if (station == null || station.Station.AccountId != accountId) return NotFound();
+
+        var profiles = await _profilesService.GetProfilesByAccountIdAsync(accountId) ?? new List<Profile>();
+        var activeId = Request.Cookies["Ohrbob_ActiveProfileId"];
+        if (string.IsNullOrEmpty(activeId) || profiles.All(p => p.Id != activeId))
+        {
+            activeId = profiles.FirstOrDefault()?.Id;
+        }
+        if (string.IsNullOrEmpty(activeId)) return BadRequest("No active profile.");
+
+        var playlist = await _stationsService.GetStationPlaylistAsync(id, activeId) ?? new List<EpisodePlayStateDto>();
+        const int pageSize = 50;
+        var safeSkip = Math.Max(0, skip);
+        var items = playlist.Skip(safeSkip).Take(pageSize).ToList();
+
+        Response.Headers["X-Has-More"] = (safeSkip + items.Count < playlist.Count).ToString().ToLowerInvariant();
+
+        return PartialView("_PlaylistItems", new PlaylistItemsViewModel
+        {
+            Station = station,
+            Items = items
+        });
     }
 
     [HttpPost]

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Moq;
 using Ohrbob.Server.Shared.Data;
 using Ohrbob.Web.Controllers;
+using Ohrbob.Web.Models;
 using Ohrbob.Web.Services;
 using Ohrbob.Web;
 
@@ -606,6 +607,61 @@ public class StationsControllerTests
         var result = await _controller.RefreshFeed("st-1", "feed-1");
 
         Assert.That(result, Is.TypeOf<NotFoundResult>());
+    }
+
+    [Test]
+    public async Task PlaylistPage_ReturnsFiftyItemsAndHasMore()
+    {
+        _stationsServiceMock.Setup(s => s.GetStationDetailsByIdAsync("st-1"))
+            .ReturnsAsync(new StationWithFeedsDto
+            {
+                Station = new Station { Id = "st-1", AccountId = TestAccountId }
+            });
+        _profilesServiceMock.Setup(p => p.GetProfilesByAccountIdAsync(TestAccountId))
+            .ReturnsAsync(new List<Profile> { new Profile { Id = "profile-1" } });
+        _stationsServiceMock.Setup(s => s.GetStationPlaylistAsync("st-1", "profile-1"))
+            .ReturnsAsync(Enumerable.Range(0, 120)
+                .Select(i => new EpisodePlayStateDto
+                {
+                    Episode = new Episode { Id = $"ep-{i}", Title = $"Episode {i}", FeedUrl = "feed" }
+                })
+                .ToList());
+
+        var result = await _controller.PlaylistPage("st-1");
+
+        Assert.That(result, Is.TypeOf<PartialViewResult>());
+        var partial = (PartialViewResult)result;
+        Assert.That(partial.ViewName, Is.EqualTo("_PlaylistItems"));
+        var model = partial.Model as PlaylistItemsViewModel;
+        Assert.That(model, Is.Not.Null);
+        Assert.That(model!.Items, Has.Count.EqualTo(50));
+        Assert.That(_controller.Response.Headers["X-Has-More"].ToString(), Is.EqualTo("true"));
+    }
+
+    [Test]
+    public async Task PlaylistPage_LastPageReturnsRemainderAndNoMore()
+    {
+        _stationsServiceMock.Setup(s => s.GetStationDetailsByIdAsync("st-1"))
+            .ReturnsAsync(new StationWithFeedsDto
+            {
+                Station = new Station { Id = "st-1", AccountId = TestAccountId }
+            });
+        _profilesServiceMock.Setup(p => p.GetProfilesByAccountIdAsync(TestAccountId))
+            .ReturnsAsync(new List<Profile> { new Profile { Id = "profile-1" } });
+        _stationsServiceMock.Setup(s => s.GetStationPlaylistAsync("st-1", "profile-1"))
+            .ReturnsAsync(Enumerable.Range(0, 120)
+                .Select(i => new EpisodePlayStateDto
+                {
+                    Episode = new Episode { Id = $"ep-{i}", Title = $"Episode {i}", FeedUrl = "feed" }
+                })
+                .ToList());
+
+        var result = await _controller.PlaylistPage("st-1", 100);
+
+        var partial = (PartialViewResult)result;
+        var model = (PlaylistItemsViewModel)partial.Model!;
+        Assert.That(model.Items, Has.Count.EqualTo(20));
+        Assert.That(_controller.Response.Headers["X-Has-More"].ToString(), Is.EqualTo("false"));
     }
 
     [TearDown]

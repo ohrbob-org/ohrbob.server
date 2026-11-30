@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Ohrbob.Web.Models;
 using Ohrbob.Web.Services;
 using Ohrbob.Server.Shared.Data;
 
@@ -34,12 +35,6 @@ public class DiscoverController : Controller
 
     public async Task<IActionResult> Index(string? q)
     {
-        var accountId = GetAccountId();
-        if (accountId != null)
-        {
-            ViewBag.Stations = await _stationsService.GetStationsByAccountIdAsync(accountId);
-        }
-
         ViewBag.Query = q;
         if (!string.IsNullOrWhiteSpace(q))
         {
@@ -59,14 +54,48 @@ public class DiscoverController : Controller
         }
 
         var results = await _podcastIndexApi.SearchAsync(query);
-        
-        var accountId = GetAccountId();
-        if (accountId != null)
-        {
-            ViewBag.Stations = await _stationsService.GetStationsByAccountIdAsync(accountId);
-        }
 
         return PartialView("_SearchResults", results);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Feed(
+        string url,
+        string? title,
+        string? author,
+        string? image,
+        string? description)
+    {
+        if (string.IsNullOrWhiteSpace(url) ||
+            !Uri.TryCreate(url, UriKind.Absolute, out var feedUri) ||
+            (feedUri.Scheme != Uri.UriSchemeHttp && feedUri.Scheme != Uri.UriSchemeHttps))
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        var feedTask = _podcastIndexApi.GetFeedByUrlAsync(url, timeout.Token);
+        var episodesTask = _podcastIndexApi.GetEpisodesByFeedUrlAsync(url, 20, timeout.Token);
+
+        var accountId = GetAccountId();
+        var stationsTask = accountId != null
+            ? _stationsService.GetStationsByAccountIdAsync(accountId)
+            : Task.FromResult<List<Ohrbob.Server.Shared.Requests.StationWithFeedsDto>?>(null);
+
+        await Task.WhenAll(feedTask, episodesTask, stationsTask);
+
+        var model = FeedDetailsViewModel.Create(
+            url,
+            await feedTask,
+            await episodesTask,
+            title,
+            image,
+            author,
+            description);
+
+        ViewBag.Stations = await stationsTask;
+        ViewData["Title"] = model.Title;
+        return View(model);
     }
 
     [HttpPost]

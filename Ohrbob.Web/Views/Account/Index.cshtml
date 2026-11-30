@@ -43,27 +43,29 @@
 }
 
 <div id="accountTabs">
+    <div class="account-pivot-nav-wrap" id="accountPivotNavWrap">
     <div class="account-tiles" id="accountTabsNav" role="tablist" aria-label="Account sections">
-        <button type="button" class="account-tile account-tab-link active" id="account-tab" data-bs-toggle="tab" data-bs-target="#account-pane" role="tab" aria-controls="account-pane" aria-selected="true">
+        <button type="button" class="account-tile account-tab-link active" id="account-tab" data-bs-target="#account-pane" role="tab" aria-controls="account-pane" aria-selected="true">
             <span class="account-tile__kicker">plan &amp; billing</span>
             <span class="account-tile__title">Account &amp; Billing</span>
         </button>
-        <button type="button" class="account-tile account-tab-link" id="appearance-tab" data-bs-toggle="tab" data-bs-target="#appearance-pane" role="tab" aria-controls="appearance-pane" aria-selected="false">
+        <button type="button" class="account-tile account-tab-link" id="appearance-tab" data-bs-target="#appearance-pane" role="tab" aria-controls="appearance-pane" aria-selected="false">
             <span class="account-tile__kicker">theme</span>
             <span class="account-tile__title">Appearance</span>
         </button>
-        <button type="button" class="account-tile account-tab-link" id="api-keys-tab" data-bs-toggle="tab" data-bs-target="#api-keys-pane" role="tab" aria-controls="api-keys-pane" aria-selected="false">
+        <button type="button" class="account-tile account-tab-link" id="api-keys-tab" data-bs-target="#api-keys-pane" role="tab" aria-controls="api-keys-pane" aria-selected="false">
             <span class="account-tile__kicker">devices</span>
             <span class="account-tile__title">API Keys</span>
         </button>
-        <button type="button" class="account-tile account-tab-link" id="report-tab" data-bs-toggle="tab" data-bs-target="#report-pane" role="tab" aria-controls="report-pane" aria-selected="false">
+        <button type="button" class="account-tile account-tab-link" id="report-tab" data-bs-target="#report-pane" role="tab" aria-controls="report-pane" aria-selected="false">
             <span class="account-tile__kicker">support</span>
             <span class="account-tile__title">Report a problem</span>
         </button>
-        <button type="button" class="account-tile account-tab-link" id="delete-tab" data-bs-toggle="tab" data-bs-target="#delete-pane" role="tab" aria-controls="delete-pane" aria-selected="false">
+        <button type="button" class="account-tile account-tab-link" id="delete-tab" data-bs-target="#delete-pane" role="tab" aria-controls="delete-pane" aria-selected="false">
             <span class="account-tile__kicker">close your account</span>
             <span class="account-tile__title">Delete Account</span>
         </button>
+    </div>
     </div>
 
     <div id="accountTabsContent" class="d-none">
@@ -72,6 +74,7 @@
         </button>
 
         <div class="tab-content">
+            <div class="account-pivot-pages" id="accountPivotPages">
             <div class="tab-pane fade show active" id="account-pane" role="tabpanel" aria-labelledby="account-tab">
                 <section class="account-panel" aria-labelledby="account-details-title">
                     <h2 class="account-panel__title" id="account-details-title">account details</h2>
@@ -322,6 +325,7 @@
                         </a>
                     </div>
                 </section>
+            </div>
             </div>
         </div>
     </div>

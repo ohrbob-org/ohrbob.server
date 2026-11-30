@@ -1,0 +1,540 @@
+@model Ohrbob.Web.Models.FeedDetailsViewModel
+@using System.Globalization
+@using Ohrbob.Server.Shared.Requests
+@using Ohrbob.Server.Shared.Text
+@using Ohrbob.Web.Models
+@{
+    ViewData["Title"] = Model.Title;
+
+    var stations = ViewBag.Stations as List<StationWithFeedsDto> ?? new List<StationWithFeedsDto>();
+    var hasStations = stations.Any();
+    var isInStation = stations.Any(s =>
+        (s.Station.Feeds ?? Array.Empty<string>())
+            .Contains(Model.FeedUrl, StringComparer.OrdinalIgnoreCase));
+    var latest = Model.LatestEpisode;
+    var updatedDay = Model.LastUpdated?.ToString("dd", CultureInfo.InvariantCulture) ?? "—";
+    var updatedLabel = Model.LastUpdated?.ToString("MMM yyyy", CultureInfo.InvariantCulture).ToLowerInvariant() ?? "update";
+
+    string FormatDuration(int? seconds)
+    {
+        if (seconds is not > 0) return string.Empty;
+        var span = TimeSpan.FromSeconds(seconds.Value);
+        return span.TotalHours >= 1
+            ? $"{(int)span.TotalHours} h {span.Minutes} min"
+            : $"{Math.Max(1, span.Minutes)} min";
+    }
+
+    string EpisodeDate(PodcastEpisode episode) =>
+        episode.PublishedAt?.ToString("d MMM yyyy", CultureInfo.InvariantCulture)
+        ?? episode.DatePublishedPretty;
+
+    string TrimText(string value, int max)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        return value.Length <= max ? value : value[..max].TrimEnd() + "…";
+    }
+
+    string FallbackInitial(string title) =>
+        string.IsNullOrWhiteSpace(title) ? "?" : title.Trim()[0].ToString().ToUpperInvariant();
+
+    string TopicSize(int index) => index switch
+    {
+        0 => "fd-topic--wide",
+        1 or 2 => "fd-topic--medium",
+        _ => "fd-topic--small"
+    };
+
+    string TopicColour(int index)
+    {
+        var colours = new[] { "fd-topic--orange", "fd-topic--violet", "fd-topic--pink", "fd-topic--blue", "fd-topic--yellow", "fd-topic--navy" };
+        return colours[index % colours.Length];
+    }
+
+    string TopicIcon(int index)
+    {
+        var icons = new[] { "bi-pen", "bi-cpu", "bi-building", "bi-people", "bi-globe2", "bi-tag" };
+        return icons[index % icons.Length];
+    }
+}
+
+<div class="feed-details" style="--fd-feed:@Model.FeedColor">
+    <a class="fd-back" asp-controller="Discover" asp-action="Index">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> discover
+    </a>
+
+    <nav class="fd-pivot-nav-wrap" aria-label="Feed sections">
+        <div class="fd-pivot-nav" id="fdPivotNav" role="tablist">
+            <div class="fd-pivot-track" id="fdPivotNavTrack">
+                <button class="fd-pivot-tab is-active" type="button" role="tab" id="fd-tab-latest"
+                        aria-selected="true" aria-controls="fd-page-latest" data-fd-tab="0">latest</button>
+                <button class="fd-pivot-tab" type="button" role="tab" id="fd-tab-episodes"
+                        aria-selected="false" aria-controls="fd-page-episodes" data-fd-tab="1">episodes</button>
+                <button class="fd-pivot-tab" type="button" role="tab" id="fd-tab-topics"
+                        aria-selected="false" aria-controls="fd-page-topics" data-fd-tab="2">topics</button>
+                <button class="fd-pivot-tab" type="button" role="tab" id="fd-tab-about"
+                        aria-selected="false" aria-controls="fd-page-about" data-fd-tab="3">about</button>
+                <button class="fd-pivot-tab" type="button" role="tab" id="fd-tab-add"
+                        aria-selected="false" aria-controls="fd-page-add" data-fd-tab="4">add</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="fd-pivot-viewport" id="fdPivotViewport">
+        <div class="fd-pivot-pages" id="fdPivotPages">
+
+            <!-- ==================== LATEST ==================== -->
+            <section class="fd-pivot-page" id="fd-page-latest" role="tabpanel" aria-labelledby="fd-tab-latest">
+                <div class="fd-page-inner">
+                    <div class="fd-feed-head">
+                        <span class="fd-feed-cover">
+                            @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+                            {
+                                <img src="@Model.ImageUrl" alt="" loading="lazy">
+                            }
+                            else
+                            {
+                                <span class="fd-cover-fallback">@FallbackInitial(Model.Title)</span>
+                            }
+                        </span>
+                        <div class="fd-feed-heading">
+                            <h1 class="fd-feed-title">@Model.Title</h1>
+                            <p class="fd-feed-meta">
+                                @if (!string.IsNullOrWhiteSpace(Model.Author))
+                                {
+                                    @Model.Author
+                                    <span class="fd-sep">/</span>
+                                }
+                                @if (!string.Equals(Model.ReleaseFrequency, "Unknown", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    @Model.ReleaseFrequency.ToLowerInvariant()
+                                    <span class="fd-sep">/</span>
+                                }
+                                @Model.Category.ToLowerInvariant()
+                            </p>
+                        </div>
+                    </div>
+
+                    <p class="fd-description">
+                        @(string.IsNullOrWhiteSpace(Model.Description) ? "No description available." : Model.Description)
+                    </p>
+
+                    <div class="fd-action-row">
+                        <button class="fd-btn fd-btn--accent" type="button" data-fd-goto="4">
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i> Add to station
+                        </button>
+                        @if (!string.IsNullOrWhiteSpace(Model.Link))
+                        {
+                            <a class="fd-btn" href="@Model.Link" target="_blank" rel="noopener">Visit website</a>
+                        }
+                        <a class="fd-btn fd-btn--icon" href="@Model.FeedUrl" aria-label="RSS feed" title="RSS feed">
+                            <i class="bi bi-rss" aria-hidden="true"></i>
+                        </a>
+                    </div>
+
+                    <p class="fd-eyebrow">at a glance</p>
+                    <div class="row g-2 fd-tile-grid">
+                        <button class="tile col-12 tile--wide tile--orange" type="button" data-fd-tile id="fd-tile-episodes">
+                            <span class="tile-inner">
+                                <span class="tile-face tile-front">
+                                    <span class="tile-top">
+                                        <i class="bi bi-collection-play tile-icon" aria-hidden="true"></i>
+                                        <span class="tile-count" data-count="@Model.EpisodeCount">0</span>
+                                    </span>
+                                    <span class="tile-label">episodes</span>
+                                </span>
+                                <span class="tile-face tile-back">
+                                    <span class="tile-back-title">@Model.EpisodeCount episodes</span>
+                                    <span class="tile-back-text">
+                                        @if (latest is not null)
+                                        {
+                                            @:Newest: @latest.Title
+                                        }
+                                        else
+                                        {
+                                            @:No episodes have been published yet.
+                                        }
+                                    </span>
+                                </span>
+                            </span>
+                        </button>
+
+                        <button class="tile col-6 tile--medium tile--pink" type="button" data-fd-tile>
+                            <span class="tile-inner">
+                                <span class="tile-face tile-front">
+                                    <span class="tile-top">
+                                        <i class="bi bi-calendar3 tile-icon" aria-hidden="true"></i>
+                                        <span class="tile-count" data-count="@Model.ReleasedThisYear">0</span>
+                                    </span>
+                                    <span class="tile-label">released this year</span>
+                                </span>
+                                <span class="tile-face tile-back">
+                                    <span class="tile-back-title">@Model.ReleaseFrequency.ToLowerInvariant()</span>
+                                    <span class="tile-back-text">Based on the most recent episodes in the feed.</span>
+                                </span>
+                            </span>
+                        </button>
+
+                        <button class="tile col-6 tile--medium tile--yellow" type="button" data-fd-tile>
+                            <span class="tile-inner">
+                                <span class="tile-face tile-front">
+                                    <span class="tile-top">
+                                        <i class="bi bi-clock-history tile-icon" aria-hidden="true"></i>
+                                        <span class="tile-count">
+                                            @if (Model.AverageDurationMinutes is > 0)
+                                            {
+                                                <span data-count="@Model.AverageDurationMinutes">0</span><span class="tile-unit"> min</span>
+                                            }
+                                            else
+                                            {
+                                                @:—
+                                            }
+                                        </span>
+                                    </span>
+                                    <span class="tile-label">average length</span>
+                                </span>
+                                <span class="tile-face tile-back">
+                                    <span class="tile-back-title">long-form</span>
+                                    <span class="tile-back-text">Average duration of the most recent episodes.</span>
+                                </span>
+                            </span>
+                        </button>
+
+                        <button class="tile col-3 tile--small tile--violet" type="button" data-fd-tile>
+                            <span class="tile-inner">
+                                <span class="tile-face tile-front">
+                                    <span class="tile-top">
+                                        <i class="bi bi-tag tile-icon" aria-hidden="true"></i>
+                                        <span class="tile-count" data-count="@Model.Topics.Count">0</span>
+                                    </span>
+                                    <span class="tile-label">topics</span>
+                                </span>
+                                <span class="tile-face tile-back">
+                                    <span class="tile-back-title">topics</span>
+                                    <span class="tile-back-text">@(Model.Topics.Count == 0 ? "No topics listed." : string.Join(", ", Model.Topics))</span>
+                                </span>
+                            </span>
+                        </button>
+
+                        <button class="tile col-3 tile--small tile--white" type="button" data-fd-tile>
+                            <span class="tile-inner">
+                                <span class="tile-face tile-front">
+                                    <span class="tile-top">
+                                        <i class="bi bi-broadcast tile-icon" aria-hidden="true"></i>
+                                        <span class="tile-count">@Model.LanguageCode</span>
+                                    </span>
+                                    <span class="tile-label">language</span>
+                                </span>
+                                <span class="tile-face tile-back">
+                                    <span class="tile-back-title">@Model.Language.ToLowerInvariant()</span>
+                                    <span class="tile-back-text">The feed's declared language.</span>
+                                </span>
+                            </span>
+                        </button>
+
+                        <button class="tile col-3 tile--small tile--navy" type="button" data-fd-tile>
+                            <span class="tile-inner">
+                                <span class="tile-face tile-front">
+                                    <span class="tile-top">
+                                        <i class="bi bi-explicit tile-icon" aria-hidden="true"></i>
+                                        <span class="tile-count">@(Model.Explicit ? "Yes" : "No")</span>
+                                    </span>
+                                    <span class="tile-label">explicit</span>
+                                </span>
+                                <span class="tile-face tile-back">
+                                    <span class="tile-back-title">@(Model.Explicit ? "explicit" : "not explicit")</span>
+                                    <span class="tile-back-text">As declared by the feed.</span>
+                                </span>
+                            </span>
+                        </button>
+
+                        <button class="tile col-3 tile--small tile--blue" type="button" data-fd-tile>
+                            <span class="tile-inner">
+                                <span class="tile-face tile-front">
+                                    <span class="tile-top">
+                                        <i class="bi bi-arrow-repeat tile-icon" aria-hidden="true"></i>
+                                        <span class="tile-count">@updatedDay</span>
+                                    </span>
+                                    <span class="tile-label">@updatedLabel</span>
+                                </span>
+                                <span class="tile-face tile-back">
+                                    <span class="tile-back-title">last updated</span>
+                                    <span class="tile-back-text">@(Model.LastUpdated?.ToString("d MMMM yyyy", CultureInfo.InvariantCulture) ?? "Not reported by PodcastIndex.")</span>
+                                </span>
+                            </span>
+                        </button>
+                    </div>
+
+                    <p class="fd-eyebrow">latest episode</p>
+                    @if (latest is not null)
+                    {
+                        <div class="episode">
+                            @if (!string.IsNullOrWhiteSpace(latest.EnclosureUrl))
+                            {
+                                <a class="episode-play" href="@latest.EnclosureUrl" target="_blank" rel="noopener"
+                                   aria-label="Listen to @latest.Title">
+                                    <i class="bi bi-play-fill" aria-hidden="true"></i>
+                                </a>
+                            }
+                            else
+                            {
+                                <span class="episode-play is-disabled" aria-hidden="true">
+                                    <i class="bi bi-play-fill" aria-hidden="true"></i>
+                                </span>
+                            }
+                            <div>
+                                <h2 class="episode-title">
+                                    @if (!string.IsNullOrWhiteSpace(latest.Link))
+                                    {
+                                        <a href="@latest.Link" target="_blank" rel="noopener">@latest.Title</a>
+                                    }
+                                    else
+                                    {
+                                        @latest.Title
+                                    }
+                                </h2>
+                                <p class="episode-meta">
+                                    @EpisodeDate(latest)
+                                    @if (!string.IsNullOrWhiteSpace(FormatDuration(latest.Duration)))
+                                    {
+                                        <span class="fd-sep">/</span><span class="duration">@FormatDuration(latest.Duration)</span>
+                                    }
+                                </p>
+                                @if (!string.IsNullOrWhiteSpace(latest.Description))
+                                {
+                                    <p class="episode-desc">@TrimText(HtmlText.ToDisplayText(latest.Description), 240)</p>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="fd-empty">No episodes are available yet.</p>
+                    }
+                </div>
+            </section>
+
+            <!-- ==================== EPISODES ==================== -->
+            <section class="fd-pivot-page" id="fd-page-episodes" role="tabpanel" aria-labelledby="fd-tab-episodes" aria-hidden="true">
+                <div class="fd-page-inner">
+                    <label class="visually-hidden" for="fd-episode-search">Search episodes</label>
+                    <input class="form-control fd-search" id="fd-episode-search" type="search"
+                           placeholder="search episodes" autocomplete="off">
+
+                    @if (!isInStation)
+                    {
+                        <p class="fd-note">
+                            Add this feed to a station to listen to episodes in ohrbob.
+                            <button class="fd-note-link" type="button" data-fd-goto="4">Add to a station</button>
+                        </p>
+                    }
+
+                    <div class="episode-list" id="fd-episode-list">
+                        @if (Model.Episodes.Count == 0)
+                        {
+                            <p class="fd-empty" id="fd-empty-episodes">No episodes are available for this feed.</p>
+                        }
+                        @foreach (var episode in Model.Episodes)
+                        {
+                            <article class="episode" data-fd-episode>
+                                @if (!string.IsNullOrWhiteSpace(episode.EnclosureUrl))
+                                {
+                                    <a class="episode-play" href="@episode.EnclosureUrl" target="_blank" rel="noopener"
+                                       aria-label="Listen to @episode.Title">
+                                        <i class="bi bi-play-fill" aria-hidden="true"></i>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span class="episode-play is-disabled" aria-hidden="true">
+                                        <i class="bi bi-play-fill" aria-hidden="true"></i>
+                                    </span>
+                                }
+                                <div>
+                                    <h2 class="episode-title">
+                                        @if (!string.IsNullOrWhiteSpace(episode.Link))
+                                        {
+                                            <a href="@episode.Link" target="_blank" rel="noopener">@episode.Title</a>
+                                        }
+                                        else
+                                        {
+                                            @episode.Title
+                                        }
+                                    </h2>
+                                    <p class="episode-meta">
+                                        @EpisodeDate(episode)
+                                        @if (!string.IsNullOrWhiteSpace(FormatDuration(episode.Duration)))
+                                        {
+                                            <span class="fd-sep">/</span><span class="duration">@FormatDuration(episode.Duration)</span>
+                                        }
+                                    </p>
+                                    @if (!string.IsNullOrWhiteSpace(episode.Description))
+                                    {
+                                        <p class="episode-desc">@TrimText(HtmlText.ToDisplayText(episode.Description), 300)</p>
+                                    }
+                                </div>
+                            </article>
+                        }
+                    </div>
+
+                    <p class="fd-empty fd-search-empty" id="fd-search-empty">No episodes match that search.</p>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.Link))
+                    {
+                        <a class="fd-btn fd-all-episodes" href="@Model.Link" target="_blank" rel="noopener">
+                            View all episodes on the podcast site
+                        </a>
+                    }
+                </div>
+            </section>
+
+            <!-- ==================== TOPICS ==================== -->
+            <section class="fd-pivot-page" id="fd-page-topics" role="tabpanel" aria-labelledby="fd-tab-topics" aria-hidden="true">
+                <div class="fd-page-inner">
+                    <p class="fd-eyebrow">explore similar shows</p>
+                    @if (Model.Topics.Count == 0)
+                    {
+                        <p class="fd-empty">No categories were declared by this feed.</p>
+                    }
+                    else
+                    {
+                        <div class="fd-topic-grid">
+                            @for (var i = 0; i < Model.Topics.Count; i++)
+                            {
+                                var topic = Model.Topics[i];
+                                <a class="fd-topic @TopicSize(i) @TopicColour(i)"
+                                   asp-controller="Discover" asp-action="Index" asp-route-q="@topic">
+                                    <i class="bi @TopicIcon(i)" aria-hidden="true"></i>
+                                    <span>@topic.ToLowerInvariant()</span>
+                                </a>
+                            }
+                        </div>
+                    }
+
+                    @if (Model.Tags.Count > 0)
+                    {
+                        <p class="fd-eyebrow fd-tags-head">tags</p>
+                        <div class="fd-tag-cloud">
+                            @foreach (var tag in Model.Tags)
+                            {
+                                <a class="fd-tag-link" asp-controller="Discover" asp-action="Index"
+                                   asp-route-q="@tag.TrimStart('#')">@tag</a>
+                            }
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <!-- ==================== ABOUT ==================== -->
+            <section class="fd-pivot-page" id="fd-page-about" role="tabpanel" aria-labelledby="fd-tab-about" aria-hidden="true">
+                <div class="fd-page-inner">
+                    <p class="fd-eyebrow">feed details</p>
+                    <dl class="fd-facts">
+                        <div>
+                            <dt>Release frequency</dt>
+                            <dd>@Model.ReleaseFrequency</dd>
+                        </div>
+                        <div>
+                            <dt>Category</dt>
+                            <dd>@Model.Category</dd>
+                        </div>
+                        <div>
+                            <dt>Language</dt>
+                            <dd>@Model.Language</dd>
+                        </div>
+                        <div>
+                            <dt>Last updated</dt>
+                            <dd>@(Model.LastUpdated?.ToString("d MMMM yyyy", CultureInfo.InvariantCulture) ?? "Unknown")</dd>
+                        </div>
+                        <div>
+                            <dt>Explicit</dt>
+                            <dd>@(Model.Explicit ? "Yes" : "No")</dd>
+                        </div>
+                        <div>
+                            <dt>Feed URL</dt>
+                            <dd class="fd-fact-url">@Model.FeedUrl</dd>
+                        </div>
+                        <div>
+                            <dt>Owner</dt>
+                            <dd>@(string.IsNullOrWhiteSpace(Model.OwnerName) ? "Unknown" : Model.OwnerName)</dd>
+                        </div>
+                        <div>
+                            <dt>Website</dt>
+                            <dd>
+                                @if (!string.IsNullOrWhiteSpace(Model.Link))
+                                {
+                                    <a href="@Model.Link" target="_blank" rel="noopener">@Model.Link</a>
+                                }
+                                else
+                                {
+                                    @:Unknown
+                                }
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <button class="fd-btn fd-btn--accent fd-about-add" type="button" data-fd-goto="4">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Add to station
+                    </button>
+
+                    @if (!Model.HasFeedData)
+                    {
+                        <p class="fd-fineprint">
+                            PodcastIndex did not return live metadata for this feed. The page is showing
+                            the details available from Discover.
+                        </p>
+                    }
+                </div>
+            </section>
+
+            <!-- ==================== ADD ==================== -->
+            <section class="fd-pivot-page" id="fd-page-add" role="tabpanel" aria-labelledby="fd-tab-add" aria-hidden="true">
+                <div class="fd-page-inner">
+                    <p class="fd-eyebrow">add to a station</p>
+
+                    <form class="fd-add-form" id="fd-add-form" hx-boost="false"
+                          data-feed-url="@Model.FeedUrl" data-feed-title="@Model.Title">
+                        <input type="hidden" name="feedUrl" value="@Model.FeedUrl">
+                        <input type="hidden" name="feedTitle" value="@Model.Title">
+
+                        @if (hasStations)
+                        {
+                            <div class="fd-station-list">
+                                @foreach (var station in stations)
+                                {
+                                    var feedCount = station.Station.Feeds?.Length ?? 0;
+                                    <label class="fd-station">
+                                        <input class="fd-check" type="checkbox" name="stationIds"
+                                               value="@station.Station.Id"
+                                               data-feeds="@string.Join(";", station.Station.Feeds ?? Array.Empty<string>())">
+                                        <span class="fd-station-name">@station.Station.Name</span>
+                                        <span class="fd-station-meta">@feedCount @(feedCount == 1 ? "feed" : "feeds")</span>
+                                    </label>
+                                }
+                            </div>
+                        }
+
+                        <label class="fd-check-row">
+                            <input class="fd-check" type="checkbox" name="createNewStation" value="true"
+                                   id="fd-create-new" checked="@(!hasStations)">
+                            <span>Create a new station from this feed</span>
+                        </label>
+
+                        <div class="fd-new-station" id="fd-new-station-wrap" style="display:@(hasStations ? "none" : "block");">
+                            <label class="form-label" for="fd-new-station">New station name</label>
+                            <input class="form-control" id="fd-new-station" name="newStationName"
+                                   type="text" value="@Model.Title" autocomplete="off">
+                        </div>
+
+                        <div class="fd-add-actions">
+                            <button class="fd-btn fd-btn--accent" type="submit" id="fd-add-submit"
+                                    disabled="@(hasStations)">Add to station</button>
+                        </div>
+
+                        <p class="fd-status" id="fd-add-status" role="status"></p>
+                    </form>
+                </div>
+            </section>
+
+        </div>
+    </div>
+</div>

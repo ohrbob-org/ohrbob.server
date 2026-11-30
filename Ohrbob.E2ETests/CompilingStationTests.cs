@@ -344,20 +344,20 @@ public class CompilingStationTests : E2EPageTest
         var searchCard = Page.Locator("#search-results .col").First;
         await searchCard.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
 
-        // Click the circular '+' overlay button to open the modal
-        await searchCard.Locator("button:has(.bi-plus-lg)").ClickAsync();
+        // The '+' now opens the feed details page; stations are chosen in its add tab.
+        await searchCard.Locator(".card-feed-add").ClickAsync();
+        await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 20000 });
 
-        // Retrieve modal id and target the modal container
-        var modalId = await searchCard.Locator("button:has(.bi-plus-lg)").GetAttributeAsync("data-bs-target");
-        var modal = Page.Locator(modalId);
-        await Expect(modal).ToBeVisibleAsync();
+        await Page.Locator("#fd-tab-add").ClickAsync();
+        var form = Page.Locator("#fd-add-form");
+        await Expect(form).ToBeVisibleAsync();
 
         // Ensure "Create New Station" option is checked (stations exist, so it is unchecked by default)
-        var createNewCheck = modal.Locator("input[name='createNewStation']");
+        var createNewCheck = form.Locator("input[name='createNewStation']");
         await createNewCheck.CheckAsync();
 
         // Confirm Add (this should fail because of limit exceeded!)
-        var confirmBtn = modal.Locator("button:has-text('Confirm Add')");
+        var confirmBtn = form.Locator("#fd-add-submit");
         await confirmBtn.ClickAsync();
 
         // Verify that the red Toast notification appears with the limit exceeded message!
@@ -368,15 +368,15 @@ public class CompilingStationTests : E2EPageTest
         var toast = Page.Locator("#liveToast");
         await Expect(toast).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("is-danger"));
 
-        // Crucial: Verify that the form modal remains fully visible and intact!
-        await Expect(modal).ToBeVisibleAsync();
+        // The add form stays visible and intact.
+        await Expect(form).ToBeVisibleAsync();
         await Expect(confirmBtn).ToBeVisibleAsync();
 
         // Uncheck the "Create New" checkbox
         await createNewCheck.UncheckAsync();
 
         // Check the "Station 1" checkbox
-        var station1Check = modal.Locator("input[name='stationIds']").First;
+        var station1Check = form.Locator("input[name='stationIds']").First;
         await station1Check.CheckAsync();
 
         // Confirm Add again (this should now succeed!)
@@ -385,9 +385,6 @@ public class CompilingStationTests : E2EPageTest
         // Verify that the green success Toast notification appears!
         await Expect(toastBody).ToHaveTextAsync("Added podcast to: Station 1", new() { Timeout = 10000 });
         await Expect(toast).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("is-success"));
-
-        // Verify that the modal is now closed
-        await Expect(modal).Not.ToBeVisibleAsync();
     }
 
     [Test]
@@ -403,8 +400,12 @@ public class CompilingStationTests : E2EPageTest
         var searchCard = Page.Locator("#search-results .col").First;
         await searchCard.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
 
-        // Extract feed URL from the first card's hidden input
-        var feedUrlInput = searchCard.Locator("input[name='feedUrl']");
+        // Open the feed details page and read the URL from its add form.
+        await searchCard.Locator(".card-feed-add").ClickAsync();
+        await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 20000 });
+        var detailsUrl = Page.Url;
+
+        var feedUrlInput = Page.Locator("#fd-add-form input[name='feedUrl']");
         var feedUrl = await feedUrlInput.GetAttributeAsync("value");
         Assert.That(feedUrl, Is.Not.Null.And.Not.Empty);
 
@@ -417,37 +418,27 @@ public class CompilingStationTests : E2EPageTest
         await submitBtn.ClickAsync();
         await Page.WaitForURLAsync("**/Stations");
 
-        // Go back to Discover page
-        await Page.GotoAsync($"{_factory.ServerAddress}/Discover");
+        // Return to the feed details page.
+        await Page.GotoAsync(detailsUrl);
+        await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 20000 });
+        await Page.Locator("#fd-tab-add").ClickAsync();
 
-        // Search for a podcast again
-        await Page.FillAsync("input[name='query']", "maus");
-        await Page.PressAsync("input[name='query']", "Enter");
-
-        // Wait for results
-        searchCard = Page.Locator("#search-results .col").First;
-        await searchCard.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
-
-        // Click the circular '+' overlay button to open the modal
-        await searchCard.Locator("button:has(.bi-plus-lg)").ClickAsync();
-
-        var modalId = await searchCard.Locator("button:has(.bi-plus-lg)").GetAttributeAsync("data-bs-target");
-        var modal = Page.Locator(modalId);
-        await Expect(modal).ToBeVisibleAsync();
+        var form = Page.Locator("#fd-add-form");
+        await Expect(form).ToBeVisibleAsync();
 
         // Uncheck "Create New Station" if it is checked
-        var createNewCheck = modal.Locator("input[name='createNewStation']");
+        var createNewCheck = form.Locator("input[name='createNewStation']");
         if (await createNewCheck.IsCheckedAsync())
         {
             await createNewCheck.UncheckAsync();
         }
 
         // Check the checkbox for "Duplicate Station"
-        var duplicateCheck = modal.Locator("input[name='stationIds']");
+        var duplicateCheck = form.Locator("input[name='stationIds']");
         await duplicateCheck.CheckAsync();
 
         // Confirm Add (this should trigger the Bootstrap confirmation modal!)
-        var confirmBtn = modal.Locator("button:has-text('Confirm Add')");
+        var confirmBtn = form.Locator("#fd-add-submit");
         await confirmBtn.ClickAsync();
 
         // Locate the Bootstrap modal elements
@@ -466,8 +457,8 @@ public class CompilingStationTests : E2EPageTest
         // Verify that the modal is now hidden/dismissed
         await Expect(confirmationModal).Not.ToBeVisibleAsync();
 
-        // Verify that the original modal is still visible
-        await Expect(modal).ToBeVisibleAsync();
+        // Verify that the add form is still visible
+        await Expect(form).ToBeVisibleAsync();
         await Expect(confirmBtn).ToBeVisibleAsync();
 
         // Confirm Add again to trigger the modal again

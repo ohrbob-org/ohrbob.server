@@ -26,6 +26,55 @@ public class PodcastIndexApiService
     public virtual Task<List<PodcastSearchResult>> GetTrendingAsync(string category, int max = 20)
         => GetFeedsAsync($"podcasts/trending?cat={Uri.EscapeDataString(category)}&max={max}");
 
+    /// <summary>Feed-level metadata for a feed URL, or <c>null</c> when PodcastIndex does not know it.</summary>
+    public virtual async Task<PodcastFeedDetails?> GetFeedByUrlAsync(
+        string feedUrl,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(feedUrl)) return null;
+
+        var json = await GetJsonAsync(
+            $"podcasts/byfeedurl?url={Uri.EscapeDataString(feedUrl)}",
+            cancellationToken);
+        if (string.IsNullOrEmpty(json)) return null;
+
+        try
+        {
+            return JsonSerializer.Deserialize<PodcastIndexFeedResponse>(json)?.Feed;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error parsing PodcastIndex feed for {FeedUrl}.", feedUrl);
+            return null;
+        }
+    }
+
+    /// <summary>The newest episodes for a feed URL. Empty when PodcastIndex has nothing or errors.</summary>
+    public virtual async Task<List<PodcastEpisode>> GetEpisodesByFeedUrlAsync(
+        string feedUrl,
+        int max = 30,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(feedUrl)) return new List<PodcastEpisode>();
+
+        var safeMax = Math.Clamp(max, 1, 100);
+        var json = await GetJsonAsync(
+            $"episodes/byfeedurl?url={Uri.EscapeDataString(feedUrl)}&max={safeMax}",
+            cancellationToken);
+        if (string.IsNullOrEmpty(json)) return new List<PodcastEpisode>();
+
+        try
+        {
+            return JsonSerializer.Deserialize<PodcastIndexEpisodesResponse>(json)?.Items
+                ?? new List<PodcastEpisode>();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error parsing PodcastIndex episodes for {FeedUrl}.", feedUrl);
+            return new List<PodcastEpisode>();
+        }
+    }
+
     public virtual async Task<List<string>> GetCategoriesAsync()
     {
         var json = await GetJsonAsync("categories/list");
@@ -61,7 +110,7 @@ public class PodcastIndexApiService
         }
     }
 
-    private async Task<string?> GetJsonAsync(string path)
+    private async Task<string?> GetJsonAsync(string path, CancellationToken cancellationToken = default)
     {
         var apiKey = _configuration["PodcastIndex:ApiKey"];
         var apiSecret = _configuration["PodcastIndex:ApiSecret"];
@@ -87,7 +136,7 @@ public class PodcastIndexApiService
 
         try
         {
-            var response = await _httpClient.SendAsync(request);
+            var response = await _httpClient.SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadAsStringAsync();
         }

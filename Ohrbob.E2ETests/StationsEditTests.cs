@@ -6,6 +6,7 @@ using NUnit.Framework;
 using Ohrbob.E2ETests.Infrastructure;
 using Ohrbob.Server.Shared.Data;
 using Microsoft.Extensions.DependencyInjection;
+using MongoDB.Driver;
 using System.IO;
 
 namespace Ohrbob.E2ETests;
@@ -242,8 +243,8 @@ public class StationsEditTests : E2EPageTest
         await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Edit/{station.Id}");
         await Expect(Page.Locator("h1 #stationNameDisplay")).ToBeVisibleAsync(new() { Timeout = 15000 });
 
-        // The section is called "Podcasts" now (mobile tab label).
-        await Expect(Page.Locator("#rotation-tab")).ToHaveTextAsync("Podcasts");
+        // The section is called "podcasts" now (mobile pivot label).
+        await Expect(Page.Locator("#rotation-tab")).ToHaveTextAsync("podcasts");
         await Page.ClickAsync("#rotation-tab");
 
         var feedCard = Page.Locator(".rotation-item").First;
@@ -536,6 +537,131 @@ public class StationsEditTests : E2EPageTest
         await Expect(Page.Locator("#moveTargetNew")).ToBeVisibleAsync();
         // Only the "__new__" radio exists — no other station to pick
         await Expect(Page.Locator("#moveFeedStationList input[name='moveTarget']")).ToHaveCountAsync(1);
+    }
+
+    [Test]
+    public async Task MobilePivot_DragTitleFollowsPointerAndSnapsToPlaylist()
+    {
+        await Page.SetViewportSizeAsync(375, 812);
+        var stationsService = _factory.Services.GetRequiredService<Ohrbob.Web.Services.StationsApiService>();
+
+        var feedPath = Path.Combine(Directory.GetCurrentDirectory(), "../../../../example_feeds.txt");
+        if (!File.Exists(feedPath))
+            feedPath = Path.Combine(Directory.GetCurrentDirectory(), "../../../../../example_feeds.txt");
+        var feeds = await File.ReadAllLinesAsync(feedPath);
+        var feed = feeds.First(l => !string.IsNullOrWhiteSpace(l));
+
+        var station = await stationsService.CreateStationAsync(_testAccountId, new Station
+        {
+            AccountId = _testAccountId,
+            Name = "Pivot Drag Station",
+            Feeds = new[] { feed }
+        });
+
+        var profileService = _factory.Services.GetRequiredService<Ohrbob.Web.Services.ProfilesApiService>();
+        var profiles = await profileService.GetProfilesByAccountIdAsync(_testAccountId);
+        var profile = profiles?.FirstOrDefault()
+            ?? await profileService.CreateProfileAsync(_testAccountId, new Profile { Name = "Main Profile" });
+        if (profile != null) await profileService.AddStationToProfileAsync(profile.Id, station!.Id);
+
+        // Enter Edit through the dashboard's boosted navigation, not a full load.
+        await Page.GotoAsync(_factory.ServerAddress);
+        var stationCard = Page.Locator(".card-station", new PageLocatorOptions { HasTextString = "Pivot Drag Station" }).First;
+        await Expect(stationCard).ToBeVisibleAsync(new() { Timeout = 15000 });
+        await stationCard.Locator("a[title='Manage Station']").ClickAsync();
+        await Expect(Page.Locator("#rotation-tab")).ToBeVisibleAsync(new() { Timeout = 15000 });
+
+        var box = await Page.Locator("#rotation-tab").BoundingBoxAsync();
+        Assert.That(box, Is.Not.Null);
+        var startX = box!.X + box.Width / 2;
+        var startY = box.Y + box.Height / 2;
+
+        await Page.Mouse.MoveAsync(startX, startY);
+        await Page.Mouse.DownAsync();
+        await Page.Mouse.MoveAsync(startX - 90, startY, new() { Steps = 6 });
+        var during = await Page.EvaluateAsync<string>(
+            "() => document.querySelector('#editorPivotPages').style.transform");
+        var navDuring = await Page.EvaluateAsync<string>(
+            "() => document.querySelector('#editorPivotTrack').style.transform");
+        Assert.That(during, Does.StartWith("translateX(-"));
+        Assert.That(during, Is.Not.EqualTo("translateX(-0px)"));
+        Assert.That(navDuring, Does.StartWith("translateX(-"));
+        Assert.That(navDuring, Is.Not.EqualTo("translateX(-0px)"));
+
+        await Page.Mouse.UpAsync();
+        await Expect(Page.Locator("#resolved-tab")).ToHaveClassAsync(
+            new System.Text.RegularExpressions.Regex("\\bis-active\\b"), new() { Timeout = 3000 });
+    }
+
+    [Test]
+    public async Task Playlist_LoadsFiftyEpisodesAtATime()
+    {
+        await Page.SetViewportSizeAsync(375, 812);
+        var feedUrl = $"https://example.com/pager-{Guid.NewGuid():N}.xml";
+        var client = new MongoClient("mongodb://localhost:27019");
+        var database = client.GetDatabase("OhrbobData");
+        var feeds = database.GetCollection<Feed>("FeedCollection");
+        var episodes = database.GetCollection<Episode>("EpisodeCollection");
+        var feedId = $"pager-feed-{Guid.NewGuid():N}";
+
+        try
+        {
+            await feeds.InsertOneAsync(new Feed
+            {
+                Id = feedId,
+                Url = feedUrl,
+                Title = "Pager Test Feed",
+                LastUpdated = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow
+            });
+
+            var seededEpisodes = Enumerable.Range(0, 120).Select(i => new Episode
+            {
+                Id = $"pager-ep-{Guid.NewGuid():N}",
+                Guid = $"pager-guid-{i}",
+                FeedUrl = feedUrl,
+                Title = $"Pager Episode {i + 1}",
+                PlainDescription = $"Description for pager episode {i + 1}.",
+                AudioUrl = "https://example.com/pager.mp3",
+                PublishedAt = DateTime.UtcNow.AddMinutes(-i),
+                CreatedAt = DateTime.UtcNow
+            }).ToList();
+            await episodes.InsertManyAsync(seededEpisodes);
+
+            var stationsService = _factory.Services.GetRequiredService<Ohrbob.Web.Services.StationsApiService>();
+            var station = await stationsService.CreateStationAsync(_testAccountId, new Station
+            {
+                AccountId = _testAccountId,
+                Name = "Pager Station",
+                Feeds = new[] { feedUrl }
+            });
+
+            var profileService = _factory.Services.GetRequiredService<Ohrbob.Web.Services.ProfilesApiService>();
+            var profiles = await profileService.GetProfilesByAccountIdAsync(_testAccountId);
+            var profile = profiles?.FirstOrDefault()
+                ?? await profileService.CreateProfileAsync(_testAccountId, new Profile { Name = "Main Profile" });
+            if (profile != null) await profileService.AddStationToProfileAsync(profile.Id, station!.Id);
+
+            await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Edit/{station!.Id}");
+            await Page.ClickAsync("#resolved-tab");
+
+            var rows = Page.Locator("#resolvedList .resolved-item");
+            var loadMore = Page.Locator("#loadMorePlaylist");
+            await Expect(rows).ToHaveCountAsync(50, new() { Timeout = 20000 });
+            await Expect(loadMore).ToBeVisibleAsync();
+
+            await loadMore.ClickAsync();
+            await Expect(rows).ToHaveCountAsync(100, new() { Timeout = 10000 });
+
+            await loadMore.ClickAsync();
+            await Expect(rows).ToHaveCountAsync(120, new() { Timeout = 10000 });
+            await Expect(loadMore).ToHaveCountAsync(0, new() { Timeout = 5000 });
+        }
+        finally
+        {
+            await feeds.DeleteOneAsync(f => f.Id == feedId);
+            await episodes.DeleteManyAsync(e => e.FeedUrl == feedUrl);
+        }
     }
 
     [Test]

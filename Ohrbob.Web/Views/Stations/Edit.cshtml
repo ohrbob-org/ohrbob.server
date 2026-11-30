@@ -25,18 +25,21 @@
         </div>
     </div>
 
-    <ul class="nav pill-nav editor-tabs d-lg-none" id="stationTabs" role="tablist">
-      <li class="nav-item" role="presentation">
-        <a class="nav-link active" id="rotation-tab" data-bs-toggle="tab" href="#rotation" role="tab">Podcasts</a>
-      </li>
-      <li class="nav-item" role="presentation">
-        <a class="nav-link" id="resolved-tab" data-bs-toggle="tab" href="#resolved" role="tab">Playlist</a>
-      </li>
-    </ul>
+    <nav class="editor-pivot-nav-wrap d-lg-none" aria-label="Station sections">
+      <div class="editor-pivot-nav" id="editorPivotNav" role="tablist">
+        <div class="editor-pivot-track" id="editorPivotTrack">
+          <button class="editor-pivot-tab is-active" type="button" role="tab"
+                  id="rotation-tab" aria-controls="rotation" aria-selected="true" data-editor-tab="0">podcasts</button>
+          <button class="editor-pivot-tab" type="button" role="tab"
+                  id="resolved-tab" aria-controls="resolved" aria-selected="false" data-editor-tab="1">playlist</button>
+        </div>
+      </div>
+    </nav>
 </header>
 
 <div class="tab-content editor-panes" id="stationTabsContent">
-  <div class="tab-pane fade show active editor-pane" id="rotation" role="tabpanel">
+  <div class="editor-pivot-pages" id="editorPivotPages">
+  <div class="tab-pane fade show active editor-pane" id="rotation" role="tabpanel" aria-labelledby="rotation-tab">
     <div class="editor-pane__head">
         <h3 class="editor-pane__title d-none d-lg-block">Podcasts</h3>
         <div class="editor-pane__actions">
@@ -170,93 +173,32 @@
     </div>
     
   </div>
-  <div class="tab-pane fade editor-pane" id="resolved" role="tabpanel">
+  <div class="tab-pane fade editor-pane" id="resolved" role="tabpanel" aria-labelledby="resolved-tab">
     @if (ViewBag.Playlist != null)
     {
         var playlist = (List<Ohrbob.Server.Shared.Requests.EpisodePlayStateDto>)ViewBag.Playlist;
+        var playlistTake = 50;
+        if (int.TryParse(Context.Request.Query["playlistTake"], out var requestedPlaylistTake) && requestedPlaylistTake > playlistTake)
+        {
+            playlistTake = requestedPlaylistTake;
+        }
+        var firstPlaylistPage = playlist.Take(playlistTake).ToList();
         <div>
             <h4 class="editor-pane__title d-none d-lg-block">Playlist</h4>
             <ul class="list-group" id="resolvedList">
-                @foreach (var item in playlist)
-                {
-                    var scheduleFeed = Model.Station.Schedule.Feeds.FirstOrDefault(f => f.Url == item.Episode.FeedUrl);
-                    var feedColor = string.IsNullOrEmpty(scheduleFeed?.Color) ? "var(--metro-tile)" : scheduleFeed.Color;
-                    var episodeInk = string.IsNullOrEmpty(scheduleFeed?.Color) ? "var(--metro-ink)" : ProfileColorInk.For(scheduleFeed.Color);
-                    var feedTitle = Model.Feeds.FirstOrDefault(f => f.Url == item.Episode.FeedUrl)?.Title ?? "Podcast";
-                    var episodeTitle = HtmlText.ToDisplayText(item.Episode.Title);
-                    <li class="card-episode resolved-item @(item.IsActive ? "is-playing" : "") @(item.IsCompleted ? "is-played" : "")"
-                        data-episode-id="@item.Episode.Id"
-                        data-feed-color="@(feedColor)"
-                        style="--card-episode-accent: @feedColor; --card-episode-ink: @episodeInk;">
-
-                        @if (!string.IsNullOrEmpty(item.Episode.ImageUrl))
-                        {
-                            <img src="@item.Episode.ImageUrl" class="card-episode-backdrop" alt="" loading="lazy" />
-                        }
-                        else
-                        {
-                            <span class="card-episode-badge card-episode-backdrop" aria-hidden="true"><i class="bi bi-mic"></i></span>
-                        }
-
-                        <div class="episode-top">
-                            <div class="card-episode-body">
-                                <div class="card-episode-byline">
-                                    <span class="card-episode-artist" title="@feedTitle">@feedTitle</span>
-                                    <span class="card-episode-date">@(item.Episode.PublishedAt?.ToString("MMM d, yyyy"))</span>
-                                </div>
-                                <h3 class="card-episode-title" title="@episodeTitle"><strong>@episodeTitle</strong></h3>
-                            </div>
-
-                            <button type="button" class="card-episode-play continue-episode-btn" title="Continue playing from @(item.PositionSeconds)s" aria-label="Play @episodeTitle from @(item.PositionSeconds) seconds" data-station-id="@Model.Station.Id" data-episode-id="@item.Episode.Id" data-position="@item.PositionSeconds">
-                                <i class="bi bi-play-fill" aria-hidden="true"></i>
-                            </button>
-                        </div>
-
-                        <div class="episode-bottom">
-                            <p class="card-episode-meta episode-description">@HtmlText.ToDisplayText(item.Episode.PlainDescription)</p>
-                            <div class="episode-bottom-actions">
-                                <small class="card-episode-meta episode-position-label">
-                                    Position: <span class="episode-position">@(item.PositionSeconds)</span>s
-                                </small>
-                                <span class="episode-playhead-actions">
-                                    <button type="button" class="episode-mini-btn reset-playhead-btn" title="Reset playhead to 0" aria-label="Reset playhead for @episodeTitle" data-station-id="@Model.Station.Id" data-episode-id="@item.Episode.Id" data-position="@item.PositionSeconds">
-                                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" class="episode-mini-btn set-playhead-btn" title="Set playhead position" aria-label="Set playhead for @episodeTitle" data-station-id="@Model.Station.Id" data-episode-id="@item.Episode.Id" data-position="@item.PositionSeconds">
-                                        <i class="bi bi-sliders" aria-hidden="true"></i>
-                                    </button>
-                                </span>
-                                <div class="button-container episode-actions">
-                                    @if (item.IsCompleted)
-                                    {
-                                        <button type="button" class="episode-action-btn clear-completed-btn" title="Clear completed state" aria-label="Clear completed state for @episodeTitle">
-                                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                                        </button>
-                                        <button type="button" class="episode-action-btn clear-completed-until-btn" title="Clear everything until here" aria-label="Clear completed state until @episodeTitle">
-                                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                                        </button>
-                                    }
-                                    else
-                                    {
-                                        <button type="button" class="episode-action-btn mark-completed-btn" title="Mark Completed" aria-label="Mark @episodeTitle completed">
-                                            <i class="bi bi-check-lg" aria-hidden="true"></i>
-                                        </button>
-                                        <button type="button" class="episode-action-btn mark-completed-until-btn" title="Mark All Until Here Completed" aria-label="Mark everything until @episodeTitle completed">
-                                            <i class="bi bi-check2-all" aria-hidden="true"></i>
-                                        </button>
-                                    }
-                                </div>
-                            </div>
-                        </div>
-                    </li>
-                }
-                @if (!playlist.Any())
-                {
-                    <li class="list-group-item text-muted text-center py-4">No episodes found.</li>
-                }
+                @await Html.PartialAsync("_PlaylistItems", new Ohrbob.Web.Models.PlaylistItemsViewModel { Station = Model, Items = firstPlaylistPage })
             </ul>
+            @if (playlist.Count > playlistTake)
+            {
+                <button type="button" id="loadMorePlaylist" class="editor-load-more"
+                        data-url="@Url.Action("PlaylistPage", "Stations", new { id = Model.Station.Id })"
+                        data-skip="@playlistTake">
+                    Load more episodes
+                </button>
+            }
         </div>
     }
+  </div>
   </div>
 </div>
 
@@ -526,9 +468,13 @@
 <script>
         (function () {
             const getVerificationToken = () => document.querySelector('input[name="__RequestVerificationToken"]').value;
+            let editorPivotSync = null;
 
             function reloadPlaylist() {
-                return fetch(window.location.href, { cache: 'no-store', headers: { 'Pragma': 'no-cache' } })
+                const reloadUrl = new URL(window.location.href, window.location.origin);
+                const loadedCount = document.querySelectorAll('#resolvedList .resolved-item').length;
+                if (loadedCount > 50) reloadUrl.searchParams.set('playlistTake', String(loadedCount));
+                return fetch(reloadUrl.toString(), { cache: 'no-store', headers: { 'Pragma': 'no-cache' } })
                 .then(res => res.text())
                 .then(html => {
                     const parser = new DOMParser();
@@ -537,6 +483,7 @@
                     if (newResolved) {
                         document.getElementById('resolved').innerHTML = newResolved.innerHTML;
                     }
+                    if (editorPivotSync) editorPivotSync();
                     initTooltips();
                     document.body.dispatchEvent(new CustomEvent('playerSync'));
                     scrollToActiveEpisode();
@@ -549,19 +496,35 @@
             function scrollToActiveEpisode() {
                 const container = document.getElementById('resolvedList');
                 if (!container) return;
+
+                if (window.innerWidth < 992) {
+                    const playlistTab = document.getElementById('resolved-tab');
+                    if (!playlistTab || !playlistTab.classList.contains('is-active')) return;
+                }
+
                 const activeItem = container.querySelector('.resolved-item.is-playing');
                 if (activeItem) {
+                    const relativeTop = activeItem.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+
                     if (window.innerWidth < 992) {
-                        // On mobile: scroll the whole window so activeItem is near top (below layout header and sticky tabs card)
-                        const itemRect = activeItem.getBoundingClientRect();
-                        const scrollTarget = window.scrollY + itemRect.top - 220;
-                        window.scrollTo({
-                            top: scrollTarget,
+                        // The playlist list is its own scroll area on mobile. Bring
+                        // the pane below the sticky header, then scroll the list to
+                        // the active episode without growing the page to 50k pixels.
+                        const pane = container.closest('.tab-pane');
+                        const header = document.getElementById('dockable-header');
+                        if (pane) {
+                            const headerHeight = header ? header.getBoundingClientRect().height : 0;
+                            const paneRect = pane.getBoundingClientRect();
+                            window.scrollTo({
+                                top: window.scrollY + paneRect.top - headerHeight - 12,
+                                behavior: 'smooth'
+                            });
+                        }
+                        container.scrollTo({
+                            top: Math.max(0, relativeTop - 10),
                             behavior: 'smooth'
                         });
                     } else {
-                        // On desktop: scroll the individually scrollable container
-                        const relativeTop = activeItem.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
                         container.scrollTo({
                             top: relativeTop - 10,
                             behavior: 'smooth'
@@ -582,7 +545,10 @@
             }
 
             window.refreshStationEdit = function () {
-                return fetch(window.location.href, { cache: 'no-store', headers: { 'Pragma': 'no-cache' } })
+                const reloadUrl = new URL(window.location.href, window.location.origin);
+                const loadedCount = document.querySelectorAll('#resolvedList .resolved-item').length;
+                if (loadedCount > 50) reloadUrl.searchParams.set('playlistTake', String(loadedCount));
+                return fetch(reloadUrl.toString(), { cache: 'no-store', headers: { 'Pragma': 'no-cache' } })
                     .then(res => res.text())
                     .then(html => {
                         const parser = new DOMParser();
@@ -600,6 +566,7 @@
                         const newResolved = doc.getElementById('resolved');
                         if (newResolved) {
                             document.getElementById('resolved').innerHTML = newResolved.innerHTML;
+                            if (editorPivotSync) editorPivotSync();
                             scrollToActiveEpisode();
                         }
 
@@ -616,6 +583,44 @@
                         document.body.dispatchEvent(new CustomEvent('playerSync'));
                     });
             };
+
+            function loadMorePlaylist(button) {
+                if (!button || button.disabled) return;
+
+                const skip = Number(button.dataset.skip || 50);
+                const separator = button.dataset.url.indexOf('?') === -1 ? '?' : '&';
+                const url = button.dataset.url + separator + 'skip=' + encodeURIComponent(skip);
+                const originalText = button.textContent;
+
+                button.disabled = true;
+                button.textContent = 'Loading…';
+
+                fetch(url, { cache: 'no-store' })
+                    .then(async response => {
+                        if (!response.ok) throw new Error('Could not load more episodes.');
+                        const html = await response.text();
+                        const list = document.getElementById('resolvedList');
+                        if (list) list.insertAdjacentHTML('beforeend', html);
+
+                        const hasMore = response.headers.get('X-Has-More') === 'true';
+                        if (hasMore) {
+                            button.dataset.skip = String(skip + 50);
+                            button.disabled = false;
+                            button.textContent = originalText;
+                        } else {
+                            button.remove();
+                        }
+
+                        if (editorPivotSync) editorPivotSync();
+                    })
+                    .catch(error => {
+                        button.disabled = false;
+                        button.textContent = originalText;
+                        document.body.dispatchEvent(new CustomEvent('showToast', {
+                            detail: { message: error.message || 'Could not load more episodes.', type: 'danger' }
+                        }));
+                    });
+            }
 
             function updateSchedule(shouldReload = false) {
                 const rotationItems = document.querySelectorAll('#rotationContainer .rotation-item');
@@ -993,8 +998,132 @@
                 }
             });
 
+            function initEditorPivot() {
+                const nav = document.getElementById('editorPivotNav');
+                const track = document.getElementById('editorPivotTrack');
+                const viewport = document.getElementById('stationTabsContent');
+                const pages = document.getElementById('editorPivotPages');
+                const tabs = Array.from(document.querySelectorAll('.editor-pivot-tab'));
+                const panes = [document.getElementById('rotation'), document.getElementById('resolved')];
+                if (!nav || !track || !viewport || !pages || tabs.length === 0 || panes.some(p => !p)) return;
+
+                const mobile = window.matchMedia('(max-width: 991.98px)');
+                let active = 0;
+
+                function syncHeight() {
+                    panes.forEach(pane => {
+                        pane.style.height = '';
+                        pane.style.overflow = '';
+                    });
+
+                    if (!mobile.matches) {
+                        viewport.style.height = '';
+                        return;
+                    }
+
+                    // Both panes keep their natural height and the pivot is as
+                    // tall as the taller one. That keeps the page height stable
+                    // while dragging/switching, instead of shrinking the
+                    // playlist pane after the drag settles.
+                    const tallest = panes.reduce((height, pane) => Math.max(height, pane.offsetHeight), 0);
+                    viewport.style.height = tallest + 'px';
+                }
+
+                editorPivotSync = syncHeight;
+
+                function activate(index, userInitiated) {
+                    active = Math.max(0, Math.min(panes.length - 1, index));
+
+                    tabs.forEach((tab, i) => {
+                        const isActive = i === active;
+                        tab.classList.toggle('is-active', isActive);
+                        tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                        tab.setAttribute('tabindex', isActive ? '0' : '-1');
+                    });
+
+                    panes.forEach((pane, i) => {
+                        const isActive = i === active;
+                        const hidden = mobile.matches && !isActive;
+                        pane.classList.toggle('active', isActive);
+                        pane.classList.toggle('show', isActive);
+                        pane.setAttribute('aria-hidden', hidden ? 'true' : 'false');
+                        pane.inert = hidden;
+                    });
+
+                    if (mobile.matches) {
+                        const offset = panes[active].offsetLeft - panes[0].offsetLeft;
+                        pages.style.transform = 'translateX(-' + offset + 'px)';
+
+                        const tab = tabs[active];
+                        if (tab) {
+                            const padding = parseFloat(getComputedStyle(track).paddingLeft) || 0;
+                            track.style.transform = 'translateX(' + (-Math.max(0, tab.offsetLeft - padding)) + 'px)';
+                        }
+
+                        syncHeight();
+                    } else {
+                        pages.style.transform = '';
+                        track.style.transform = '';
+                        viewport.style.height = '';
+                    }
+
+                    if (active === 1 && userInitiated) {
+                        window.setTimeout(scrollToActiveEpisode, 150);
+                    }
+                }
+
+                tabs.forEach(tab => {
+                    tab.addEventListener('click', () => activate(Number(tab.dataset.editorTab), true));
+                });
+
+                nav.addEventListener('keydown', event => {
+                    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+                    event.preventDefault();
+                    const next = event.key === 'ArrowRight'
+                        ? Math.min(panes.length - 1, active + 1)
+                        : Math.max(0, active - 1);
+                    activate(next, true);
+                    tabs[next].focus();
+                });
+
+                if (window.OhrbobPivotDrag) {
+                    window.OhrbobPivotDrag.attach({
+                        nav: track,
+                        pages: pages,
+                        viewport: viewport,
+                        count: panes.length,
+                        enabled: () => mobile.matches,
+                        getActive: () => active,
+                        offset: index => panes[index].offsetLeft - panes[0].offsetLeft,
+                        navShift: index => {
+                            const tab = tabs[index];
+                            const padding = parseFloat(getComputedStyle(track).paddingLeft) || 0;
+                            return -Math.max(0, tab.offsetLeft - padding);
+                        },
+                        activate: (index, userInitiated) => activate(index, !!userInitiated)
+                    });
+                }
+
+                const relayout = () => {
+                    if (mobile.matches) {
+                        activate(active, false);
+                    } else {
+                        viewport.style.height = '';
+                        pages.style.transform = '';
+                        track.style.transform = '';
+                    }
+                };
+
+                window.addEventListener('resize', relayout);
+                if (mobile.addEventListener) mobile.addEventListener('change', relayout);
+                else if (mobile.addListener) mobile.addListener(relayout);
+
+                activate(0, false);
+            }
+
             function initPage() {
                 bindRotationListeners();
+                initEditorPivot();
                 initTooltips();
                 scrollToActiveEpisode();
 
@@ -1028,14 +1157,14 @@
                     observer.observe(sentinel);
                 }
 
-                // Listen for mobile tab switches to auto-scroll when upcoming playlist becomes visible
-                document.querySelectorAll('#stationTabs a[data-bs-toggle="tab"]').forEach(tab => {
-                    tab.addEventListener('shown.bs.tab', function (e) {
-                        if (e.target.id === 'resolved-tab') {
-                            setTimeout(scrollToActiveEpisode, 150);
-                        }
+                const playlistPagerPane = document.getElementById('resolved');
+                if (playlistPagerPane && playlistPagerPane.dataset.pagerBound !== '1') {
+                    playlistPagerPane.dataset.pagerBound = '1';
+                    playlistPagerPane.addEventListener('click', function (event) {
+                        const button = event.target.closest('#loadMorePlaylist');
+                        if (button) loadMorePlaylist(button);
                     });
-                });
+                }
 
                 // Initialize rename station functionality (revamped as Station Settings)
                 window.initRenameStation("@Model.Station.Id", @(Model.Station.IsAging ? "true" : "false"), @(Model.Station.EndlessSpin ? "true" : "false"));

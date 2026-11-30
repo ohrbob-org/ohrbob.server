@@ -123,7 +123,53 @@ public class MetroAccountTests : E2EPageTest
     }
 
     [Test]
-    public async Task AccountTiles_UseFiveThreeTwoOneGrid()
+    public async Task AccountPivot_DragTitlesAndPanelsFollowThePointerAndSnap()
+    {
+        await Page.SetViewportSizeAsync(375, 812);
+        await Page.GotoAsync($"{_factory.ServerAddress}/Account");
+        await Expect(Page.Locator("#accountTabsNav")).ToBeVisibleAsync(new() { Timeout = 15000 });
+
+        // Drag the tab title row left. The panel must follow during the drag...
+        var titleBox = await Page.Locator("#account-tab").BoundingBoxAsync();
+        Assert.That(titleBox, Is.Not.Null);
+        var startX = titleBox!.X + titleBox.Width / 2;
+        var startY = titleBox.Y + titleBox.Height / 2;
+
+        await Page.Mouse.MoveAsync(startX, startY);
+        await Page.Mouse.DownAsync();
+        await Page.Mouse.MoveAsync(startX - 90, startY, new() { Steps = 6 });
+        var during = await Page.EvaluateAsync<string>(
+            "() => document.querySelector('#accountPivotPages').style.transform");
+        Assert.That(during, Does.StartWith("translateX(-"));
+        Assert.That(during, Is.Not.EqualTo("translateX(-0px)"),
+            "the panel follows the drag before the pointer is released");
+
+        await Page.Mouse.UpAsync();
+        await Expect(Page.Locator("#appearance-tab")).ToHaveClassAsync(new Regex("\\bactive\\b"), new() { Timeout = 3000 });
+        await Page.WaitForTimeoutAsync(450);
+
+        var appearanceOffset = await Page.EvaluateAsync<int>(
+            "() => { const p = document.querySelectorAll('#accountPivotPages > .tab-pane'); return p[1].offsetLeft - p[0].offsetLeft; }");
+        var afterTitleDrag = await Page.EvaluateAsync<string>(
+            "() => document.querySelector('#accountPivotPages').style.transform");
+        Assert.That(afterTitleDrag, Is.EqualTo($"translateX(-{appearanceOffset}px)"),
+            "the panel snaps to the next tab after release");
+
+        // Drag on the panel content as well; it must navigate to the third tab.
+        var contentBox = await Page.Locator("#appearance-pane .theme-choices").BoundingBoxAsync();
+        Assert.That(contentBox, Is.Not.Null);
+        var panelStartX = contentBox!.X + contentBox.Width - 40;
+        var panelStartY = contentBox.Y + 40;
+
+        await Page.Mouse.MoveAsync(panelStartX, panelStartY);
+        await Page.Mouse.DownAsync();
+        await Page.Mouse.MoveAsync(panelStartX - 90, panelStartY, new() { Steps = 6 });
+        await Page.Mouse.UpAsync();
+        await Expect(Page.Locator("#api-keys-tab")).ToHaveClassAsync(new Regex("\\bactive\\b"), new() { Timeout = 3000 });
+    }
+
+    [Test]
+    public async Task AccountTiles_UseDesktopGridAndMobilePivot()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
         await Expect(Page.Locator(".account-tile").First).ToBeVisibleAsync();
@@ -157,13 +203,22 @@ public class MetroAccountTests : E2EPageTest
         Assert.That(m[7], Is.EqualTo("lowercase"), "tile kickers are lowercase");
         Assert.That(m[8], Is.EqualTo("none"), "the last-clicked tile keeps no highlight");
 
-        // 5 / 3 / 2 / 1 columns at the breakpoints.
+        // Three columns between 992 and 1199 px.
         await Page.SetViewportSizeAsync(1000, 900);
         Assert.That(await ColumnCountAsync(), Is.EqualTo(3), "three columns below 1200 px");
+
+        // Below 992 px the tiles become the pivot tab row and the active pane
+        // is shown directly, with the next section peeking on the right.
         await Page.SetViewportSizeAsync(800, 900);
-        Assert.That(await ColumnCountAsync(), Is.EqualTo(2), "two columns below 900 px");
+        Assert.That(await Page.EvaluateAsync<string>(
+            "() => getComputedStyle(document.querySelector('#accountTabsNav')).display"), Is.EqualTo("flex"));
+        await Expect(Page.Locator("#accountTabsContent")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#accountTabsBack")).ToBeHiddenAsync();
+
         await Page.SetViewportSizeAsync(390, 844);
-        Assert.That(await ColumnCountAsync(), Is.EqualTo(1), "one column below 576 px");
+        Assert.That(await Page.EvaluateAsync<string>(
+            "() => getComputedStyle(document.querySelector('#accountTabsNav')).display"), Is.EqualTo("flex"));
+        await Expect(Page.Locator("#accountTabsContent")).ToBeVisibleAsync();
     }
 
     [Test]
@@ -458,14 +513,15 @@ public class MetroAccountTests : E2EPageTest
             const tile = document.querySelector('.account-tile');
             return [document.documentElement.scrollWidth.toString(),
                     window.innerWidth.toString(),
-                    getComputedStyle(nav).gridTemplateColumns,
+                    getComputedStyle(nav).display,
                     tile.getBoundingClientRect().right.toString()];
         }");
         Assert.That(int.Parse(overview[0]), Is.LessThanOrEqualTo(int.Parse(overview[1]) + 1),
             "the account page does not scroll sideways at 390 px");
-        Assert.That(overview[2].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, Is.EqualTo(1),
-            "the tiles stack in one column at 390 px");
-        Assert.That(double.Parse(overview[3]), Is.LessThanOrEqualTo(double.Parse(overview[1])),
+        Assert.That(overview[2], Is.EqualTo("flex"),
+            "the account tiles become the pivot tab row at 390 px");
+        Assert.That(double.Parse(overview[3], System.Globalization.CultureInfo.InvariantCulture),
+            Is.LessThanOrEqualTo(double.Parse(overview[1], System.Globalization.CultureInfo.InvariantCulture)),
             "the account tile stays inside the viewport");
 
         await Page.ClickAsync("#account-tab");
@@ -480,14 +536,19 @@ public class MetroAccountTests : E2EPageTest
         }");
         Assert.That(int.Parse(details[0]), Is.LessThanOrEqualTo(int.Parse(details[1]) + 1),
             "the account details do not scroll sideways at 390 px");
-        Assert.That(double.Parse(details[2]), Is.LessThanOrEqualTo(double.Parse(details[1])),
+        Assert.That(double.Parse(details[2], System.Globalization.CultureInfo.InvariantCulture),
+            Is.LessThanOrEqualTo(double.Parse(details[1], System.Globalization.CultureInfo.InvariantCulture)),
             "the details table stays inside the viewport");
         Assert.That(details[3].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, Is.EqualTo(1),
             "the morebob feature list stacks at 390 px");
 
-        await Page.ClickAsync("#accountTabsBack");
+        // Move through the peeking tab row one section at a time.
+        await Page.ClickAsync("#appearance-tab");
+        await Page.WaitForTimeoutAsync(400);
         await Page.ClickAsync("#api-keys-tab");
         await Expect(Page.Locator(".api-key-card").First).ToBeVisibleAsync();
+        await Page.WaitForTimeoutAsync(450);
+        await Expect(Page.Locator("#api-keys-tab")).ToHaveClassAsync(new Regex("\\bactive\\b"));
         var apiKeys = await Page.EvaluateAsync<string[]>(@"() => {
             const wrap = document.querySelector('.api-key-cards');
             return [document.documentElement.scrollWidth.toString(),
@@ -496,7 +557,8 @@ public class MetroAccountTests : E2EPageTest
         }");
         Assert.That(int.Parse(apiKeys[0]), Is.LessThanOrEqualTo(int.Parse(apiKeys[1]) + 1),
             "the API-key pane does not scroll sideways at 390 px");
-        Assert.That(double.Parse(apiKeys[2]), Is.LessThanOrEqualTo(double.Parse(apiKeys[1])),
+        Assert.That(double.Parse(apiKeys[2], System.Globalization.CultureInfo.InvariantCulture),
+            Is.LessThanOrEqualTo(double.Parse(apiKeys[1], System.Globalization.CultureInfo.InvariantCulture)),
             "the API-key cards stay inside the viewport");
     }
 

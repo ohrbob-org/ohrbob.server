@@ -9,8 +9,8 @@ using Ohrbob.Web.Services;
 namespace Ohrbob.E2ETests;
 
 /// <summary>
-/// Issue #4: the Edit view's "Resolved Episodes" playlist must show the whole station, not a
-/// truncated window. A feed with more episodes than the old 50-item cap must render every one.
+/// Issue #4: the Edit view's playlist shows the whole station. It renders 50 episodes at a
+/// time, and a feed with more episodes must page through them with the load-more control.
 /// </summary>
 [Category("TestCasts")]
 [Category("TestCastsB")]
@@ -69,9 +69,9 @@ public class StationPlaylistTests : E2EPageTest
     }
 
     [Test]
-    public async Task Edit_Shows_All_Episodes_For_A_Large_Feed()
+    public async Task Edit_PagesThrough_All_Episodes_For_A_Large_Feed()
     {
-        // Well over the old 50-item cap.
+        // More than one page of 50.
         const int episodeCount = 75;
         var slug = $"large-{Guid.NewGuid():N}";
         var episodes = Enumerable.Range(0, episodeCount)
@@ -94,7 +94,15 @@ public class StationPlaylistTests : E2EPageTest
 
         await Page.ClickAsync("#resolved-tab");
         await Expect(Page.Locator("#resolvedList .resolved-item")).ToHaveCountAsync(
+            50, new() { Timeout = 15000 });
+
+        var loadMore = Page.Locator("#loadMorePlaylist");
+        await Expect(loadMore).ToBeVisibleAsync();
+
+        await loadMore.ClickAsync();
+        await Expect(Page.Locator("#resolvedList .resolved-item")).ToHaveCountAsync(
             episodeCount, new() { Timeout = 15000 });
+        await Expect(loadMore).ToHaveCountAsync(0, new() { Timeout = 5000 });
     }
 
     [Test]
@@ -121,14 +129,14 @@ public class StationPlaylistTests : E2EPageTest
         await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Edit/{station.Id}");
         await Expect(Page.Locator("h1 #stationNameDisplay")).ToBeVisibleAsync(new() { Timeout = 15000 });
 
-        // Mobile: the tabs name the panes, so their headings are hidden.
-        await Expect(Page.Locator("#stationTabs")).ToBeVisibleAsync();
+        // Mobile: the pivot tabs name the panes, so their headings are hidden.
+        await Expect(Page.Locator("#editorPivotNav")).ToBeVisibleAsync();
         await Expect(Page.Locator("#rotation h3")).ToBeHiddenAsync();
         await Expect(Page.Locator("#resolved h4")).ToBeHiddenAsync();
 
         // Desktop: tabs are hidden, the pane headings are back.
         await Page.SetViewportSizeAsync(1280, 900);
-        await Expect(Page.Locator("#stationTabs")).ToBeHiddenAsync();
+        await Expect(Page.Locator("#editorPivotNav")).ToBeHiddenAsync();
         await Expect(Page.Locator("#rotation h3")).ToBeVisibleAsync();
         await Expect(Page.Locator("#resolved h4")).ToBeVisibleAsync();
     }

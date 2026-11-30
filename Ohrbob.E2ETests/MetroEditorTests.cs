@@ -89,25 +89,28 @@ public class MetroEditorTests : E2EPageTest
         var m = await Page.EvaluateAsync<string[]>(@"() => {
             const header = document.querySelector('#dockable-header');
             const h = getComputedStyle(header);
-            const t = getComputedStyle(document.querySelector('#rotation-tab'));
+            const tab = document.querySelector('#rotation-tab');
+            const underline = getComputedStyle(tab, '::after');
             header.classList.add('docked');
             const docked = getComputedStyle(header);
             const dockedMetrics = [docked.top, docked.boxShadow, docked.borderRadius];
             header.classList.remove('docked');
             return [h.backdropFilter, h.backgroundColor, h.borderBottomWidth,
-                    t.borderBottomWidth, t.borderBottomColor,
+                    underline.height, underline.backgroundColor,
+                    getComputedStyle(tab).borderBottomWidth,
                     h.boxShadow, h.borderRadius, ...dockedMetrics];
         }");
         Assert.That(m[0], Is.EqualTo("none"));
         Assert.That(m[1], Is.Not.EqualTo("rgba(0, 0, 0, 0)"), "the bar sits on the canvas");
         Assert.That(m[2], Is.EqualTo("0px"), "the bar has no rule under the station title");
-        Assert.That(m[3], Is.EqualTo("2px"));
-        Assert.That(m[4], Does.Match("rgb\\(252, 93, 0\\)"));
-        Assert.That(m[5], Is.EqualTo("none"), "no shadow");
-        Assert.That(m[6], Is.EqualTo("0px"), "no radius");
-        Assert.That(m[7], Is.EqualTo("0px"), "the docked bar sticks to the top of the viewport");
-        Assert.That(m[8], Is.EqualTo("none"), "the docked bar stays flat");
-        Assert.That(m[9], Is.EqualTo("0px"), "the docked bar stays square");
+        Assert.That(m[3], Is.EqualTo("4px"), "the active pivot tab has a thick underline");
+        Assert.That(m[4], Does.Match("rgb\\(252, 93, 0\\)"), "the underline is orange");
+        Assert.That(m[5], Is.EqualTo("0px"), "the underline is drawn as a pseudo element");
+        Assert.That(m[6], Is.EqualTo("none"), "no shadow");
+        Assert.That(m[7], Is.EqualTo("0px"), "no radius");
+        Assert.That(m[8], Is.EqualTo("0px"), "the docked bar sticks to the top of the viewport");
+        Assert.That(m[9], Is.EqualTo("none"), "the docked bar stays flat");
+        Assert.That(m[10], Is.EqualTo("0px"), "the docked bar stays square");
     }
 
     [Test]
@@ -354,6 +357,7 @@ public class MetroEditorTests : E2EPageTest
         await page.ClickAsync("#resolved-tab");
         await Expect(page.Locator("#resolvedList .card-episode .episode-mini-btn").First)
             .ToBeVisibleAsync(new() { Timeout = 15000 });
+        await page.WaitForTimeoutAsync(800);
 
         static double OverlapArea(double[] a, double[] b)
         {
@@ -429,7 +433,7 @@ public class MetroEditorTests : E2EPageTest
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Edit/{_stationId}");
         var m = await Page.EvaluateAsync<double[]>(@"() => {
-            const panes = Array.from(document.querySelectorAll('#stationTabsContent > .editor-pane'));
+            const panes = Array.from(document.querySelectorAll('#editorPivotPages > .editor-pane'));
             return [panes.length,
                     parseFloat(getComputedStyle(panes[1]).borderLeftWidth),
                     panes[0].getBoundingClientRect().width,
@@ -497,12 +501,15 @@ public class MetroEditorTests : E2EPageTest
 
         await Page.ClickAsync("#resolved-tab");
         await Expect(Page.Locator("#resolvedList .card-episode")).ToBeVisibleAsync(new() { Timeout = 15000 });
+        // The pivot slides for 340 ms; measure once the pane is settled.
+        await Page.WaitForTimeoutAsync(500);
         var episodes = await OverflowAsync();
         Assert.That(episodes, Is.Empty, "the playlist pane must fit 375 px:\n  " + string.Join("\n  ", episodes));
 
         await Page.SetViewportSizeAsync(390, 844);
         await Page.ReloadAsync();
         await Expect(Page.Locator("#rotation-tab")).ToBeVisibleAsync(new() { Timeout = 15000 });
+        await Page.WaitForTimeoutAsync(500);
         var wider = await OverflowAsync();
         Assert.That(wider, Is.Empty, "the editor must fit 390 px:\n  " + string.Join("\n  ", wider));
     }
@@ -516,6 +523,10 @@ public class MetroEditorTests : E2EPageTest
                 offenders.push('page scrollWidth ' + document.documentElement.scrollWidth + ' > ' + vw);
             }
             document.querySelectorAll('#main-content *').forEach(el => {
+                // The pivot keeps the inactive pane laid out just off-screen so
+                // it can slide in; only the active pane must fit the viewport.
+                const pane = el.closest('.editor-pane');
+                if (pane && !pane.classList.contains('active')) return;
                 const r = el.getBoundingClientRect();
                 if (r.width > 0 && r.right > vw + 1) {
                     const cls = typeof el.className === 'string' ? el.className : '';
