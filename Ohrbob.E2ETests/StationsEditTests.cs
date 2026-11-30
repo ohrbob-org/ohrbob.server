@@ -263,6 +263,53 @@ public class StationsEditTests : E2EPageTest
     }
 
     [Test]
+    public async Task FeedMenu_Offers_A_ViewDetails_Link_To_The_Discover_Page()
+    {
+        var profileService = _factory.Services.GetRequiredService<Ohrbob.Web.Services.ProfilesApiService>();
+        var profiles = await profileService.GetProfilesByAccountIdAsync(_testAccountId);
+        var profile = profiles?.FirstOrDefault()
+            ?? await profileService.CreateProfileAsync(_testAccountId, new Profile { Name = "Main Profile" });
+
+        var feedPath = Path.Combine(Directory.GetCurrentDirectory(), "../../../../example_feeds.txt");
+        if (!File.Exists(feedPath))
+            feedPath = Path.Combine(Directory.GetCurrentDirectory(), "../../../../../example_feeds.txt");
+        var feeds = await File.ReadAllLinesAsync(feedPath);
+        var firstFeed = feeds.First(l => !string.IsNullOrWhiteSpace(l));
+
+        var stationsService = _factory.Services.GetRequiredService<Ohrbob.Web.Services.StationsApiService>();
+        var station = await stationsService.CreateStationAsync(_testAccountId, new Station
+        {
+            AccountId = _testAccountId,
+            Name = "Details Link Station",
+            Feeds = new[] { firstFeed }
+        });
+        Assert.That(station, Is.Not.Null);
+        await profileService.AddStationToProfileAsync(profile!.Id, station!.Id);
+
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Edit/{station.Id}");
+        await Expect(Page.Locator("h1 #stationNameDisplay")).ToBeVisibleAsync(new() { Timeout = 15000 });
+        await Page.ClickAsync("#rotation-tab");
+
+        var feedCard = Page.Locator(".rotation-item").First;
+        await Expect(feedCard).ToBeVisibleAsync(new() { Timeout = 30000 });
+        await feedCard.Locator(".feed-actions-menu").ClickAsync();
+
+        var detailsLink = feedCard.Locator(".feed-details-link");
+        await Expect(detailsLink).ToBeVisibleAsync();
+        await Expect(detailsLink).ToContainTextAsync("View details");
+
+        var href = await detailsLink.GetAttributeAsync("href");
+        Assert.That(href, Does.StartWith("/Discover/Feed"), "the menu links to the feed details page");
+        Assert.That(href, Does.Contain(Uri.EscapeDataString(firstFeed)), "the link carries the feed URL");
+
+        await detailsLink.ClickAsync();
+        await Expect(Page).ToHaveURLAsync(
+            new System.Text.RegularExpressions.Regex("/Discover/Feed"),
+            new() { Timeout = 30000 });
+        await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 30000 });
+    }
+
+    [Test]
     public async Task Can_Rename_Station_From_Edit_Page()
     {
         var url = _factory.ServerAddress;

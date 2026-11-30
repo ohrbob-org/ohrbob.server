@@ -153,6 +153,7 @@
                                         <i class="bi bi-three-dots-vertical"></i>
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end">
+                                        <li><a class="dropdown-item feed-details-link" href="@Url.Action("Feed", "Discover", new { url = feedData.Url, title = feedData.Title, image = feedData.ImageUrl })"><i class="bi bi-info-circle me-2"></i>View details</a></li>
                                         <li><button type="button" class="dropdown-item refresh-feed"><i class="bi bi-arrow-clockwise me-2"></i>Refresh</button></li>
                                         <li><button type="button" class="dropdown-item move-feed"><i class="bi bi-arrow-left-right me-2"></i>Move to another station</button></li>
                                         <li><hr class="dropdown-divider"></li>
