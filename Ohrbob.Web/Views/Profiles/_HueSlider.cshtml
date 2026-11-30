@@ -1,0 +1,18 @@
+@model Ohrbob.Server.Shared.Data.Profile
+@using Ohrbob.Server.Shared.Data
+@{
+    var offset = Math.Clamp(Model.HueOffset, -180, 180);
+    var offsetText = (offset > 0 ? "+" : string.Empty) + offset.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\u00b0";
+}
+<div class="form-group profile-hue-field" data-profile-color>
+    <label class="form-label" for="profile-hue">Hue shift</label>
+    <div class="profile-hue-control">
+        <input type="range" id="profile-hue" class="profile-hue-slider" name="HueOffset"
+               min="-180" max="180" step="1" value="@offset"
+               aria-describedby="profile-hue-value" data-hue-slider />
+        <output id="profile-hue-value" class="profile-hue-value" data-hue-value>@offsetText</output>
+    </div>
+    <input type="hidden" name="Color" value="@ProfileColors.Resolve(Model)" data-color-value />
+    <span class="text-danger" asp-validation-for="HueOffset"></span>
+    <p class="metro-hint">0 keeps the portrait's own colours; move left or right to rotate every colour. Double-tap the slider to reset.</p>
+</div>

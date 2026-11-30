@@ -220,51 +220,41 @@
                     }
                     else
                     {
-                        <div class="api-key-table-wrap">
-                            <table class="account-table account-table--keys">
-                                <thead>
-                                    <tr>
-                                        <th scope="col">Name</th>
-                                        <th scope="col">Profile</th>
-                                        <th scope="col">Token</th>
-                                        <th scope="col">Connection</th>
-                                        <th scope="col" class="text-end">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var key in Model.ApiKeys)
-                                    {
-                                        var profileName = Model.Profiles.FirstOrDefault(p => p.Id == key.ProfileId)?.Name ?? "All Profiles (Account level)";
-                                        var abbrevToken = key.Token.Length > 9
-                                            ? key.Token.Substring(0, 5) + "..." + key.Token.Substring(key.Token.Length - 4)
-                                            : key.Token;
-                                        var deepLink = $"ohrbob://connect?server={Uri.EscapeDataString(ApiOptions.Value.FrontendPlayerUrl)}&token={Uri.EscapeDataString(key.Token)}";
+                        <div class="api-key-cards">
+                            @foreach (var key in Model.ApiKeys)
+                            {
+                                var profileName = Model.Profiles.FirstOrDefault(p => p.Id == key.ProfileId)?.Name ?? "All Profiles (Account level)";
+                                var abbrevToken = key.Token.Length > 9
+                                    ? key.Token.Substring(0, 5) + "..." + key.Token.Substring(key.Token.Length - 4)
+                                    : key.Token;
+                                var deepLink = $"ohrbob://connect?server={Uri.EscapeDataString(ApiOptions.Value.FrontendPlayerUrl)}&token={Uri.EscapeDataString(key.Token)}";
 
-                                        <tr class="api-key-row">
-                                            <td><strong class="api-key-row__name">@key.Name</strong></td>
-                                            <td><span class="account-pill">@profileName</span></td>
-                                            <td><code>@abbrevToken</code></td>
-                                            <td>
-                                                <button class="api-key-action" type="button"
-                                                        data-qr-key-name="@key.Name" data-qr-deep-link="@deepLink">
-                                                    <i class="bi bi-qr-code" aria-hidden="true"></i> Show QR
-                                                </button>
-                                            </td>
-                                            <td class="api-key-row__actions">
-                                                <form asp-action="RevokeApiKey" method="post" id="revoke-api-key-form-@key.Id" hx-boost="false">
-                                                    @Html.AntiForgeryToken()
-                                                    <input type="hidden" name="id" value="@key.Id" />
-                                                    <button class="api-key-action is-danger" type="button"
-                                                            data-confirm-form="revoke-api-key-form-@key.Id"
-                                                            data-confirm-message="Are you sure you want to revoke this API key? This will instantly disconnect any connected devices.">
-                                                        <i class="bi bi-trash" aria-hidden="true"></i> Revoke
-                                                    </button>
-                                                </form>
-                                            </td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
+                                <article class="api-key-card">
+                                    <div class="api-key-card__head">
+                                        <strong class="api-key-card__name">@key.Name</strong>
+                                        <span class="account-pill">@profileName</span>
+                                    </div>
+                                    <p class="api-key-card__token">
+                                        <span class="api-key-card__label">token</span>
+                                        <code>@abbrevToken</code>
+                                    </p>
+                                    <div class="api-key-card__actions">
+                                        <button class="api-key-action" type="button"
+                                                data-qr-key-name="@key.Name" data-qr-deep-link="@deepLink">
+                                            <i class="bi bi-qr-code" aria-hidden="true"></i> Show QR
+                                        </button>
+                                        <form asp-action="RevokeApiKey" method="post" id="revoke-api-key-form-@key.Id" hx-boost="false">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@key.Id" />
+                                            <button class="api-key-action is-danger" type="button"
+                                                    data-confirm-form="revoke-api-key-form-@key.Id"
+                                                    data-confirm-message="Are you sure you want to revoke this API key? This will instantly disconnect any connected devices.">
+                                                <i class="bi bi-trash" aria-hidden="true"></i> Revoke
+                                            </button>
+                                        </form>
+                                    </div>
+                                </article>
+                            }
                         </div>
                     }
                 </section>

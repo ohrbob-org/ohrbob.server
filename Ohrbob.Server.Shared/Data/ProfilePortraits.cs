@@ -1,77 +1,80 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
-using System.Text;
 
 namespace Ohrbob.Server.Shared.Data;
 
 /// <summary>
-/// The portrait catalogue. Portraits are square avatars hosted by the web
-/// frontend; a profile stores only a stable key (for example
-/// <c>portrait-042</c>), so the very same key can be turned into a URL by the
-/// web frontend and by the player API on behalf of a device.
-///
-/// Files live in <c>Ohrbob.Web/wwwroot/images/portraits/portrait-NNN.jpg</c>.
+/// Portraits are square avatars served from the web frontend's
+/// <c>wwwroot/images/portraits</c> folder. The catalogue is whatever the folder
+/// actually contains at startup: a profile stores the chosen file name, and the
+/// web and the player both resolve defaults against the published catalogue.
 /// </summary>
 public static class ProfilePortraits
 {
-    /// <summary>Number of portraits bundled with the web frontend.</summary>
-    public const int Count = 100;
-
     /// <summary>Root-relative folder that serves the portraits.</summary>
     public const string Folder = "/images/portraits";
 
-    /// <summary>File extension used by every portrait.</summary>
-    public const string Extension = ".jpg";
+    /// <summary>Avatar used when the frontend has no portraits installed.</summary>
+    public const string LogoPath = "/images/ohrbob-logo.svg";
 
-    /// <summary>Every valid key, in catalogue order.</summary>
-    public static IReadOnlyList<string> Keys { get; } =
-        Enumerable.Range(0, Count).Select(KeyAt).ToArray();
-
-    /// <summary>The key for a zero-based catalogue index.</summary>
-    public static string KeyAt(int zeroBasedIndex) => $"portrait-{zeroBasedIndex + 1:000}";
-
-    /// <summary>True when <paramref name="key"/> names a bundled portrait.</summary>
-    public static bool IsValid(string? key) =>
-        !string.IsNullOrWhiteSpace(key) && Keys.Contains(key, StringComparer.Ordinal);
+    /// <summary>File extensions the web frontend serves as portraits.</summary>
+    public static readonly string[] Extensions = { ".jpg", ".jpeg", ".png", ".webp" };
 
     /// <summary>
-    /// Deterministic fallback used when a profile has not picked a portrait yet.
-    /// Derived from the profile id so existing profiles get a stable portrait
-    /// without a data migration, and two profiles rarely share one.
+    /// True when the value looks like a portrait file name and cannot escape the
+    /// portraits folder. Membership in the catalogue is checked separately.
     /// </summary>
-    public static string DefaultFor(string? profileId)
+    public static bool IsSupportedFile(string? fileName)
     {
-        // FNV-1a: string.GetHashCode is randomised per process, so it would hand
-        // out a different portrait on every deploy.
-        unchecked
-        {
-            var hash = 2166136261u;
-            foreach (var value in Encoding.UTF8.GetBytes(profileId ?? string.Empty))
-            {
-                hash ^= value;
-                hash *= 16777619u;
-            }
+        if (string.IsNullOrWhiteSpace(fileName)) return false;
+        if (fileName != Path.GetFileName(fileName)) return false;
+        if (fileName is "." or "..") return false;
 
-            return KeyAt((int)(hash % Count));
-        }
+        return Extensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>The portrait a profile exposes: its explicit pick, else its default.</summary>
-    public static string Resolve(Profile? profile) =>
-        IsValid(profile?.Portrait) ? profile!.Portrait! : DefaultFor(profile?.Id);
+    /// <summary>Filters a folder listing down to the usable portraits, in a stable order.</summary>
+    public static IReadOnlyList<string> Normalize(IEnumerable<string>? fileNames) =>
+        (fileNames ?? Enumerable.Empty<string>())
+            .Where(IsSupportedFile)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
 
-    public static string FileName(string key) => key + Extension;
+    /// <summary>True when the catalogue contains the file name.</summary>
+    public static bool Contains(IReadOnlyList<string>? catalogue, string? fileName) =>
+        !string.IsNullOrEmpty(fileName) && catalogue is not null &&
+        catalogue.Contains(fileName, StringComparer.Ordinal);
 
-    /// <summary>Root-relative URL, for the web frontend.</summary>
-    public static string RelativeUrl(string key) => $"{Folder}/{FileName(key)}";
+    /// <summary>
+    /// The fallback for profiles that have not picked a portrait: the first
+    /// installed image. Null when the catalogue is empty.
+    /// </summary>
+    public static string? Default(IReadOnlyList<string>? catalogue) =>
+        catalogue is { Count: > 0 } ? catalogue[0] : null;
+
+    /// <summary>The portrait a profile exposes: its valid pick, else the first image.</summary>
+    public static string? Resolve(Profile? profile, IReadOnlyList<string>? catalogue) =>
+        Contains(catalogue, profile?.Portrait)
+            ? profile!.Portrait
+            : Default(catalogue);
+
+    /// <summary>Root-relative URL for a portrait file, or null when there is none.</summary>
+    public static string? RelativeUrl(string? fileName) =>
+        IsSupportedFile(fileName) ? $"{Folder}/{Uri.EscapeDataString(fileName!)}" : null;
 
     /// <summary>
     /// Absolute URL for clients that only know the player API. <paramref name="webBaseUrl"/>
-    /// is the public web origin (OhrbobPlayer:WebPublicUrl); null when it is not configured.
+    /// is the public web origin (OhrbobPlayer:WebPublicUrl).
     /// </summary>
-    public static string? AbsoluteUrl(string? webBaseUrl, Profile? profile) =>
-        string.IsNullOrWhiteSpace(webBaseUrl)
-            ? null
-            : webBaseUrl.TrimEnd('/') + RelativeUrl(Resolve(profile));
+    public static string? AbsoluteUrl(string? webBaseUrl, Profile? profile, IReadOnlyList<string>? catalogue)
+    {
+        if (string.IsNullOrWhiteSpace(webBaseUrl)) return null;
+
+        // No portraits installed: devices get the ohrbob logo instead of nothing.
+        var relative = RelativeUrl(Resolve(profile, catalogue)) ?? LogoPath;
+        return webBaseUrl.TrimEnd('/') + relative;
+    }
 }

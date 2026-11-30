@@ -60,6 +60,9 @@ HttpMessageHandler CreateHttpHandler()
 builder.Services.AddHttpClient(nameof(OhrbobApiService))
     .ConfigurePrimaryHttpMessageHandler(CreateHttpHandler);
 builder.Services.AddSingleton<AccountApiService>();
+builder.Services.AddSingleton<PortraitsApiService>();
+builder.Services.AddSingleton<PortraitCatalog>();
+builder.Services.AddHostedService<PortraitCatalogPublisher>();
 builder.Services.AddSingleton<StationsApiService>();
 builder.Services.AddSingleton<ProfilesApiService>();
 builder.Services.AddSingleton<ApiKeysApiService>();

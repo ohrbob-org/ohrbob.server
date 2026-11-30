@@ -57,63 +57,50 @@ public class ProfilesTests : E2EPageTest
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Profiles");
 
-        // Ensure exactly 1 profile card is shown
         var profileCards = Page.Locator(".profile-card");
         await Expect(profileCards).ToHaveCountAsync(1);
 
-        // Verify the Delete button is disabled
-        var deleteBtn = Page.Locator("button:has-text('Delete')");
-        await Expect(deleteBtn).ToBeDisabledAsync();
+        // The editor of the last profile has no delete action.
+        await Page.Locator(".profile-card__cog").First.ClickAsync();
+        await Expect(Page.Locator("#profile-delete-form")).ToHaveCountAsync(0);
 
-        // Create a second profile
+        // Create a second profile.
+        await Page.GotoAsync($"{_factory.ServerAddress}/Profiles");
         await Page.ClickAsync(".page-head__action");
         await Page.FillAsync("input[name='Name']", "Secondary Profile");
         await Page.ClickAsync("input[type='submit']");
-
-        // We should be back on Profiles index and see 2 profile cards
         await Page.WaitForURLAsync("**/Profiles");
         await Expect(profileCards).ToHaveCountAsync(2);
 
-        // Both Delete buttons should now be enabled
-        var deleteBtns = Page.Locator("button:has-text('Delete')");
-        await Expect(deleteBtns.First).ToBeEnabledAsync();
-        await Expect(deleteBtns.Last).ToBeEnabledAsync();
-
-        // Delete the non-active profile through the Bootstrap confirmation modal
-        await deleteBtns.Last.ClickAsync();
+        // Delete the second profile from its editor through the confirmation modal.
+        await Page.Locator(".profile-card__cog").Last.ClickAsync();
+        await Page.Locator("#profile-delete-form button").ClickAsync();
         var confirmModal = Page.Locator("#confirmationModal");
         await Expect(confirmModal).ToBeVisibleAsync();
         await Page.ClickAsync("#confirmationModalConfirmBtn");
+        await Page.WaitForURLAsync("**/Profiles");
 
-        // Verify we are back to 1 profile and Delete button is disabled again
         await Expect(profileCards).ToHaveCountAsync(1);
-        await Expect(deleteBtn).ToBeDisabledAsync();
+
+        // The remaining profile is the last one again and cannot be deleted.
+        await Page.Locator(".profile-card__cog").First.ClickAsync();
+        await Expect(Page.Locator("#profile-delete-form")).ToHaveCountAsync(0);
     }
 
     [Test]
-    public async Task Profile_Color_IsSavedAndShownInCardAndNav()
+    public async Task Profile_HueOffset_IsSavedAndShownInCardAndNav()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Profiles");
 
-        await Page.Locator("a:has-text('Edit')").First.ClickAsync();
-        await Page.Locator(".profile-color-swatch[data-color='#3b82f6']").ClickAsync();
+        await Page.Locator(".profile-card__cog").First.ClickAsync();
+        await Page.Locator("[data-hue-slider]").EvaluateAsync(
+            "(el) => { el.value = '60'; el.dispatchEvent(new Event('input', { bubbles: true })); }");
         await Page.Locator("input[type='submit']").ClickAsync();
 
         await Page.WaitForURLAsync("**/Profiles");
 
-        var cardAvatar = Page.Locator("#main-content .profile-avatar[data-profile-id]").First;
-        await Expect(cardAvatar)
-            .ToHaveCSSAsync("background-color", "rgb(59, 130, 246)");
-
-        var navAvatar = Page.Locator("#profileDropdown .profile-avatar[data-profile-id]").First;
-        await Expect(navAvatar)
-            .ToHaveCSSAsync("background-color", "rgb(59, 130, 246)");
-
-        // The header is outside #main-content, so the new colour can only reach it
-        // through profile-color.js reacting to the boosted edit/htmx swap.
-        var inlineNavBackground = await navAvatar.EvaluateAsync<string>("el => el.style.backgroundColor");
-        Assert.That(inlineNavBackground, Is.EqualTo("rgb(59, 130, 246)"),
-            "The header avatar must be synced by the htmx swap handler");
+        await HueFilter.AssertRotationAsync(Page, "#main-content .profile-avatar[data-profile-id] img", 60);
+        await HueFilter.AssertRotationAsync(Page, "#profileDropdown .profile-avatar[data-profile-id] img", 60);
     }
 
     private static async Task SetAccountTierAsync(string accountId, SubscriptionTier tier)

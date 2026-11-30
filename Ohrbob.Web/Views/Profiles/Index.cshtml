@@ -1,5 +1,6 @@
 @model IEnumerable<Ohrbob.Server.Shared.Data.Profile>
 @using Ohrbob.Server.Shared.Data
+@inject Ohrbob.Web.Services.PortraitCatalog Portraits
 
 @{
     ViewData["Title"] = "Profiles";
@@ -22,51 +23,32 @@
     {
         var isActive = item.Id == activeProfileId;
         var color = ProfileColors.Resolve(item);
-        var portrait = ProfilePortraits.Resolve(item);
+        var portraitUrl = Portraits.Url(item);
 
         <article class="profile-card @(isActive ? "is-active" : "")">
             <div class="profile-card__head">
-                <div class="profile-avatar" data-profile-id="@item.Id" style="background-color: @color" aria-hidden="true">
-                    <img src="@Url.Content($"~/images/portraits/{ProfilePortraits.FileName(portrait)}")" alt="" />
+                <div class="profile-avatar" data-profile-id="@item.Id" style="background-color: @color; --avatar-hue: @(item.HueOffset)deg" aria-hidden="true">
+                    @if (portraitUrl != null)
+                    {
+                        <img src="@Url.Content("~" + portraitUrl)" alt="" />
+                    }
                 </div>
                 <div class="profile-card__identity">
                     <h2 class="profile-card__name" title="@item.Name">@item.Name</h2>
-                    @if (isActive)
-                    {
-                        <p class="profile-active">active</p>
-                    }
                 </div>
+                <a asp-action="Edit" asp-route-id="@item.Id" class="profile-card__cog"
+                   title="Edit profile" aria-label="Edit @item.Name">
+                    <i class="bi bi-gear" aria-hidden="true"></i>
+                </a>
             </div>
 
             <div class="profile-card__meta">
-                <p class="profile-card__token" title="@item.StreamToken">
-                    <span class="profile-card__label">token</span>
-                    <code>@item.StreamToken</code>
-                </p>
                 <p class="profile-card__stations">
                     <i class="bi bi-broadcast" aria-hidden="true"></i>
                     @(item.AllowedStationIds?.Length ?? 0) allowed stations
                 </p>
             </div>
 
-            <div class="profile-card__actions">
-                <a asp-action="Edit" asp-route-id="@item.Id" class="profile-card__action">Edit</a>
-                <div class="profile-card__actions-group">
-                    @if (!isActive)
-                    {
-                        <form asp-action="Select" method="post">
-                            <input type="hidden" name="id" value="@item.Id" />
-                            <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
-                            <button type="submit" class="profile-card__action is-primary">Listen</button>
-                        </form>
-                    }
-                    <form asp-action="Delete" asp-route-id="@item.Id" method="post" hx-target="#main-content" hx-swap="innerHTML" id="delete-profile-form-@item.Id">
-                        <button type="button" class="profile-card__action is-danger"
-                                onclick="window.showConfirmationModal('Are you sure you want to delete this profile?', () => { document.getElementById('delete-profile-form-@item.Id').requestSubmit(); });"
-                                @(profiles.Count <= 1 ? "disabled" : "")>Delete</button>
-                    </form>
-                </div>
-            </div>
         </article>
     }
 </div>

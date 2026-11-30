@@ -20,6 +20,7 @@ public class ProfilesService : MongoDbService<Profile>
             .Set(p => p.SubscribedStationIds, entryIn.SubscribedStationIds)
             .Set(p => p.Color, entryIn.Color)
             .Set(p => p.Portrait, entryIn.Portrait)
+            .Set(p => p.HueOffset, entryIn.HueOffset)
             .Set(p => p.LastActiveStationId, entryIn.LastActiveStationId)
             .Set(p => p.LastActiveEpisodeId, entryIn.LastActiveEpisodeId);
     }

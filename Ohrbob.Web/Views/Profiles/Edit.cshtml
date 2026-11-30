@@ -23,8 +23,8 @@
             <span asp-validation-for="Name" class="text-danger"></span>
         </div>
 
-        @await Html.PartialAsync("_ColorPicker", Model)
         @await Html.PartialAsync("_PortraitPicker", Model)
+        @await Html.PartialAsync("_HueSlider", Model)
 
         <div class="form-group">
             <label class="form-label">Stream Token</label>
@@ -101,6 +101,18 @@
         <a asp-action="Index" class="btn btn-ghost">Back to List</a>
     </div>
 </form>
+
+@{
+    var profileCount = ViewBag.ProfileCount as int? ?? 1;
+}
+@if (profileCount > 1)
+{
+    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" hx-boost="false" id="profile-delete-form" class="profile-delete">
+        <button type="button" class="profile-card__action is-danger"
+                onclick="window.showConfirmationModal('Are you sure you want to delete this profile?', () => document.getElementById('profile-delete-form').requestSubmit());">
+            Delete profile
+        </button>    </form>
+}
 
 @section Scripts {
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}

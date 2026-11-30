@@ -25,6 +25,7 @@ public class StreamController : ControllerBase
     private readonly IMongoCollection<Account> _accounts;
     private readonly SubscriptionTiersOptions _tierOptions;
     private readonly IConfiguration _configuration;
+    private readonly PortraitCatalogueService _portraits;
 
     public StreamController(
         PlayerContextService contextService, 
@@ -32,7 +33,8 @@ public class StreamController : ControllerBase
         PlaybackStrategyService playbackStrategy,
         MongoDbContext dbContext,
         IOptions<SubscriptionTiersOptions> tierOptions,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        PortraitCatalogueService portraits)
     {
         _contextService = contextService;
         _listenStateService = listenStateService;
@@ -44,6 +46,16 @@ public class StreamController : ControllerBase
         _accounts = dbContext.GetCollection<Account>("AccountCollection");
         _tierOptions = tierOptions.Value;
         _configuration = configuration;
+        _portraits = portraits;
+    }
+
+    private async Task<string?> BuildPortraitUrlAsync(Profile profile)
+    {
+        var webBaseUrl = _configuration["OhrbobPlayer:WebPublicUrl"];
+        if (string.IsNullOrWhiteSpace(webBaseUrl)) return null;
+
+        var catalogue = await _portraits.GetAsync();
+        return ProfilePortraits.AbsoluteUrl(webBaseUrl, profile, catalogue);
     }
 
     private async Task<bool> IsStreamEnabledAsync(Profile profile)
@@ -94,6 +106,7 @@ public class StreamController : ControllerBase
         if (profile == null) return Unauthorized();
 
         bool streamEnabled = await IsStreamEnabledAsync(profile);
+        var portraitUrl = await BuildPortraitUrlAsync(profile);
 
         var station = await GetActiveStationAsync(profile);
         if (station == null)
@@ -104,8 +117,7 @@ public class StreamController : ControllerBase
             {
                 profileName = profile.Name,
                 profileColor = ProfileColors.Resolve(profile),
-                profilePortraitUrl = ProfilePortraits.AbsoluteUrl(
-                    _configuration["OhrbobPlayer:WebPublicUrl"], profile),
+                profilePortraitUrl = portraitUrl,
                 streamEnabled
             });
         }
@@ -122,7 +134,7 @@ public class StreamController : ControllerBase
                 stationId = station.Id,
                 profileName = profile.Name,
                 profileColor = ProfileColors.Resolve(profile),
-                profilePortraitUrl = ProfilePortraits.AbsoluteUrl(_configuration["OhrbobPlayer:WebPublicUrl"], profile),
+                profilePortraitUrl = portraitUrl,
                 stationName = station.Name,
                 isCompiling = isCompiling,
                 isEmpty = !isCompiling,
@@ -147,7 +159,7 @@ public class StreamController : ControllerBase
             stationId = station.Id,
             profileName = profile.Name,
             profileColor = ProfileColors.Resolve(profile),
-            profilePortraitUrl = ProfilePortraits.AbsoluteUrl(_configuration["OhrbobPlayer:WebPublicUrl"], profile),
+            profilePortraitUrl = portraitUrl,
             stationName = station.Name, 
             streamEnabled,
             current = new {
