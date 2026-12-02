@@ -66,6 +66,31 @@ public class MetroShellTests : E2EPageTest
     }
 
     [Test]
+    public async Task PrimaryNavLabelsSitOnTheHeaderCenterline()
+    {
+        await Page.SetViewportSizeAsync(1280, 900);
+        await Page.GotoAsync(_factory.ServerAddress);
+        await Expect(Page.Locator(".app-nav-link")).ToHaveCountAsync(2);
+
+        var offsets = await Page.EvaluateAsync<double[]>(@"() => {
+            const header = document.querySelector('.app-header__inner').getBoundingClientRect();
+            const headerCenter = (header.top + header.bottom) / 2;
+            return Array.from(document.querySelectorAll('.app-nav-link')).map(link => {
+                const range = document.createRange();
+                range.selectNodeContents(link);
+                const text = range.getBoundingClientRect();
+                return (text.top + text.bottom) / 2 - headerCenter;
+            });
+        }");
+
+        foreach (var offset in offsets)
+        {
+            Assert.That(offset >= -1.5 && offset <= 1.5, Is.True,
+                $"Nav labels must sit on the vertical centre of the app bar, but were off by {offset:0.0}px");
+        }
+    }
+
+    [Test]
     public async Task Shell_SelfHostsHtmxWithoutCdnScripts()
     {
         await Page.GotoAsync(_factory.ServerAddress);

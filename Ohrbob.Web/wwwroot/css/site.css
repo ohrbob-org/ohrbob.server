@@ -865,7 +865,9 @@ button.profile-portrait-option.is-selected {
 .app-nav-link {
     position: relative;
     display: inline-block;
-    padding: 6px 0 12px;
+    /* Symmetric vertical padding keeps the label on the app bar's centreline;
+       the 5 px active bar still lives in the lower padding. */
+    padding: 9px 0;
     border-bottom: 0;
     color: var(--metro-muted);
     font-size: 0.6875rem;
@@ -1151,7 +1153,7 @@ body.with-player .app-toast-container {
     }
 
     .app-nav-link {
-        padding-bottom: 8px;
+        padding-block: 8px;
         font-size: 0.875rem;
         letter-spacing: 0.06em;
     }
