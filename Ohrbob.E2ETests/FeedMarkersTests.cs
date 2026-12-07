@@ -106,10 +106,31 @@ public class FeedMarkersTests : E2EPageTest
         }).ClickAsync();
 
         await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Feeds/Markers/.*"), new() { Timeout = 20000 });
-        await Expect(Page.Locator("#fmEpisodeSelect")).ToBeVisibleAsync(new() { Timeout = 20000 });
+        await Expect(Page.Locator("#fmEpisodeList")).ToBeVisibleAsync(new() { Timeout = 20000 });
+        await Expect(Page.Locator("#fmEpisodeList .fm-episode-item")).ToHaveCountAsync(2, new() { Timeout = 20000 });
         await Expect(Page.Locator("#fmWaveform")).ToBeVisibleAsync();
         await Expect(Page.Locator("#fmStartInput")).ToBeEditableAsync();
         await Expect(Page.Locator("#fmEndInput")).ToBeEditableAsync();
+
+        // The vertical episode list is selectable without leaving the editor.
+        var episodeItems = Page.Locator("#fmEpisodeList .fm-episode-item");
+        await episodeItems.Nth(1).ClickAsync();
+        await Expect(episodeItems.Nth(1)).ToHaveClassAsync(
+            new System.Text.RegularExpressions.Regex("is-active"), new() { Timeout = 10000 });
+        await episodeItems.First.ClickAsync();
+        await Expect(episodeItems.First).ToHaveClassAsync(
+            new System.Text.RegularExpressions.Regex("is-active"), new() { Timeout = 10000 });
+
+        // The two bars are explicitly labelled so they cannot be confused.
+        var startLabel = await Page.EvaluateAsync<string>(
+            "() => getComputedStyle(document.getElementById('fmStartMarker'), '::after').content");
+        var endLabel = await Page.EvaluateAsync<string>(
+            "() => getComputedStyle(document.getElementById('fmEndMarker'), '::after').content");
+        Assert.Multiple(() =>
+        {
+            Assert.That(startLabel, Does.Contain("IN"));
+            Assert.That(endLabel, Does.Contain("OUT"));
+        });
 
         // Save this account's pair.
         await Page.Locator("#fmStartInput").FillAsync("1");
@@ -297,8 +318,9 @@ public class FeedMarkersTests : E2EPageTest
         var feedId = details!.Feeds.Single(f => f.Url == TestCasts.FeedUrl(slug)).Id!;
 
         await Page.GotoAsync($"{_factory.ServerAddress}/Feeds/Markers/{feedId}?stationId={station.Id}");
-        await Expect(Page.Locator("#fmEpisodeSelect")).ToBeVisibleAsync(new() { Timeout = 20000 });
-        var episodeId = await Page.Locator("#fmEpisodeSelect option").First.GetAttributeAsync("value");
+        await Expect(Page.Locator("#fmEpisodeList")).ToBeVisibleAsync(new() { Timeout = 20000 });
+        var episodeId = await Page.Locator("#fmEpisodeList .fm-episode-item")
+            .First.GetAttributeAsync("data-episode-id");
         Assert.That(episodeId, Is.Not.Null);
         var cacheKey = $"ohrbob_waveform_v1:{episodeId}";
 

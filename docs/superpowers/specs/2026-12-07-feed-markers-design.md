@@ -130,8 +130,11 @@ The controller:
 
 The page contains:
 
-- A waveform canvas with draggable start/end bars and ghost bars for the
-  suggestion.
+- A vertical, scrollable episode list modelled on the station playlist, so the
+  feed's episodes are easy to scan; selecting one swaps the waveform in place.
+- A waveform canvas with draggable start/end bars. The trimmed intro and outro
+  are flattened and tinted, and the bars carry distinct **IN**/**OUT** labels
+  and colours so they cannot be confused.
 - A playhead.
 - Controls: play/pause, back 10 s, forward 10 s, time display.
 - Numeric inputs for both markers.

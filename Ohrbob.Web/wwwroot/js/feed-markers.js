@@ -69,7 +69,7 @@
         root._fmBound = true;
 
         var el = {
-            select: root.querySelector('#fmEpisodeSelect'),
+            list: root.querySelector('#fmEpisodeList'),
             wave: root.querySelector('#fmWaveform'),
             canvas: root.querySelector('#fmCanvas'),
             waveStatus: root.querySelector('#fmWaveStatus'),
@@ -94,7 +94,7 @@
             token: root.querySelector('input[name="__RequestVerificationToken"]')
         };
 
-        if (!el.select || !el.wave || !el.canvas || !el.audio) return;
+        if (!el.list || !el.wave || !el.canvas || !el.audio) return;
 
         var state = {
             duration: 0,
@@ -113,8 +113,22 @@
         if (state.start === null) state.start = 0;
         if (state.endOffset === null) state.endOffset = 0;
 
+        function episodeOptions() {
+            return Array.prototype.slice.call(el.list.querySelectorAll('.fm-episode-item'));
+        }
+
         function currentOption() {
-            return el.select.options[el.select.selectedIndex] || null;
+            return el.list.querySelector('.fm-episode-item.is-active') || episodeOptions()[0] || null;
+        }
+
+        function setActiveEpisode(option) {
+            episodeOptions().forEach(function (item) {
+                var active = item === option;
+                item.classList.toggle('is-active', active);
+                item.setAttribute('aria-pressed', active ? 'true' : 'false');
+                if (active) item.setAttribute('aria-current', 'true');
+                else item.removeAttribute('aria-current');
+            });
         }
 
         function hasSuggestion() {
@@ -218,6 +232,7 @@
             updateInputs();
             updateMarkerPositions();
             updateSuggestion();
+            draw();
         }
 
         function resizeCanvas() {
@@ -233,6 +248,22 @@
             return { ctx: ctx, width: width, height: height };
         }
 
+        function drawTrimOverlay(ctx, width, height) {
+            if (!ctx || !(state.duration > 0)) return;
+            var trimStartTime = clamp(state.start, 0, state.duration);
+            var trimEndTime = clamp(state.duration - state.endOffset, 0, state.duration);
+            if (trimStartTime <= 0 && state.endOffset <= 0) return;
+
+            var startX = (trimStartTime / state.duration) * width;
+            var endX = (trimEndTime / state.duration) * width;
+            ctx.fillStyle = 'rgba(0,0,0,0.34)';
+            if (startX > 0) ctx.fillRect(0, 0, startX, height);
+            if (endX < width) ctx.fillRect(endX, 0, width - endX, height);
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            if (startX > 0) ctx.fillRect(Math.max(0, startX - 1), 0, 1, height);
+            if (endX < width) ctx.fillRect(Math.min(width - 1, endX), 0, 1, height);
+        }
+
         function drawFlat(ctx, width, height) {
             if (!ctx) return;
             var mid = height / 2;
@@ -246,6 +277,7 @@
                 var h = Math.max(2, height * 0.55 * wobble);
                 ctx.fillRect(i * barWidth + barWidth * 0.25, mid - h / 2, Math.max(1, barWidth * 0.5), h);
             }
+            drawTrimOverlay(ctx, width, height);
         }
 
         function draw() {
@@ -267,11 +299,22 @@
             var barGap = Math.min(1.5, Math.max(0.4, barWidth * 0.35));
             var playedX = state.duration ? (el.audio.currentTime / state.duration) * width : 0;
 
+            // Flatten the waveform outside the playable window so the intro and
+            // outro are unmistakable, and label the two edges with IN/OUT.
+            var hasDuration = state.duration > 0;
+            var trimStartTime = hasDuration ? clamp(state.start, 0, state.duration) : 0;
+            var trimEndTime = hasDuration
+                ? clamp(state.duration - state.endOffset, 0, state.duration)
+                : 0;
+            var hasTrim = hasDuration && (trimStartTime > 0 || state.endOffset > 0);
+
             ctx.fillStyle = 'rgba(255,255,255,0.34)';
             ctx.beginPath();
             for (var i = 0; i < count; i++) {
-                var peak = clamp(state.peaks[i], 0, 1);
-                var h = Math.max(2, peak * (height - 8));
+                var time = hasDuration ? ((i + 0.5) / count) * state.duration : 0;
+                var trimmed = hasTrim && (time < trimStartTime || time > trimEndTime);
+                var peak = trimmed ? 0 : clamp(state.peaks[i], 0, 1);
+                var h = trimmed ? 1 : Math.max(2, peak * (height - 8));
                 var x = i * barWidth;
                 if (x + barWidth / 2 <= playedX) {
                     ctx.fillRect(x, mid - h / 2, Math.max(1, barWidth - barGap), h);
@@ -282,14 +325,20 @@
             ctx.fillStyle = 'rgba(255,255,255,0.68)';
             ctx.beginPath();
             for (var j = 0; j < count; j++) {
-                var peak2 = clamp(state.peaks[j], 0, 1);
-                var h2 = Math.max(2, peak2 * (height - 8));
+                var time2 = hasDuration ? ((j + 0.5) / count) * state.duration : 0;
+                var trimmed2 = hasTrim && (time2 < trimStartTime || time2 > trimEndTime);
+                var peak2 = trimmed2 ? 0 : clamp(state.peaks[j], 0, 1);
+                var h2 = trimmed2 ? 1 : Math.max(2, peak2 * (height - 8));
                 var x2 = j * barWidth;
                 if (x2 + barWidth / 2 > playedX) {
                     ctx.fillRect(x2, mid - h2 / 2, Math.max(1, barWidth - barGap), h2);
                 }
             }
             ctx.fill();
+
+            if (hasTrim) {
+                drawTrimOverlay(ctx, width, height);
+            }
         }
 
         function computePeaks(buffer, buckets) {
@@ -428,9 +477,10 @@
             return url.toString();
         }
 
-        function loadEpisode() {
-            var option = currentOption();
+        function loadEpisode(option) {
+            option = option || currentOption();
             if (!option) return;
+            setActiveEpisode(option);
             el.audio.pause();
             el.audio.src = option.dataset.audioSrc || '';
             el.audio.load();
@@ -442,11 +492,12 @@
                 el.playhead.style.left = '0%';
             }
             try {
-                window.history.replaceState(window.history.state, '', episodeUrl(option.value));
+                window.history.replaceState(
+                    window.history.state, '', episodeUrl(option.dataset.episodeId));
             } catch (error) {
                 // Sandboxed contexts may refuse; the page still works.
             }
-            loadWaveform(option.value, option.dataset.audioSrc);
+            loadWaveform(option.dataset.episodeId, option.dataset.audioSrc);
             updateMarkers();
         }
 
@@ -719,7 +770,11 @@
         if (el.saveButton) el.saveButton.addEventListener('click', saveMarkers);
         if (el.useSuggestionButton) el.useSuggestionButton.addEventListener('click', useSuggestion);
 
-        el.select.addEventListener('change', loadEpisode);
+        el.list.addEventListener('click', function (event) {
+            var option = event.target.closest('.fm-episode-item');
+            if (!option || option === currentOption()) return;
+            loadEpisode(option);
+        });
 
         if (typeof ResizeObserver !== 'undefined') {
             var observer = new ResizeObserver(function () { draw(); });
@@ -730,15 +785,21 @@
         }
 
         // Initial episode: prefer the episode in the URL (htmx history restore
-        // can restore an older <select> state), then the server-selected option.
+        // can restore an older selection), then the server-selected one.
         // Load metadata immediately so the duration is known even if waveform
         // decoding fails.
         try {
             var requestedEpisode = new URL(window.location.href).searchParams.get('episodeId');
-            if (requestedEpisode && Array.prototype.some.call(el.select.options, function (option) {
-                return option.value === requestedEpisode;
-            })) {
-                el.select.value = requestedEpisode;
+            if (requestedEpisode) {
+                var requestedOption = null;
+                episodeOptions().some(function (option) {
+                    if (option.dataset.episodeId === requestedEpisode) {
+                        requestedOption = option;
+                        return true;
+                    }
+                    return false;
+                });
+                if (requestedOption) setActiveEpisode(requestedOption);
             }
         } catch (error) {
             // Malformed URL: keep the server selection.
@@ -746,12 +807,13 @@
 
         var initial = currentOption();
         if (initial) {
+            setActiveEpisode(initial);
             if (el.totalTime) el.totalTime.textContent = '--:--';
             if (!el.audio.getAttribute('src') && initial.dataset.audioSrc) {
                 el.audio.src = initial.dataset.audioSrc;
                 el.audio.load();
             }
-            loadWaveform(initial.value, initial.dataset.audioSrc);
+            loadWaveform(initial.dataset.episodeId, initial.dataset.audioSrc);
         }
         updateMarkers();
         draw();
