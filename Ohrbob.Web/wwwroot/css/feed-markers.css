@@ -69,7 +69,7 @@
     box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--card-episode-ink) 60%, transparent);
 }
 
-#resolvedList .fm-episode-item:focus-visible {
+#resolvedList .fm-episode-item:focus-visible:not(.is-active) {
     outline: 2px solid var(--metro-orange);
     outline-offset: 2px;
 }
