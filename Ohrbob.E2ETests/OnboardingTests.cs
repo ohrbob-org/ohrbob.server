@@ -38,6 +38,48 @@ public class OnboardingTests : E2EPageTest
     }
 
     [Test]
+    public async Task LoginPageHeaderAlignsWithTheLandingPage()
+    {
+        SignOut();
+        try
+        {
+            await Page.SetViewportSizeAsync(1440, 900);
+            await Page.GotoAsync(_factory.ServerAddress);
+
+            var landingLogin = Page.Locator(".app-header a", new() { HasTextString = "Login" });
+            await Expect(landingLogin).ToBeVisibleAsync(new() { Timeout = 15000 });
+            var landingBox = await landingLogin.BoundingBoxAsync();
+            Assert.That(landingBox, Is.Not.Null);
+
+            await Page.GotoAsync($"{_factory.ServerAddress}/Home/Login");
+            var loginHeader = Page.Locator(".app-header a", new() { HasTextString = "Login" });
+            await Expect(loginHeader).ToBeVisibleAsync(new() { Timeout = 15000 });
+            var loginBox = await loginHeader.BoundingBoxAsync();
+            Assert.That(loginBox, Is.Not.Null);
+
+            Assert.That(
+                loginBox!.X + loginBox.Width,
+                Is.EqualTo(landingBox!.X + landingBox.Width).Within(1.0),
+                "the login page header must line up with the landing page header");
+        }
+        finally
+        {
+            SignIn();
+        }
+    }
+
+    private async Task<double[]> MeasureOnboardingColumnsAsync()
+    {
+        return await Page.EvaluateAsync<double[]>(@"() => {
+            const page = document.querySelector('.onboarding-page');
+            const style = getComputedStyle(page);
+            const content = page.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            const brand = document.querySelector('.minimal-brandline__inner');
+            return [content, brand ? brand.clientWidth : 0];
+        }");
+    }
+
+    [Test]
     public async Task CompleteOnboarding_CreatesProfileAndStation()
     {
         Page.Request += (_, request) => Console.WriteLine($"[Playwright Request] {request.Method} {request.Url}");
@@ -50,6 +92,15 @@ public class OnboardingTests : E2EPageTest
 
         // We should be on the Onboarding Welcome page
         await Expect(Page.Locator("h1")).ToContainTextAsync("Welcome to Ohrbob!");
+
+        // Auth/onboarding content uses the landing page's 1320 px column.
+        await Page.SetViewportSizeAsync(1440, 900);
+        var welcomeColumns = await MeasureOnboardingColumnsAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(welcomeColumns[0], Is.EqualTo(1320).Within(2), "onboarding page column");
+            Assert.That(welcomeColumns[1], Is.EqualTo(1320).Within(2), "minimal brandline column");
+        });
 
         var onboarding = await Page.EvaluateAsync<double[]>(@"() => {
             const c = document.querySelector('.onboarding-card');
@@ -66,6 +117,12 @@ public class OnboardingTests : E2EPageTest
 
         // Step 2: Create Station
         await Expect(Page.Locator("h2")).ToContainTextAsync("Create Your First Station");
+        var stationColumns = await MeasureOnboardingColumnsAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(stationColumns[0], Is.EqualTo(1320).Within(2), "station step column");
+            Assert.That(stationColumns[1], Is.EqualTo(1320).Within(2), "station brandline column");
+        });
         // The onboarding flow navigates full-page: the minimal chrome must not be
         // swapped into itself by a boosted form post.
         await Expect(Page.Locator(".minimal-brandline")).ToHaveCountAsync(1);
@@ -75,6 +132,12 @@ public class OnboardingTests : E2EPageTest
 
         // Step 3: Add Feeds
         await Expect(Page.Locator("h2")).ToContainTextAsync("Fill \"History\"");
+        var feedsColumns = await MeasureOnboardingColumnsAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(feedsColumns[0], Is.EqualTo(1320).Within(2), "feeds step column");
+            Assert.That(feedsColumns[1], Is.EqualTo(1320).Within(2), "feeds brandline column");
+        });
 
         // The page auto-searches based on station name. Wait for results to appear.
         // We look for the first add feed button.
@@ -87,6 +150,13 @@ public class OnboardingTests : E2EPageTest
         // The finish bar should now be visible and we can submit
         var finishBtn = Page.Locator("#finish-form button[type='submit']");
         await Expect(finishBtn).ToBeVisibleAsync();
+
+        var finishColumn = await Page.EvaluateAsync<double>(@"() => {
+            const inner = document.querySelector('.onboarding-finishbar__inner');
+            const style = getComputedStyle(inner);
+            return inner.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        }");
+        Assert.That(finishColumn, Is.EqualTo(1320).Within(2), "finish bar column");
 
         // At phone width the fixed finish bar must not cover the minimal footer.
         await Page.SetViewportSizeAsync(390, 844);

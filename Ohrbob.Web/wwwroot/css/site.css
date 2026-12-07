@@ -4658,7 +4658,7 @@ body.minimal-shell.metro-night {
 
 .minimal-brandline {
     border-bottom: 1px solid var(--metro-night-border);
-    padding: 14px 16px;
+    padding: 14px var(--landing-inset);
 }
 
 .minimal-brandline__inner {
@@ -4666,7 +4666,7 @@ body.minimal-shell.metro-night {
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    width: min(760px, 100%);
+    width: 100%;
     margin: 0 auto;
 }
 
@@ -4734,7 +4734,7 @@ body.minimal-shell:has(.onboarding-finishbar) .minimal-footer {
     min-height: 70vh;
     /* The page has no right gutter any more, so only escape to the left. */
     margin: -26px 0 -32px -44px;
-    padding: clamp(32px, 7vw, 64px) 16px clamp(40px, 8vw, 72px);
+    padding: clamp(32px, 7vw, 64px) var(--landing-inset) clamp(40px, 8vw, 72px);
     background-color: var(--metro-canvas);
     background-image: linear-gradient(165deg, var(--metro-navy) 0%, var(--metro-canvas) 70%);
     color: var(--metro-night-text);
@@ -5026,9 +5026,9 @@ body.minimal-shell:has(.onboarding-finishbar) .minimal-footer {
     display: flex;
     flex-direction: column;
     gap: 24px;
-    width: min(760px, 100%);
+    width: 100%;
     margin: 0 auto;
-    padding: clamp(24px, 5vw, 48px) 16px 40px;
+    padding: clamp(24px, 5vw, 48px) var(--landing-inset) 40px;
     color: var(--metro-night-text);
 }
 
@@ -5359,9 +5359,9 @@ body:not(.metro-night) .onboarding-page.metro-night {
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    width: min(760px, 100%);
+    width: 100%;
     margin: 0 auto;
-    padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    padding: 14px var(--landing-inset) calc(14px + env(safe-area-inset-bottom));
 }
 
 .onboarding-finishbar__count {
