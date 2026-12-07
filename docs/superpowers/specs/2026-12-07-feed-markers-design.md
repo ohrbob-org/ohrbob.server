@@ -130,8 +130,10 @@ The controller:
 
 The page contains:
 
-- A vertical, scrollable episode list modelled on the station playlist, so the
-  feed's episodes are easy to scan; selecting one swaps the waveform in place.
+- A vertical, scrollable episode list built from the same colourful playlist
+  cards as the station editor (cover watermark, feed title/date, episode title,
+  short description), with the selected card highlighted; selecting one swaps
+  the waveform in place.
 - A waveform canvas with draggable start/end bars. The trimmed intro and outro
   are flattened and tinted, and the bars carry distinct **IN**/**OUT** labels
   and colours so they cannot be confused.

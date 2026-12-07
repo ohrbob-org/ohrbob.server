@@ -12,6 +12,12 @@
     string EpisodeTitle(Ohrbob.Server.Shared.Data.Episode episode) => HtmlText.ToDisplayText(episode.Title);
     string EpisodeDate(Ohrbob.Server.Shared.Data.Episode episode) =>
         episode.PublishedAt?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? string.Empty;
+    string EpisodeDescription(Ohrbob.Server.Shared.Data.Episode episode)
+    {
+        var text = HtmlText.ToDisplayText(episode.PlainDescription);
+        return text.Length <= 180 ? text : text[..180].TrimEnd() + "…";
+    }
+    var feedTitle = HtmlText.ToDisplayText(Model.Feed.Title);
 }
 
 <div class="feed-markers" id="feedMarkers"
@@ -52,24 +58,50 @@
                     <h2 class="fm-episodes__title">Episodes</h2>
                     <span class="fm-episodes__count">@Model.Episodes.Count</span>
                 </div>
-                <ul class="fm-episode-list" id="fmEpisodeList">
+                <ul class="fm-episode-list" id="resolvedList">
                     @foreach (var episode in Model.Episodes)
                     {
                         var isActive = episode.Id == Model.SelectedEpisodeId;
-                        <li>
-                            <button type="button"
-                                    class="fm-episode-item @(isActive ? "is-active" : "")"
-                                    data-episode-id="@episode.Id"
-                                    data-audio-src="@Url.Action("Audio", "Feeds", new { episodeId = episode.Id })"
-                                    data-title="@EpisodeTitle(episode)"
-                                    data-published="@EpisodeDate(episode)"
-                                    aria-pressed="@(isActive ? "true" : "false")"
-                                    aria-current="@(isActive ? "true" : "false")">
-                                <span class="fm-episode-item__title">@EpisodeTitle(episode)</span>
-                                <span class="fm-episode-item__meta">
-                                    @EpisodeDate(episode)
+                        var description = EpisodeDescription(episode);
+                        <li class="card-episode fm-episode-item @(isActive ? "is-active" : "")"
+                            role="button"
+                            tabindex="0"
+                            aria-pressed="@(isActive ? "true" : "false")"
+                            aria-current="@(isActive ? "true" : "false")"
+                            aria-label="Edit markers using @EpisodeTitle(episode)"
+                            data-episode-id="@episode.Id"
+                            data-audio-src="@Url.Action("Audio", "Feeds", new { episodeId = episode.Id })"
+                            data-title="@EpisodeTitle(episode)"
+                            data-published="@EpisodeDate(episode)"
+                            style="--card-episode-accent: @accent; --card-episode-ink: @ink;">
+                            @if (!string.IsNullOrEmpty(episode.ImageUrl))
+                            {
+                                <img src="@episode.ImageUrl" class="card-episode-backdrop" alt="" loading="lazy" />
+                            }
+                            else
+                            {
+                                <span class="card-episode-badge card-episode-backdrop" aria-hidden="true"><i class="bi bi-mic"></i></span>
+                            }
+
+                            <div class="episode-top">
+                                <div class="card-episode-body">
+                                    <div class="card-episode-byline">
+                                        <span class="card-episode-artist" title="@feedTitle">@feedTitle</span>
+                                        <span class="card-episode-date">@EpisodeDate(episode)</span>
+                                    </div>
+                                    <h3 class="card-episode-title" title="@EpisodeTitle(episode)"><strong>@EpisodeTitle(episode)</strong></h3>
+                                </div>
+                                <span class="card-episode-play" aria-hidden="true">
+                                    <i class="bi @(isActive ? "bi-sliders" : "bi-chevron-right")"></i>
                                 </span>
-                            </button>
+                            </div>
+
+                            @if (!string.IsNullOrEmpty(description))
+                            {
+                                <div class="episode-bottom">
+                                    <p class="card-episode-meta episode-description">@description</p>
+                                </div>
+                            }
                         </li>
                     }
                 </ul>

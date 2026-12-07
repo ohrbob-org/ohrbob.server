@@ -69,7 +69,7 @@
         root._fmBound = true;
 
         var el = {
-            list: root.querySelector('#fmEpisodeList'),
+            list: root.querySelector('#resolvedList'),
             wave: root.querySelector('#fmWaveform'),
             canvas: root.querySelector('#fmCanvas'),
             waveStatus: root.querySelector('#fmWaveStatus'),
@@ -774,6 +774,14 @@
             var option = event.target.closest('.fm-episode-item');
             if (!option || option === currentOption()) return;
             loadEpisode(option);
+        });
+
+        el.list.addEventListener('keydown', function (event) {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            var option = event.target.closest('.fm-episode-item');
+            if (!option) return;
+            event.preventDefault();
+            if (option !== currentOption()) loadEpisode(option);
         });
 
         if (typeof ResizeObserver !== 'undefined') {

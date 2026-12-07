@@ -46,7 +46,7 @@
 
 .fm-layout {
     display: grid;
-    grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
     gap: 20px;
     align-items: start;
 }
@@ -88,55 +88,40 @@
     overflow-y: auto;
     list-style: none;
     border-bottom: 1px solid var(--metro-hairline);
+    overscroll-behavior: contain;
 }
 
-.fm-episode-item {
-    display: block;
-    width: 100%;
-    padding: 10px 12px;
-    border: 0;
-    border-left: 4px solid var(--fm-accent);
-    border-bottom: 1px solid var(--metro-hairline);
-    background: color-mix(in srgb, var(--fm-accent) 7%, var(--metro-tile));
-    color: var(--metro-ink);
-    text-align: left;
+/* Reuse the station playlist card look; only the selection treatment is new. */
+#resolvedList .fm-episode-item {
+    margin-bottom: 8px;
     cursor: pointer;
+    text-align: left;
 }
 
-.fm-episode-item:hover {
-    background: color-mix(in srgb, var(--fm-accent) 14%, var(--metro-tile));
+#resolvedList .fm-episode-item:last-child {
+    margin-bottom: 0;
 }
 
-.fm-episode-item:focus-visible {
-    outline: 2px solid var(--fm-ink);
-    outline-offset: -2px;
+#resolvedList .fm-episode-item:hover {
+    background: color-mix(in srgb, var(--card-episode-accent) 92%, var(--card-episode-ink));
 }
 
-.fm-episode-item.is-active {
-    border-left-color: var(--fm-ink);
-    background: var(--fm-accent);
-    color: var(--fm-ink);
+#resolvedList .fm-episode-item.is-active {
+    background: color-mix(in srgb, var(--card-episode-accent) 88%, var(--card-episode-ink));
+    box-shadow: inset 0 0 0 2px var(--card-episode-ink);
 }
 
-.fm-episode-item__title {
+#resolvedList .fm-episode-item:focus-visible {
+    outline: 2px solid var(--metro-orange);
+    outline-offset: 2px;
+}
+
+#resolvedList .fm-episode-item .card-episode-title {
     display: -webkit-box;
     overflow: hidden;
-    font-family: var(--metro-body);
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1.3;
+    white-space: normal;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
-}
-
-.fm-episode-item__meta {
-    display: block;
-    margin-top: 3px;
-    font-family: var(--metro-mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    opacity: 0.72;
 }
 
 .fm-panel {
@@ -429,13 +414,13 @@
     font-size: 14px;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 980px) {
     .fm-layout {
         grid-template-columns: 1fr;
     }
 
     .fm-episode-list {
-        max-height: 240px;
+        max-height: 320px;
     }
 }
 
