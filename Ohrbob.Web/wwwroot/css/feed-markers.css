@@ -387,6 +387,12 @@
     font-size: 14px;
 }
 
+/* The station editor puts its 20px header margin below the tab strip; our
+   tabs live outside the header, so give the visible strip the same gap. */
+.feed-markers .editor-pivot-nav-wrap {
+    margin-bottom: 20px;
+}
+
 @media (max-width: 991.98px) {
     .fm-pivot {
         overflow-x: clip;
