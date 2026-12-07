@@ -2754,7 +2754,12 @@ body.with-player .app-toast-container {
 }
 
 #rotationContainer .rotation-item:has(.dropdown-menu.show) {
-    z-index: 3;
+    position: relative;
+    z-index: 1080;
+}
+
+#rotationContainer .rotation-item:has(.dropdown-menu.show) .dropdown-menu {
+    z-index: 1090;
 }
 
 #rotationContainer .feed-delete {
