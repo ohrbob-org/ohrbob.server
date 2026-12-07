@@ -271,11 +271,63 @@ public class FeedsControllerTests
         Assert.That(handler.LastRequest, Is.Null, "The proxy must not contact a private address");
     }
 
+    [Test]
+    public async Task Audio_FollowsPublicRedirectsAndStreamsAudio()
+    {
+        var bytes = new byte[] { 9, 8, 7 };
+        var handler = new StubHandler(bytes) { RedirectTo = new Uri("https://8.8.4.4/final.mp3") };
+        _controller = CreateController(AccountId, handler);
+        SetupOwnedFeed();
+        _episodes.Setup(e => e.GetEpisodeAsync("ep-1"))
+            .ReturnsAsync(new Episode
+            {
+                Id = "ep-1",
+                FeedId = FeedId,
+                FeedUrl = FeedUrl,
+                AudioUrl = "https://8.8.8.8/start.mp3"
+            });
+
+        var result = await _controller.Audio("ep-1");
+
+        Assert.That(result, Is.InstanceOf<EmptyResult>());
+        Assert.Multiple(() =>
+        {
+            Assert.That(handler.RequestedUris, Has.Count.EqualTo(2));
+            Assert.That(handler.RequestedUris[1].Host, Is.EqualTo("8.8.4.4"));
+            Assert.That(((MemoryStream)_controller.Response.Body).ToArray(), Is.EqualTo(bytes));
+        });
+    }
+
+    [Test]
+    public async Task Audio_RejectsRedirectToPrivateHost()
+    {
+        var handler = new StubHandler(new byte[] { 1 }) { RedirectTo = new Uri("http://127.0.0.1/internal.mp3") };
+        _controller = CreateController(AccountId, handler);
+        SetupOwnedFeed();
+        _episodes.Setup(e => e.GetEpisodeAsync("ep-1"))
+            .ReturnsAsync(new Episode
+            {
+                Id = "ep-1",
+                FeedId = FeedId,
+                FeedUrl = FeedUrl,
+                AudioUrl = "https://8.8.8.8/start.mp3"
+            });
+
+        var result = await _controller.Audio("ep-1") as StatusCodeResult;
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.StatusCode, Is.EqualTo(StatusCodes.Status502BadGateway));
+        Assert.That(handler.RequestedUris, Has.Count.EqualTo(1),
+            "The proxy must not follow a redirect into a private address");
+    }
+
     private sealed class StubHandler : HttpMessageHandler
     {
         private readonly byte[] _bytes;
         private readonly string _mediaType;
         public HttpRequestMessage? LastRequest { get; private set; }
+        public List<Uri> RequestedUris { get; } = new();
+        public Uri? RedirectTo { get; set; }
 
         public StubHandler(byte[] bytes, string mediaType = "audio/mpeg")
         {
@@ -287,6 +339,15 @@ public class FeedsControllerTests
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             LastRequest = request;
+            RequestedUris.Add(request.RequestUri!);
+
+            if (RedirectTo != null && RequestedUris.Count == 1)
+            {
+                var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+                redirect.Headers.Location = RedirectTo;
+                return Task.FromResult(redirect);
+            }
+
             var content = new ByteArrayContent(_bytes);
             content.Headers.ContentType = new MediaTypeHeaderValue(_mediaType);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });

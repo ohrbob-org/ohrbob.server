@@ -144,9 +144,11 @@ The page contains:
 Generated in the browser:
 
 1. `fetch` the episode audio from `/Feeds/Audio/{episodeId}` (a same-origin
-   proxy that validates the account owns the feed). The proxy forwards range
-   requests so the test player can seek.
-2. `AudioContext.decodeAudioData` the buffer.
+   proxy that validates the account owns the feed). The proxy follows up to five
+   public redirect hops (tracking/redirect enclosures such as podtrac), validating
+   every hop, and forwards range requests so the test player can seek.
+2. Decode the buffer in an `OfflineAudioContext` at 8 kHz, which resamples while
+   decoding and keeps a long episode's decoded memory roughly 5x smaller.
 3. Extract a coarse peak array (about 600 buckets, striding through samples
    rather than visiting every sample).
 4. Cache `{ duration, peaks, cachedAt }` in `localStorage` per episode id. Entries

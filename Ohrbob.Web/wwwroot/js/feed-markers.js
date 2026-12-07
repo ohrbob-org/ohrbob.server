@@ -374,8 +374,13 @@
                 return;
             }
 
+            // Decode roughly: an OfflineAudioContext at 8 kHz resamples the
+            // buffer while decoding. A waveform needs peaks, not fidelity, and
+            // this cuts a long episode's decoded memory by roughly 5x.
+            var OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
             var AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx || !audioSrc) {
+            var ContextCtor = OfflineCtx || AudioCtx;
+            if (!ContextCtor || !audioSrc) {
                 setWaveStatus('Waveform unavailable');
                 var flat = resizeCanvas();
                 drawFlat(flat.ctx, flat.width, flat.height);
@@ -383,13 +388,14 @@
             }
 
             var audioContext = null;
+            var isOfflineContext = Boolean(OfflineCtx);
             fetch(audioSrc, { credentials: 'same-origin' })
                 .then(function (response) {
                     if (!response.ok) throw new Error('HTTP ' + response.status);
                     return response.arrayBuffer();
                 })
                 .then(function (buffer) {
-                    audioContext = new AudioCtx();
+                    audioContext = isOfflineContext ? new OfflineCtx(1, 1, 8000) : new AudioCtx();
                     return audioContext.decodeAudioData(buffer);
                 })
                 .then(function (decoded) {
@@ -411,7 +417,8 @@
                     drawFlat(fallback.ctx, fallback.width, fallback.height);
                 })
                 .finally(function () {
-                    try { if (audioContext) audioContext.close(); } catch (error) { /* already closed */ }
+                    if (!audioContext || isOfflineContext) return;
+                    try { audioContext.close(); } catch (error) { /* already closed */ }
                 });
         }
 

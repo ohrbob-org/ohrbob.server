@@ -13,6 +13,7 @@ namespace Ohrbob.Web.Controllers;
 public class FeedsController : Controller
 {
     private const string AudioProxyClientName = "FeedAudioProxy";
+    private const int MaxAudioRedirects = 5;
 
     private readonly FeedsApiService _feedsService;
     private readonly EpisodesApiService _episodesService;
@@ -143,26 +144,60 @@ public class FeedsController : Controller
             return StatusCode(StatusCodes.Status502BadGateway);
 
         using var client = _httpClientFactory.CreateClient(AudioProxyClientName);
-        client.Timeout = TimeSpan.FromSeconds(60);
+        client.Timeout = TimeSpan.FromMinutes(3);
 
-        using var upstreamRequest = new HttpRequestMessage(HttpMethod.Get, audioUri);
-        if (Request.Headers.TryGetValue("Range", out var range))
-            upstreamRequest.Headers.TryAddWithoutValidation("Range", range.ToArray());
+        var rangeValues = Request.Headers.TryGetValue("Range", out var range) ? range.ToArray() : null;
+        HttpResponseMessage? upstream = null;
+        var currentUri = audioUri;
 
-        HttpResponseMessage upstream;
         try
         {
-            upstream = await client.SendAsync(
-                upstreamRequest, HttpCompletionOption.ResponseHeadersRead, HttpContext.RequestAborted);
+            for (var hop = 0; hop <= MaxAudioRedirects; hop++)
+            {
+                // Re-validate every hop: a public enclosure URL can redirect to
+                // an internal address, so redirects are followed manually.
+                if (!await IsPublicHostAsync(currentUri))
+                {
+                    upstream?.Dispose();
+                    return StatusCode(StatusCodes.Status502BadGateway);
+                }
+
+                using var request = new HttpRequestMessage(HttpMethod.Get, currentUri);
+                if (rangeValues != null && rangeValues.Length > 0)
+                    request.Headers.TryAddWithoutValidation("Range", rangeValues);
+
+                upstream = await client.SendAsync(
+                    request, HttpCompletionOption.ResponseHeadersRead, HttpContext.RequestAborted);
+
+                if ((int)upstream.StatusCode is < 300 or >= 400)
+                    break;
+
+                var location = upstream.Headers.Location;
+                upstream.Dispose();
+                upstream = null;
+
+                if (location == null) return StatusCode(StatusCodes.Status502BadGateway);
+                var next = location.IsAbsoluteUri ? location : new Uri(currentUri, location);
+                if (next.Scheme != Uri.UriSchemeHttp && next.Scheme != Uri.UriSchemeHttps)
+                    return StatusCode(StatusCodes.Status502BadGateway);
+                if (hop == MaxAudioRedirects)
+                    return StatusCode(StatusCodes.Status502BadGateway);
+
+                currentUri = next;
+            }
         }
         catch (OperationCanceledException) when (!HttpContext.RequestAborted.IsCancellationRequested)
         {
+            upstream?.Dispose();
             return StatusCode(StatusCodes.Status504GatewayTimeout);
         }
         catch (HttpRequestException)
         {
+            upstream?.Dispose();
             return StatusCode(StatusCodes.Status502BadGateway);
         }
+
+        if (upstream == null) return StatusCode(StatusCodes.Status502BadGateway);
 
         using (upstream)
         {
@@ -171,14 +206,11 @@ public class FeedsController : Controller
             var contentType = upstream.Content.Headers.ContentType;
             var mediaType = contentType?.MediaType ?? "application/octet-stream";
             var isAudio = mediaType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ||
+                          mediaType.Equals("video/mp4", StringComparison.OrdinalIgnoreCase) ||
+                          mediaType.Equals("application/ogg", StringComparison.OrdinalIgnoreCase) ||
                           mediaType.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase) ||
                           mediaType.Equals("binary/octet-stream", StringComparison.OrdinalIgnoreCase);
             if (!isAudio) return StatusCode(StatusCodes.Status502BadGateway);
-
-            // Redirects are not followed (the named client disables them); a
-            // 3xx here would also be an unchecked egress hop.
-            if ((int)upstream.StatusCode is >= 300 and < 400)
-                return StatusCode(StatusCodes.Status502BadGateway);
 
             Response.StatusCode = (int)upstream.StatusCode;
             Response.ContentType = contentType?.ToString() ?? "application/octet-stream";
