@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Ohrbob.E2ETests.Infrastructure;
 using Ohrbob.Server.Shared.Data;
+using Ohrbob.Web.Models;
 using Ohrbob.Web.Services;
 
 namespace Ohrbob.E2ETests;
@@ -465,6 +466,34 @@ public class FeedMarkersTests : E2EPageTest
             "__DURATION__",
             durationSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
         await Page.AddInitScriptAsync(script);
+    }
+
+    [Test]
+    public async Task EpisodesList_LoadsMoreInPagesOfFifty()
+    {
+        var slug = $"{Guid.NewGuid():N}";
+        var episodes = Enumerable.Range(1, 52)
+            .Select(i => new TestCastEpisode($"Paged Episode {i}", $"{slug}-{i}.mp3"))
+            .ToArray();
+        await TestCasts.ConfigureAsync(new TestCastPodcast(slug, "Paged Feed", episodes));
+
+        var station = await CreateStationAsync("Paged Station", TestCasts.FeedUrl(slug), minimumEpisodes: 52);
+        var details = await _factory.Services.GetRequiredService<StationsApiService>()
+            .GetStationDetailsByIdAsync(station.Id);
+        var feedId = details!.Feeds.Single(f => f.Url == TestCasts.FeedUrl(slug)).Id!;
+
+        await Page.GotoAsync($"{_factory.ServerAddress}/Feeds/Markers/{feedId}?stationId={station.Id}");
+
+        var items = Page.Locator("#resolvedList .fm-episode-item");
+        await Expect(items).ToHaveCountAsync(FeedMarkersViewModel.PageSize, new() { Timeout = 30000 });
+
+        var loadMore = Page.Locator("#fmLoadMoreEpisodes");
+        await Expect(loadMore).ToBeVisibleAsync(new() { Timeout = 20000 });
+        await loadMore.ScrollIntoViewIfNeededAsync();
+        await loadMore.ClickAsync();
+
+        await Expect(items).ToHaveCountAsync(52, new() { Timeout = 30000 });
+        await Expect(loadMore).ToHaveCountAsync(0, new() { Timeout = 10000 });
     }
 
     [Test]

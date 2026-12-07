@@ -139,7 +139,8 @@ The page contains:
 - A vertical, scrollable episode list built from the same colourful playlist
   cards as the station editor (cover watermark, feed title/date, episode title,
   short description), with the selected card highlighted; selecting one swaps
-  the waveform in place.
+  the waveform in place. The list is paged 50 at a time with the station
+  editor's **Load more episodes** button.
 - A waveform canvas with draggable start/end bars. The trimmed intro and outro
   are flattened and tinted, and the bars carry distinct **IN**/**OUT** labels
   and colours so they cannot be confused.

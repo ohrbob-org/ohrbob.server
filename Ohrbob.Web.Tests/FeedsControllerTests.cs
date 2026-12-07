@@ -190,6 +190,55 @@ public class FeedsControllerTests
     }
 
     [Test]
+    public async Task EpisodesPage_ReturnsPageAndHasMoreHeader()
+    {
+        SetupOwnedFeed();
+        var episodes = Enumerable.Range(0, 55)
+            .Select(i => new Episode
+            {
+                Id = $"ep-{i}",
+                FeedId = FeedId,
+                FeedUrl = FeedUrl,
+                Title = $"Episode {i}"
+            })
+            .ToList();
+        _feeds.Setup(f => f.GetEpisodesAsync(FeedId)).ReturnsAsync(episodes);
+
+        var first = await _controller.EpisodesPage(FeedId) as PartialViewResult;
+
+        Assert.That(first, Is.Not.Null);
+        var firstModel = first!.Model as FeedMarkersViewModel;
+        Assert.Multiple(() =>
+        {
+            Assert.That(firstModel!.Episodes, Has.Count.EqualTo(FeedMarkersViewModel.PageSize));
+            Assert.That(_controller.Response.Headers["X-Has-More"].ToString(), Is.EqualTo("true"));
+        });
+
+        var second = await _controller.EpisodesPage(FeedId, skip: 50) as PartialViewResult;
+
+        Assert.That(second, Is.Not.Null);
+        var secondModel = second!.Model as FeedMarkersViewModel;
+        Assert.Multiple(() =>
+        {
+            Assert.That(secondModel!.Episodes, Has.Count.EqualTo(5));
+            Assert.That(_controller.Response.Headers["X-Has-More"].ToString(), Is.EqualTo("false"));
+        });
+    }
+
+    [Test]
+    public async Task EpisodesPage_WhenFeedNotOwned_ReturnsNotFound()
+    {
+        _stations.Setup(s => s.GetStationsByAccountIdAsync(AccountId, null))
+            .ReturnsAsync(new List<StationWithFeedsDto>());
+        _feeds.Setup(f => f.GetFeedAsync(FeedId))
+            .ReturnsAsync(new Feed { Id = FeedId, Url = FeedUrl });
+
+        var result = await _controller.EpisodesPage(FeedId);
+
+        Assert.That(result, Is.InstanceOf<NotFoundResult>());
+    }
+
+    [Test]
     public async Task Audio_WhenEpisodeNotOwned_ReturnsNotFound()
     {
         _episodes.Setup(e => e.GetEpisodeAsync("ep-1"))

@@ -6,6 +6,7 @@
 
     var WAVEFORM_BUCKETS = 640;
     var SKIP_SECONDS = 10;
+    var EPISODE_PAGE_SIZE = 50;
     var CACHE_PREFIX = 'ohrbob_waveform_v1:';
     var CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
     var MIN_GAP_SECONDS = 1;
@@ -955,6 +956,53 @@
         }
 
         initPivot();
+
+        // Playlist-style paging: append the next page of episode cards.
+        function initLoadMore() {
+            var button = root.querySelector('#fmLoadMoreEpisodes');
+            if (!button) return;
+
+            button.addEventListener('click', function () {
+                if (button.disabled) return;
+
+                var skip = Number(button.dataset.skip || EPISODE_PAGE_SIZE);
+                var separator = button.dataset.url.indexOf('?') === -1 ? '?' : '&';
+                var url = button.dataset.url + separator + 'skip=' + encodeURIComponent(skip);
+                var original = button.textContent;
+
+                button.disabled = true;
+                button.textContent = 'Loading…';
+
+                fetch(url, { credentials: 'same-origin', cache: 'no-store' })
+                    .then(function (response) {
+                        if (!response.ok) throw new Error('Could not load more episodes.');
+                        return response.text().then(function (html) {
+                            return {
+                                html: html,
+                                hasMore: response.headers.get('X-Has-More') === 'true'
+                            };
+                        });
+                    })
+                    .then(function (result) {
+                        el.list.insertAdjacentHTML('beforeend', result.html);
+                        if (result.hasMore) {
+                            button.dataset.skip = String(skip + EPISODE_PAGE_SIZE);
+                            button.disabled = false;
+                            button.textContent = original;
+                        } else {
+                            button.remove();
+                        }
+                        if (typeof root._fmPivotSync === 'function') root._fmPivotSync();
+                    })
+                    .catch(function () {
+                        button.disabled = false;
+                        button.textContent = original;
+                        showToast('Could not load more episodes.', 'danger');
+                    });
+            });
+        }
+
+        initLoadMore();
 
         var initial = currentOption();
         if (initial) {
