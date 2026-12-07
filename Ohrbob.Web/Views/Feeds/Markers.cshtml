@@ -32,14 +32,16 @@
      data-suggestion-count="@Model.Markers.SuggestionSampleCount"
      data-save-url="@Url.Action("SaveMarkers", "Feeds")"
      data-clear-url="@Url.Action("ClearMarkers", "Feeds")">
-    <header class="fm-header">
-        <a href="@backUrl" class="editor-icon-btn" aria-label="Back" title="Back">
-            <i class="bi bi-arrow-left" aria-hidden="true"></i>
-        </a>
-        <div class="fm-header__text">
-            <p class="fm-eyebrow">@(Model.StationName ?? "Station")</p>
-            <h1 class="fm-title">Markers</h1>
-            <p class="fm-subtitle">@Model.Feed.Title</p>
+    <header class="editor-header fm-editor-header">
+        <div class="editor-header__inner">
+            <div class="editor-header__lead">
+                <a href="@backUrl" class="editor-icon-btn editor-back-btn" aria-label="Back to station" title="Back to station">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                </a>
+                <h1 class="editor-title">
+                    <span>@(Model.StationName ?? "Station")</span>
+                </h1>
+            </div>
         </div>
     </header>
 
@@ -55,7 +57,7 @@
         <div class="fm-layout">
             <aside class="fm-episodes" aria-label="Episodes">
                 <div class="fm-episodes__head">
-                    <h2 class="fm-episodes__title">Episodes</h2>
+                    <h2 class="editor-pane__title fm-pane-title">Episodes</h2>
                     <span class="fm-episodes__count">@Model.Episodes.Count</span>
                 </div>
                 <ul class="fm-episode-list" id="resolvedList">
@@ -107,7 +109,15 @@
                 </ul>
             </aside>
 
-            <section class="fm-panel" aria-label="Marker editor">
+            <section class="fm-panel" aria-labelledby="fmMarkersTitle">
+                <div class="fm-panel__head">
+                    <h2 class="editor-pane__title fm-pane-title" id="fmMarkersTitle">Markers</h2>
+                    <p class="fm-selected-feed">
+                        <span class="fm-selected-feed__dot" style="background: @accent" aria-hidden="true"></span>
+                        <span>@feedTitle</span>
+                    </p>
+                </div>
+
                 <div class="fm-waveform-wrap">
                     <div class="fm-waveform" id="fmWaveform" aria-label="Episode waveform">
                         <canvas id="fmCanvas" aria-hidden="true"></canvas>

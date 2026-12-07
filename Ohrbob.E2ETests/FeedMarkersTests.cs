@@ -108,6 +108,9 @@ public class FeedMarkersTests : E2EPageTest
         await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Feeds/Markers/.*"), new() { Timeout = 20000 });
         await Expect(Page.Locator("#resolvedList")).ToBeVisibleAsync(new() { Timeout = 20000 });
         await Expect(Page.Locator("#resolvedList .fm-episode-item")).ToHaveCountAsync(2, new() { Timeout = 20000 });
+        await Expect(Page.Locator(".editor-title")).ToContainTextAsync("Marker Station");
+        await Expect(Page.Locator("#fmMarkersTitle")).ToHaveTextAsync("Markers");
+        await Expect(Page.Locator(".fm-selected-feed")).ToContainTextAsync("Marker Feed");
         await Expect(Page.Locator("#fmWaveform")).ToBeVisibleAsync();
         await Expect(Page.Locator("#fmStartInput")).ToBeEditableAsync();
         await Expect(Page.Locator("#fmEndInput")).ToBeEditableAsync();

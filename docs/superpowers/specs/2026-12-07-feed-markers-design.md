@@ -128,6 +128,10 @@ The controller:
 - Renders all episodes with their audio proxy URLs so switching episodes is
   client-side and does not reload the page.
 
+The page mirrors the station editor hierarchy: the top bar carries the station
+name and back arrow; each column has its own pane title. The right pane is
+titled **Markers** and shows the selected feed (colour dot + title) beneath it.
+
 The page contains:
 
 - A vertical, scrollable episode list built from the same colourful playlist
