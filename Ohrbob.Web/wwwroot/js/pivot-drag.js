@@ -12,6 +12,16 @@
     let suppressClick = false;
     let suppressTimer = null;
 
+    // Controls that must keep their own pointer gestures: form fields and the
+    // marker editor's waveform/marker sliders. Everything else in the panes can
+    // start a panorama drag.
+    const interactiveSelector =
+        'input, textarea, select, [role="slider"], .fm-marker, .fm-waveform';
+
+    function isInteractive(target) {
+        return !!(target && target.closest && target.closest(interactiveSelector));
+    }
+
     // Registered at load, before the page-specific capture handlers, so a drag
     // that ends on a tab/link never also activates it.
     document.addEventListener('click', function (event) {
@@ -217,7 +227,7 @@
             // pointer-only device (some Windows touch setups) fall back to it.
             if (event.pointerType === 'touch' && 'ontouchstart' in window) return;
             if (event.pointerType === 'mouse' && event.button !== 0) return;
-            if (event.target.closest('input, textarea, select')) return;
+            if (isInteractive(event.target)) return;
             if (!begin(event.clientX, event.clientY, event.pointerId)) return;
 
             window.addEventListener('pointermove', pointerMove, { passive: false });
@@ -250,7 +260,7 @@
 
         function touchDown(event) {
             if (event.touches.length !== 1) return;
-            if (event.target.closest('input, textarea, select')) return;
+            if (isInteractive(event.target)) return;
             const touch = event.changedTouches[0] || event.touches[0];
             if (!touch || !begin(touch.clientX, touch.clientY, touch.identifier)) return;
 

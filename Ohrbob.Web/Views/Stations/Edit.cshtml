@@ -25,13 +25,15 @@
         </div>
     </div>
 
-    <nav class="editor-pivot-nav-wrap d-lg-none" aria-label="Station sections">
+    <nav class="editor-pivot-nav-wrap" aria-label="Station sections">
       <div class="editor-pivot-nav" id="editorPivotNav" role="tablist">
         <div class="editor-pivot-track" id="editorPivotTrack">
           <button class="editor-pivot-tab is-active" type="button" role="tab"
                   id="rotation-tab" aria-controls="rotation" aria-selected="true" data-editor-tab="0">podcasts</button>
           <button class="editor-pivot-tab" type="button" role="tab"
                   id="resolved-tab" aria-controls="resolved" aria-selected="false" data-editor-tab="1">playlist</button>
+          <button class="editor-pivot-tab" type="button" role="tab"
+                  id="markers-tab" aria-controls="markers" aria-selected="false" data-editor-tab="2">markers</button>
         </div>
       </div>
     </nav>
@@ -41,7 +43,7 @@
   <div class="editor-pivot-pages" id="editorPivotPages">
   <div class="tab-pane fade show active editor-pane" id="rotation" role="tabpanel" aria-labelledby="rotation-tab">
     <div class="editor-pane__head">
-        <h3 class="editor-pane__title d-none d-lg-block">Podcasts</h3>
+        <h3 class="editor-pane__title d-none">Podcasts</h3>
         <div class="editor-pane__actions">
             <a href="/Discover" class="editor-top-action" title="Discover podcasts">
                 <i class="bi bi-compass" aria-hidden="true"></i><span>discover</span>
@@ -185,7 +187,7 @@
         }
         var firstPlaylistPage = playlist.Take(playlistTake).ToList();
         <div>
-            <h4 class="editor-pane__title d-none d-lg-block">Playlist</h4>
+            <h4 class="editor-pane__title d-none">Playlist</h4>
             <ul class="list-group" id="resolvedList">
                 @await Html.PartialAsync("_PlaylistItems", new Ohrbob.Web.Models.PlaylistItemsViewModel { Station = Model, Items = firstPlaylistPage })
             </ul>
@@ -199,6 +201,18 @@
             }
         </div>
     }
+  </div>
+  <div class="tab-pane fade editor-pane" id="markers" role="tabpanel" aria-labelledby="markers-tab">
+      <div id="markerEditorContainer">
+          @if (ViewBag.MarkerEditor is Ohrbob.Web.Models.FeedMarkersViewModel markerEditor)
+          {
+              @await Html.PartialAsync("_MarkerEditor", markerEditor)
+          }
+          else
+          {
+              <p class="fm-empty-hint">Select an episode in the playlist to edit its feed’s markers.</p>
+          }
+      </div>
   </div>
   </div>
 </div>
@@ -470,6 +484,33 @@
         (function () {
             const getVerificationToken = () => document.querySelector('input[name="__RequestVerificationToken"]').value;
             let editorPivotSync = null;
+            let selectedMarkerEpisodeId = null;
+
+            function applyMarkerSelection() {
+                const items = Array.from(document.querySelectorAll('#resolvedList .resolved-item'));
+                if (!items.length) return null;
+
+                let target = selectedMarkerEpisodeId
+                    ? items.find(item => item.getAttribute('data-episode-id') === selectedMarkerEpisodeId)
+                    : null;
+                if (!target) {
+                    target = items.find(item => item.classList.contains('is-playing')) || items[0];
+                }
+
+                items.forEach(item => item.classList.toggle('is-selected', item === target));
+                return target;
+            }
+
+            function selectMarkerEpisode(card) {
+                if (!card) return;
+                selectedMarkerEpisodeId = card.getAttribute('data-episode-id');
+                applyMarkerSelection();
+
+                const url = card.getAttribute('data-marker-url');
+                if (url && window.htmx) {
+                    htmx.ajax('GET', url, { target: '#markerEditorContainer', swap: 'innerHTML' });
+                }
+            }
 
             function reloadPlaylist() {
                 const reloadUrl = new URL(window.location.href, window.location.origin);
@@ -488,6 +529,7 @@
                     initTooltips();
                     document.body.dispatchEvent(new CustomEvent('playerSync'));
                     scrollToActiveEpisode();
+                    applyMarkerSelection();
                 })
                 .catch(err => {
                     console.error('Error reloading playlist:', err);
@@ -569,6 +611,7 @@
                             document.getElementById('resolved').innerHTML = newResolved.innerHTML;
                             if (editorPivotSync) editorPivotSync();
                             scrollToActiveEpisode();
+                            applyMarkerSelection();
                         }
 
                         // Keep the move modal's destination list in sync (it is rendered
@@ -803,6 +846,12 @@
             const resolvedTabPane = document.getElementById('resolved');
             if (resolvedTabPane) {
                 resolvedTabPane.addEventListener('click', function(e) {
+                    const markerCard = e.target.closest('.resolved-item');
+                    if (markerCard && !e.target.closest('button, a')) {
+                        selectMarkerEpisode(markerCard);
+                        return;
+                    }
+
                     const btnCompleted = e.target.closest('.mark-completed-btn');
                     const btnUntil = e.target.closest('.mark-completed-until-btn');
                     const btnClear = e.target.closest('.clear-completed-btn');
@@ -1005,10 +1054,13 @@
                 const viewport = document.getElementById('stationTabsContent');
                 const pages = document.getElementById('editorPivotPages');
                 const tabs = Array.from(document.querySelectorAll('.editor-pivot-tab'));
-                const panes = [document.getElementById('rotation'), document.getElementById('resolved')];
+                const panes = [
+                    document.getElementById('rotation'),
+                    document.getElementById('resolved'),
+                    document.getElementById('markers')
+                ];
                 if (!nav || !track || !viewport || !pages || tabs.length === 0 || panes.some(p => !p)) return;
 
-                const mobile = window.matchMedia('(max-width: 991.98px)');
                 let active = 0;
 
                 function syncHeight() {
@@ -1017,15 +1069,8 @@
                         pane.style.overflow = '';
                     });
 
-                    if (!mobile.matches) {
-                        viewport.style.height = '';
-                        return;
-                    }
-
-                    // Both panes keep their natural height and the pivot is as
-                    // tall as the taller one. That keeps the page height stable
-                    // while dragging/switching, instead of shrinking the
-                    // playlist pane after the drag settles.
+                    // The panorama is as tall as its tallest pane, so the page
+                    // height stays stable while sliding between sections.
                     const tallest = panes.reduce((height, pane) => Math.max(height, pane.offsetHeight), 0);
                     viewport.style.height = tallest + 'px';
                 }
@@ -1044,29 +1089,22 @@
 
                     panes.forEach((pane, i) => {
                         const isActive = i === active;
-                        const hidden = mobile.matches && !isActive;
                         pane.classList.toggle('active', isActive);
                         pane.classList.toggle('show', isActive);
-                        pane.setAttribute('aria-hidden', hidden ? 'true' : 'false');
-                        pane.inert = hidden;
+                        pane.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+                        pane.inert = !isActive;
                     });
 
-                    if (mobile.matches) {
-                        const offset = panes[active].offsetLeft - panes[0].offsetLeft;
-                        pages.style.transform = 'translateX(-' + offset + 'px)';
+                    const offset = panes[active].offsetLeft - panes[0].offsetLeft;
+                    pages.style.transform = 'translateX(-' + offset + 'px)';
 
-                        const tab = tabs[active];
-                        if (tab) {
-                            const padding = parseFloat(getComputedStyle(track).paddingLeft) || 0;
-                            track.style.transform = 'translateX(' + (-Math.max(0, tab.offsetLeft - padding)) + 'px)';
-                        }
-
-                        syncHeight();
-                    } else {
-                        pages.style.transform = '';
-                        track.style.transform = '';
-                        viewport.style.height = '';
+                    const tab = tabs[active];
+                    if (tab) {
+                        const padding = parseFloat(getComputedStyle(track).paddingLeft) || 0;
+                        track.style.transform = 'translateX(' + (-Math.max(0, tab.offsetLeft - padding)) + 'px)';
                     }
+
+                    syncHeight();
 
                     if (active === 1 && userInitiated) {
                         window.setTimeout(scrollToActiveEpisode, 150);
@@ -1093,7 +1131,7 @@
                         pages: pages,
                         viewport: viewport,
                         count: panes.length,
-                        enabled: () => mobile.matches,
+                        enabled: () => true,
                         getActive: () => active,
                         offset: index => panes[index].offsetLeft - panes[0].offsetLeft,
                         navShift: index => {
@@ -1105,19 +1143,7 @@
                     });
                 }
 
-                const relayout = () => {
-                    if (mobile.matches) {
-                        activate(active, false);
-                    } else {
-                        viewport.style.height = '';
-                        pages.style.transform = '';
-                        track.style.transform = '';
-                    }
-                };
-
-                window.addEventListener('resize', relayout);
-                if (mobile.addEventListener) mobile.addEventListener('change', relayout);
-                else if (mobile.addListener) mobile.addListener(relayout);
+                window.addEventListener('resize', () => activate(active, false));
 
                 activate(0, false);
             }
@@ -1127,6 +1153,7 @@
                 initEditorPivot();
                 initTooltips();
                 scrollToActiveEpisode();
+                applyMarkerSelection();
 
                 // Initialize dockable header IntersectionObserver for sticky docking
                 const sentinel = document.getElementById('dock-sentinel');

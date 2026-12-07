@@ -22,8 +22,8 @@ public class StationPlaylistTests : E2EPageTest
     public override BrowserNewContextOptions ContextOptions() => new()
     {
         IgnoreHTTPSErrors = true,
-        // The Edit view hides the tab nav and shows both panes side by side at >=992px,
-        // so use a mobile viewport to exercise the "Resolved Episodes" tab.
+        // The Edit view is a panorama at every width; use a narrow viewport to
+        // exercise the tabbed playlist.
         ViewportSize = new ViewportSize { Width = 375, Height = 812 }
     };
 
@@ -129,16 +129,19 @@ public class StationPlaylistTests : E2EPageTest
         await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Edit/{station.Id}");
         await Expect(Page.Locator("h1 #stationNameDisplay")).ToBeVisibleAsync(new() { Timeout = 15000 });
 
-        // Mobile: the pivot tabs name the panes, so their headings are hidden.
+        // The panorama tabs name the panes at every width, so their headings are hidden.
         await Expect(Page.Locator("#editorPivotNav")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#rotation-tab")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#resolved-tab")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#markers-tab")).ToBeVisibleAsync();
         await Expect(Page.Locator("#rotation h3")).ToBeHiddenAsync();
         await Expect(Page.Locator("#resolved h4")).ToBeHiddenAsync();
 
-        // Desktop: tabs are hidden, the pane headings are back.
+        // The same panorama (and the same hidden headings) applies on desktop.
         await Page.SetViewportSizeAsync(1280, 900);
-        await Expect(Page.Locator("#editorPivotNav")).ToBeHiddenAsync();
-        await Expect(Page.Locator("#rotation h3")).ToBeVisibleAsync();
-        await Expect(Page.Locator("#resolved h4")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#editorPivotNav")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#rotation h3")).ToBeHiddenAsync();
+        await Expect(Page.Locator("#resolved h4")).ToBeHiddenAsync();
     }
 
     private async Task WaitForEpisodesAsync(string stationId, int minimum)

@@ -96,6 +96,7 @@ builder.Services.AddSingleton<ApiKeysService>();
 builder.Services.AddSingleton<EpisodesService>();
 builder.Services.AddSingleton<ListenStateService>();
 builder.Services.AddSingleton<FeedsService>();
+builder.Services.AddSingleton<FeedMarkersService>();
 builder.Services.AddSingleton<IFeedReader, CodeHollowFeedReader>();
 builder.Services.AddSingleton<FeedUpdateService>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -112,6 +113,7 @@ builder.Services.AddSingleton<IMigration, Migration_0_0_14_StripeCustomerIndex>(
 builder.Services.AddSingleton<IMigration, Migration_0_0_15_PlainFeedTitles>();
 builder.Services.AddSingleton<IMigration, Migration_0_0_16_FeedRefreshSchedules>();
 builder.Services.AddSingleton<IMigration, Migration_0_0_17_OrangeFeedColours>();
+builder.Services.AddSingleton<IMigration, Migration_0_0_18_FeedMarkers>();
 builder.Services.AddSingleton<DatabaseMigrator>();
 builder.Services.AddHostedService<FeedUpdateWorker>();
 

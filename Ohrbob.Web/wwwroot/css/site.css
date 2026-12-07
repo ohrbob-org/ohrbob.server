@@ -2580,89 +2580,52 @@ body.with-player .app-toast-container {
     will-change: transform;
 }
 
-@media (max-width: 991.98px) {
-    #stationTabsContent {
-        display: block;
-        /* Clip the off-screen page horizontally, but let the active feed menu
-           escape downwards instead of being cut off by the pivot viewport. */
-        overflow-x: clip;
-        overflow-y: visible;
-        touch-action: pan-y;
-    }
-
-    /* A station playlist can hold thousands of episodes. Keep the pivot track
-       bounded by giving the playlist its own scroll area; otherwise moving the
-       pivot rasterises one gigantic page. */
-    #resolvedList {
-        max-height: 58vh;
-        max-height: min(58dvh, 520px);
-        min-height: 260px;
-        padding-right: 6px;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        -webkit-overflow-scrolling: touch;
-    }
-
-    /* Skip layout/paint for playlist cards that are far outside the list
-       viewport; the browser remembers their rendered height. */
-    #resolvedList .resolved-item {
-        content-visibility: auto;
-        contain-intrinsic-size: auto 140px;
-    }
-
-    #stationTabsContent .tab-pane {
-        display: block !important;
-        flex: 0 0 88%;
-        min-width: 0;
-        opacity: 1 !important;
-    }
-
-    #stationTabsContent .tab-pane.fade { transition: none; }
+/* The station editor is a panorama at every width: one 88%-wide pane at a
+   time, with the next pane peeking. */
+#stationTabsContent {
+    display: block;
+    /* Clip the off-screen page horizontally, but let the active feed menu
+       escape downwards instead of being cut off by the pivot viewport. */
+    overflow-x: clip;
+    overflow-y: visible;
+    touch-action: pan-y;
 }
 
-@media (min-width: 992px) {
-    /* display: contents keeps the panes as grid items. Neutralise the mobile
-       positioning/will-change so Bootstrap dropdowns inside the panes still
-       use the normal containing block. */
-    .editor-pivot-pages {
-        display: contents;
-        position: static;
-        transform: none !important;
-        transition: none;
-        will-change: auto;
-    }
+/* A station playlist can hold thousands of episodes. Keep the pivot track
+   bounded by giving the playlist its own scroll area; otherwise moving the
+   pivot rasterises one gigantic page. */
+#resolvedList {
+    max-height: 58vh;
+    max-height: min(58dvh, 520px);
+    min-height: 260px;
+    padding-right: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
 
-    #stationTabsContent {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        align-items: start;
-    }
+/* Skip layout/paint for playlist cards that are far outside the list
+   viewport; the browser remembers their rendered height. */
+#resolvedList .resolved-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 140px;
+}
 
-    #stationTabsContent .tab-pane {
-        display: block !important;
-        opacity: 1 !important;
-    }
+#stationTabsContent .tab-pane {
+    display: block !important;
+    flex: 0 0 88%;
+    min-width: 0;
+    opacity: 1 !important;
+}
 
-    .editor-pane {
-        padding: 0 24px;
-    }
+#stationTabsContent .tab-pane.fade { transition: none; }
 
-    .editor-pane:first-child {
-        padding-left: 0;
-    }
+.editor-pane {
+    padding: 0 24px;
+}
 
-    .editor-pane + .editor-pane {
-        border-left: 1px solid var(--metro-hairline);
-    }
-
-    #rotationContainer,
-    #resolvedList {
-        position: relative;
-        height: calc(100vh - 380px);
-        min-height: 300px;
-        overflow-y: auto;
-        padding: 0 8px 24px 0;
-    }
+.editor-pane:first-child {
+    padding-left: 0;
 }
 
 /* Rotation pane rows (kit already paints the 96 px cover and 4 px feed bar). */
@@ -2754,7 +2717,12 @@ body.with-player .app-toast-container {
 }
 
 #rotationContainer .rotation-item:has(.dropdown-menu.show) {
-    z-index: 3;
+    position: relative;
+    z-index: 1080;
+}
+
+#rotationContainer .rotation-item:has(.dropdown-menu.show) .dropdown-menu {
+    z-index: 1090;
 }
 
 #rotationContainer .feed-delete {
@@ -2789,6 +2757,10 @@ body.with-player .app-toast-container {
 #resolvedList .card-episode:hover,
 #resolvedList .card-episode.is-playing {
     background: var(--metro-tile);
+}
+
+#resolvedList .resolved-item.is-selected {
+    box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--card-episode-ink) 60%, transparent);
 }
 
 /* The row border is the full-height feed-colour bar. */

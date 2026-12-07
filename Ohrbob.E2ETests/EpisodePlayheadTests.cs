@@ -102,6 +102,8 @@ public class EpisodePlayheadTests : E2EPageTest
 
         await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Edit/{_station.Id}");
         await Expect(Page.Locator("h1 #stationNameDisplay")).ToBeVisibleAsync(new() { Timeout = 15000 });
+        await Page.Locator("#resolved-tab").ClickAsync();
+        await Page.WaitForTimeoutAsync(500);
 
         var row = Page.Locator($".resolved-item[data-episode-id='{episodeId}']");
         await Expect(row).ToBeVisibleAsync(new() { Timeout = 15000 });

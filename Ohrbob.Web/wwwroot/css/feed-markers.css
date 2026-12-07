@@ -1,0 +1,486 @@
+.feed-markers {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 28px 0 64px;
+}
+
+/* Embedded variant: the marker editor lives inside the station editor pane. */
+.feed-markers--embedded {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+}
+
+.fm-panel--embedded {
+    padding: 0 0 0 16px;
+    border: 0;
+    border-left: 4px solid var(--fm-accent);
+    background: transparent;
+}
+
+.fm-feed-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0 0 14px;
+    color: var(--metro-muted);
+    font-family: var(--metro-body);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.fm-feed-head__dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+}
+
+.fm-empty-hint {
+    margin: 0;
+    color: var(--metro-muted);
+    font-family: var(--metro-body);
+    font-size: 14px;
+}
+
+.fm-editor-header {
+    margin: 0 0 20px;
+}
+
+.fm-pane-title {
+    margin: 0;
+}
+
+.fm-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.fm-episodes {
+    min-width: 0;
+}
+
+.fm-episodes__head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 0 8px;
+    border-bottom: 2px solid var(--metro-ink);
+}
+
+.fm-episodes__count {
+    color: var(--metro-muted);
+    font-family: var(--metro-mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+}
+
+.fm-episode-list {
+    margin: 0;
+    padding: 0;
+    max-height: min(65vh, 640px);
+    overflow-y: auto;
+    list-style: none;
+    border-bottom: 1px solid var(--metro-hairline);
+    overscroll-behavior: contain;
+}
+
+/* Reuse the station playlist card look; only the selection treatment is new. */
+#resolvedList .fm-episode-item {
+    margin-bottom: 8px;
+    cursor: pointer;
+    text-align: left;
+}
+
+#resolvedList .fm-episode-item:last-child {
+    margin-bottom: 0;
+}
+
+#resolvedList .fm-episode-item:hover {
+    background: color-mix(in srgb, var(--card-episode-accent) 92%, var(--card-episode-ink));
+}
+
+#resolvedList .fm-episode-item.is-active {
+    background: color-mix(in srgb, var(--card-episode-accent) 88%, var(--card-episode-ink));
+    box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--card-episode-ink) 60%, transparent);
+}
+
+#resolvedList .fm-episode-item:focus {
+    outline: none;
+}
+
+#resolvedList .fm-episode-item:focus-visible:not(.is-active) {
+    outline: 2px solid var(--metro-orange);
+    outline-offset: 2px;
+}
+
+#resolvedList .fm-episode-item .card-episode-title {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.fm-panel__head {
+    margin-bottom: 16px;
+}
+
+.fm-panel {
+    padding: 0 20px 20px;
+    border: 0;
+    border-left: 4px solid var(--fm-accent);
+    background: transparent;
+}
+
+.fm-waveform-wrap {
+    position: relative;
+}
+
+.fm-waveform {
+    position: relative;
+    height: 180px;
+    overflow: hidden;
+    border: 1px solid var(--metro-navy);
+    background: var(--metro-navy);
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.fm-waveform canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.fm-wave-status {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #ffffffb0;
+    font-family: var(--metro-mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+}
+
+.fm-wave-status.is-hidden {
+    opacity: 0;
+}
+
+.fm-marker {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    margin-left: -1px;
+    background: var(--metro-orange);
+    color: var(--metro-orange);
+    cursor: ew-resize;
+    touch-action: none;
+    z-index: 3;
+}
+
+.fm-marker::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 0;
+    height: 0;
+    border-top: 9px solid currentColor;
+    border-right: 6px solid transparent;
+    border-left: 6px solid transparent;
+    transform: translateX(-50%);
+}
+
+.fm-marker--end {
+    background: var(--metro-yellow);
+    color: var(--metro-yellow);
+}
+
+/* The two markers must be readable at a glance: colour, a label, and the
+   waveform itself drops to a flat line outside the playable window. */
+.fm-marker--own::after {
+    content: "IN";
+    position: absolute;
+    top: 6px;
+    left: 7px;
+    padding: 1px 4px;
+    background: var(--metro-orange);
+    color: #fff;
+    font-family: var(--metro-mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.fm-marker--own.fm-marker--end::after {
+    content: "OUT";
+    left: auto;
+    right: 7px;
+    background: var(--metro-yellow);
+    color: #111217;
+}
+
+.fm-marker--suggest {
+    width: 2px;
+    background: #ffffff99;
+    cursor: default;
+    z-index: 2;
+}
+
+.fm-marker--suggest::before,
+.fm-marker--suggest::after {
+    display: none;
+}
+
+.fm-marker:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+}
+
+.fm-marker.is-dragging {
+    box-shadow: 0 0 0 2px #ffffffcc;
+}
+
+.fm-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 1px;
+    background: #ffffffd0;
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0;
+}
+
+.fm-playhead.is-visible {
+    opacity: 1;
+}
+
+.fm-scale {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    color: var(--metro-muted);
+    font-family: var(--metro-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+}
+
+.fm-transport {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 18px 0 20px;
+}
+
+.fm-transport__btn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--metro-hairline);
+    border-radius: 0;
+    background: var(--metro-field);
+    color: var(--metro-ink);
+    font-size: 17px;
+    cursor: pointer;
+}
+
+.fm-transport__btn:hover,
+.fm-transport__btn:focus-visible {
+    border-color: var(--metro-ink);
+}
+
+.fm-transport__play {
+    width: 56px;
+    height: 56px;
+    border-color: var(--fm-accent);
+    background: var(--fm-accent);
+    color: #fff;
+    font-size: 24px;
+}
+
+.fm-transport__play:hover,
+.fm-transport__play:focus-visible {
+    border-color: var(--metro-ink);
+}
+
+.fm-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.fm-field {
+    display: block;
+    padding: 12px;
+    border: 1px solid var(--metro-hairline);
+    background: var(--metro-tile-alt);
+}
+
+.fm-field > span {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--metro-muted);
+    font-family: var(--metro-mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.fm-field__value {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fm-field__value input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--metro-hairline);
+    border-radius: 0;
+    background: var(--metro-field);
+    color: var(--metro-ink);
+    font-family: var(--metro-mono);
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.fm-field em {
+    flex: 0 0 auto;
+    color: var(--metro-ink);
+    font-family: var(--metro-mono);
+    font-size: 12px;
+    font-style: normal;
+    white-space: nowrap;
+}
+
+.fm-suggestion {
+    margin: 14px 0 0;
+    color: var(--metro-muted);
+    font-family: var(--metro-body);
+    font-size: 13px;
+}
+
+.fm-suggestion strong {
+    color: var(--metro-ink);
+}
+
+.fm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.fm-actions .btn {
+    border-radius: 0;
+}
+
+.fm-hint {
+    margin: 14px 0 0;
+    color: var(--metro-muted);
+    font-family: var(--metro-body);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.fm-empty {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: 48px 24px;
+    border: 1px solid var(--metro-hairline);
+    border-left: 4px solid var(--fm-accent);
+    background: var(--metro-tile);
+    color: var(--metro-muted);
+    text-align: center;
+}
+
+.fm-empty i {
+    font-size: 28px;
+}
+
+.fm-empty p {
+    max-width: 420px;
+    margin: 0;
+    font-size: 14px;
+}
+
+/* The station editor puts its 20px header margin below the tab strip; our
+   tabs live outside the header, so give the visible strip the same gap. */
+.feed-markers .editor-pivot-nav-wrap {
+    margin-bottom: 20px;
+}
+
+@media (max-width: 991.98px) {
+    .fm-pivot {
+        overflow-x: clip;
+        overflow-y: visible;
+        touch-action: pan-y;
+    }
+
+    .fm-layout {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        transition: transform 340ms cubic-bezier(0.1, 0.9, 0.2, 1);
+        will-change: transform;
+    }
+
+    .fm-layout > .fm-episodes,
+    .fm-layout > .fm-panel {
+        flex: 0 0 88%;
+        min-width: 0;
+    }
+
+    .fm-episodes__head,
+    .fm-panel__head {
+        display: none;
+    }
+
+    .fm-episode-list {
+        max-height: 58vh;
+        max-height: min(58dvh, 520px);
+        min-height: 260px;
+    }
+}
+
+@media (max-width: 640px) {
+    .feed-markers {
+        padding-top: 18px;
+    }
+
+    .fm-panel {
+        padding: 14px;
+    }
+
+    .fm-waveform {
+        height: 140px;
+    }
+
+    .fm-fields {
+        grid-template-columns: 1fr;
+    }
+}
