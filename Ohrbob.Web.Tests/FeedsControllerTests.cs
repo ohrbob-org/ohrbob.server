@@ -11,7 +11,6 @@ using Ohrbob.Server.Shared.Requests;
 using Ohrbob.Web;
 using Ohrbob.Web.Configuration;
 using Ohrbob.Web.Controllers;
-using Ohrbob.Web.Models;
 using Ohrbob.Web.Services;
 
 namespace Ohrbob.Web.Tests;
@@ -94,11 +93,6 @@ public class FeedsControllerTests
 
         _feeds.Setup(f => f.GetFeedAsync(FeedId))
             .ReturnsAsync(new Feed { Id = FeedId, Url = FeedUrl, Title = "Marker Feed" });
-        _feeds.Setup(f => f.GetEpisodesAsync(FeedId))
-            .ReturnsAsync(new List<Episode>
-            {
-                new() { Id = "ep-1", FeedId = FeedId, FeedUrl = FeedUrl, Title = "Episode One" }
-            });
         _feeds.Setup(f => f.GetMarkersAsync(FeedId, AccountId))
             .ReturnsAsync(new FeedMarkersDto
             {
@@ -110,41 +104,6 @@ public class FeedsControllerTests
                 SuggestedEndOffsetSeconds = 30,
                 SuggestionSampleCount = 2
             });
-    }
-
-    [Test]
-    public async Task Markers_WhenFeedNotInUsersStations_ReturnsNotFound()
-    {
-        _stations.Setup(s => s.GetStationsByAccountIdAsync(AccountId, null))
-            .ReturnsAsync(new List<StationWithFeedsDto>());
-        _feeds.Setup(f => f.GetFeedAsync(FeedId))
-            .ReturnsAsync(new Feed { Id = FeedId, Url = FeedUrl, Title = "Foreign Feed" });
-
-        var result = await _controller.Markers(FeedId);
-
-        Assert.That(result, Is.InstanceOf<NotFoundResult>());
-    }
-
-    [Test]
-    public async Task Markers_WhenOwned_ReturnsViewWithModel()
-    {
-        SetupOwnedFeed();
-
-        var result = await _controller.Markers(FeedId) as ViewResult;
-
-        Assert.That(result, Is.Not.Null);
-        var model = result!.Model as FeedMarkersViewModel;
-        Assert.That(model, Is.Not.Null);
-        Assert.Multiple(() =>
-        {
-            Assert.That(model!.Feed.Title, Is.EqualTo("Marker Feed"));
-            Assert.That(model.Episodes, Has.Count.EqualTo(1));
-            Assert.That(model.SelectedEpisodeId, Is.EqualTo("ep-1"));
-            Assert.That(model.StationId, Is.EqualTo("station-1"));
-            Assert.That(model.FeedColor, Is.EqualTo("#FC5D00"));
-            Assert.That(model.Markers.StartSeconds, Is.EqualTo(12));
-            Assert.That(model.Markers.SuggestedStartSeconds, Is.EqualTo(10));
-        });
     }
 
     [Test]
@@ -187,55 +146,6 @@ public class FeedsControllerTests
         Assert.That(result, Is.InstanceOf<NotFoundResult>());
         _feeds.Verify(f => f.SaveMarkersAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<double>()), Times.Never);
-    }
-
-    [Test]
-    public async Task EpisodesPage_ReturnsPageAndHasMoreHeader()
-    {
-        SetupOwnedFeed();
-        var episodes = Enumerable.Range(0, 55)
-            .Select(i => new Episode
-            {
-                Id = $"ep-{i}",
-                FeedId = FeedId,
-                FeedUrl = FeedUrl,
-                Title = $"Episode {i}"
-            })
-            .ToList();
-        _feeds.Setup(f => f.GetEpisodesAsync(FeedId)).ReturnsAsync(episodes);
-
-        var first = await _controller.EpisodesPage(FeedId) as PartialViewResult;
-
-        Assert.That(first, Is.Not.Null);
-        var firstModel = first!.Model as FeedMarkersViewModel;
-        Assert.Multiple(() =>
-        {
-            Assert.That(firstModel!.Episodes, Has.Count.EqualTo(FeedMarkersViewModel.PageSize));
-            Assert.That(_controller.Response.Headers["X-Has-More"].ToString(), Is.EqualTo("true"));
-        });
-
-        var second = await _controller.EpisodesPage(FeedId, skip: 50) as PartialViewResult;
-
-        Assert.That(second, Is.Not.Null);
-        var secondModel = second!.Model as FeedMarkersViewModel;
-        Assert.Multiple(() =>
-        {
-            Assert.That(secondModel!.Episodes, Has.Count.EqualTo(5));
-            Assert.That(_controller.Response.Headers["X-Has-More"].ToString(), Is.EqualTo("false"));
-        });
-    }
-
-    [Test]
-    public async Task EpisodesPage_WhenFeedNotOwned_ReturnsNotFound()
-    {
-        _stations.Setup(s => s.GetStationsByAccountIdAsync(AccountId, null))
-            .ReturnsAsync(new List<StationWithFeedsDto>());
-        _feeds.Setup(f => f.GetFeedAsync(FeedId))
-            .ReturnsAsync(new Feed { Id = FeedId, Url = FeedUrl });
-
-        var result = await _controller.EpisodesPage(FeedId);
-
-        Assert.That(result, Is.InstanceOf<NotFoundResult>());
     }
 
     [Test]

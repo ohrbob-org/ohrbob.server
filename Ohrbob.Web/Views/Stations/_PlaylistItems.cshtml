@@ -12,8 +12,9 @@
     var episodeInk = string.IsNullOrEmpty(scheduleFeed?.Color) ? "var(--metro-ink)" : ProfileColorInk.For(scheduleFeed.Color);
     var feedTitle = station.Feeds.FirstOrDefault(f => f.Url == item.Episode.FeedUrl)?.Title ?? "Podcast";
     var episodeTitle = HtmlText.ToDisplayText(item.Episode.Title);
-    <li class="card-episode resolved-item @(item.IsActive ? "is-playing" : "") @(item.IsCompleted ? "is-played" : "")"
+    <li class="card-episode resolved-item @(item.IsActive ? "is-playing is-selected" : "") @(item.IsCompleted ? "is-played" : "")"
         data-episode-id="@item.Episode.Id"
+        data-marker-url="@Url.Action("MarkerEditor", "Stations", new { id = station.Station.Id, episodeId = item.Episode.Id })"
         data-feed-color="@(feedColor)"
         style="--card-episode-accent: @feedColor; --card-episode-ink: @episodeInk;">
 

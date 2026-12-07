@@ -116,7 +116,7 @@
             token: root.querySelector('input[name="__RequestVerificationToken"]')
         };
 
-        if (!el.list || !el.wave || !el.canvas || !el.audio) return;
+        if (!el.wave || !el.canvas || !el.audio) return;
 
         var state = {
             duration: 0,
@@ -136,14 +136,26 @@
         if (state.endOffset === null) state.endOffset = 0;
 
         function episodeOptions() {
+            if (!el.list) return [];
             return Array.prototype.slice.call(el.list.querySelectorAll('.fm-episode-item'));
         }
 
         function currentOption() {
-            return el.list.querySelector('.fm-episode-item.is-active') || episodeOptions()[0] || null;
+            if (el.list) {
+                return el.list.querySelector('.fm-episode-item.is-active') || episodeOptions()[0] || null;
+            }
+
+            if (!root.dataset.episodeId || !root.dataset.audioSrc) return null;
+            return {
+                dataset: {
+                    episodeId: root.dataset.episodeId,
+                    audioSrc: root.dataset.audioSrc
+                }
+            };
         }
 
         function setActiveEpisode(option) {
+            if (!el.list) return;
             episodeOptions().forEach(function (item) {
                 var active = item === option;
                 item.classList.toggle('is-active', active);
@@ -789,19 +801,21 @@
         if (el.saveButton) el.saveButton.addEventListener('click', saveMarkers);
         if (el.useSuggestionButton) el.useSuggestionButton.addEventListener('click', useSuggestion);
 
-        el.list.addEventListener('click', function (event) {
-            var option = event.target.closest('.fm-episode-item');
-            if (!option || option === currentOption()) return;
-            loadEpisode(option);
-        });
+        if (el.list) {
+            el.list.addEventListener('click', function (event) {
+                var option = event.target.closest('.fm-episode-item');
+                if (!option || option === currentOption()) return;
+                loadEpisode(option);
+            });
 
-        el.list.addEventListener('keydown', function (event) {
-            if (event.key !== 'Enter' && event.key !== ' ') return;
-            var option = event.target.closest('.fm-episode-item');
-            if (!option) return;
-            event.preventDefault();
-            if (option !== currentOption()) loadEpisode(option);
-        });
+            el.list.addEventListener('keydown', function (event) {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                var option = event.target.closest('.fm-episode-item');
+                if (!option) return;
+                event.preventDefault();
+                if (option !== currentOption()) loadEpisode(option);
+            });
+        }
 
         if (typeof ResizeObserver !== 'undefined') {
             var observer = new ResizeObserver(function () { draw(); });

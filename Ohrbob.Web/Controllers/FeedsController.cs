@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ohrbob.Server.Shared.Data;
 using Ohrbob.Server.Shared.Requests;
-using Ohrbob.Web.Models;
 using Ohrbob.Web.Services;
 
 namespace Ohrbob.Web.Controllers;
@@ -33,87 +32,6 @@ public class FeedsController : Controller
     }
 
     private string? GetAccountId() => User.FindFirst(Consts.OhrbobAccountIdClaim)?.Value;
-
-    [HttpGet]
-    public async Task<IActionResult> Markers(string id, string? stationId = null, string? episodeId = null)
-    {
-        var accountId = GetAccountId();
-        if (string.IsNullOrEmpty(accountId)) return Forbid();
-
-        var feed = await _feedsService.GetFeedAsync(id);
-        if (feed == null) return NotFound();
-
-        var owningStations = await FindOwningStationsAsync(accountId, feed.Url);
-        if (owningStations.Count == 0) return NotFound();
-
-        var station = owningStations.FirstOrDefault(s =>
-                string.Equals(s.Station.Id, stationId, StringComparison.Ordinal))
-            ?? owningStations[0];
-
-        var episodes = await _feedsService.GetEpisodesAsync(id) ?? new();
-        var markers = await _feedsService.GetMarkersAsync(id, accountId) ?? new FeedMarkersDto
-        {
-            FeedId = feed.Id,
-            FeedUrl = feed.Url
-        };
-
-        var selectedEpisode = episodes.FirstOrDefault(e => e.Id == episodeId) ?? episodes.FirstOrDefault();
-        var selectedIndex = selectedEpisode == null ? 0 : episodes.FindIndex(e => e.Id == selectedEpisode.Id);
-        var initialPages = selectedIndex < 0 ? 1 : (selectedIndex / FeedMarkersViewModel.PageSize) + 1;
-
-        var model = new FeedMarkersViewModel
-        {
-            Feed = feed,
-            Episodes = episodes,
-            Markers = markers,
-            SelectedEpisodeId = selectedEpisode?.Id,
-            InitialTake = initialPages * FeedMarkersViewModel.PageSize,
-            StationId = station.Station.Id,
-            StationName = station.Station.Name,
-            FeedColor = station.Station.Schedule?.Feeds?
-                .FirstOrDefault(f => string.Equals(f.Url, feed.Url, StringComparison.OrdinalIgnoreCase))
-                ?.Color
-        };
-
-        return View(model);
-    }
-
-    [HttpGet]
-    public async Task<IActionResult> EpisodesPage(string id, int skip = 0, string? stationId = null)
-    {
-        var accountId = GetAccountId();
-        if (string.IsNullOrEmpty(accountId)) return Forbid();
-
-        var feed = await _feedsService.GetFeedAsync(id);
-        if (feed == null) return NotFound();
-
-        var owningStations = await FindOwningStationsAsync(accountId, feed.Url);
-        if (owningStations.Count == 0) return NotFound();
-
-        var episodes = await _feedsService.GetEpisodesAsync(id) ?? new();
-        var pageSize = FeedMarkersViewModel.PageSize;
-        var normalizedSkip = Math.Max(0, skip);
-        var page = episodes.Skip(normalizedSkip).Take(pageSize).ToList();
-
-        Response.Headers["X-Has-More"] =
-            normalizedSkip + page.Count < episodes.Count ? "true" : "false";
-
-        var station = owningStations.FirstOrDefault(s =>
-                string.Equals(s.Station.Id, stationId, StringComparison.Ordinal))
-            ?? owningStations[0];
-
-        var model = new FeedMarkersViewModel
-        {
-            Feed = feed,
-            Episodes = page,
-            SelectedEpisodeId = null,
-            FeedColor = station.Station.Schedule?.Feeds?
-                .FirstOrDefault(f => string.Equals(f.Url, feed.Url, StringComparison.OrdinalIgnoreCase))
-                ?.Color
-        };
-
-        return PartialView("_MarkerEpisodes", model);
-    }
 
     [HttpPost]
     [ValidateAntiForgeryToken]

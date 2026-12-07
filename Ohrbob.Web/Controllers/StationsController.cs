@@ -108,10 +108,69 @@ public class StationsController : Controller
 
         if (!string.IsNullOrEmpty(activeId))
         {
-            ViewBag.Playlist = await _stationsService.GetStationPlaylistAsync(id, activeId);
+            var playlist = await _stationsService.GetStationPlaylistAsync(id, activeId);
+            ViewBag.Playlist = playlist;
+
+            var selected = playlist?.FirstOrDefault(p => p.IsActive) ?? playlist?.FirstOrDefault();
+            if (selected != null)
+            {
+                ViewBag.MarkerEditor = await BuildMarkerEditorAsync(stationDto, selected.Episode, accountId);
+            }
         }
 
         return View(stationDto);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> MarkerEditor(string id, string episodeId)
+    {
+        var accountId = GetAccountId();
+        if (string.IsNullOrEmpty(accountId)) return Forbid();
+
+        var station = await _stationsService.GetStationDetailsByIdAsync(id);
+        if (station == null || station.Station.AccountId != accountId) return NotFound();
+
+        var profiles = await _profilesService.GetProfilesByAccountIdAsync(accountId) ?? new List<Profile>();
+        var activeId = HttpContext.Request.Cookies["Ohrbob_ActiveProfileId"];
+        if (string.IsNullOrEmpty(activeId) || profiles.All(p => p.Id != activeId))
+            activeId = profiles.FirstOrDefault()?.Id;
+        if (string.IsNullOrEmpty(activeId)) return NotFound();
+
+        var playlist = await _stationsService.GetStationPlaylistAsync(id, activeId);
+        var item = playlist?.FirstOrDefault(p => p.Episode.Id == episodeId);
+        if (item == null) return NotFound();
+
+        var model = await BuildMarkerEditorAsync(station, item.Episode, accountId);
+        if (model == null) return NotFound();
+
+        return PartialView("_MarkerEditor", model);
+    }
+
+    private async Task<FeedMarkersViewModel?> BuildMarkerEditorAsync(
+        StationWithFeedsDto station, Episode episode, string accountId)
+    {
+        var feedStats = station.Feeds.FirstOrDefault(f =>
+            string.Equals(f.Url, episode.FeedUrl, StringComparison.OrdinalIgnoreCase));
+        if (feedStats == null || string.IsNullOrEmpty(feedStats.Id)) return null;
+
+        var feed = await _feedsService.GetFeedAsync(feedStats.Id);
+        if (feed == null) return null;
+
+        var markers = await _feedsService.GetMarkersAsync(feed.Id, accountId)
+            ?? new FeedMarkersDto { FeedId = feed.Id, FeedUrl = feed.Url };
+
+        var color = station.Station.Schedule?.Feeds?
+            .FirstOrDefault(f => string.Equals(f.Url, episode.FeedUrl, StringComparison.OrdinalIgnoreCase))
+            ?.Color;
+
+        return new FeedMarkersViewModel
+        {
+            Feed = feed,
+            Episode = episode,
+            Markers = markers,
+            FeedColor = color,
+            StationId = station.Station.Id
+        };
     }
 
     [HttpGet]

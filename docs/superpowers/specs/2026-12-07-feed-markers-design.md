@@ -115,38 +115,28 @@ Player API never fails because of missing marker collections.
 
 ## Marker editor (Ohrbob.Web)
 
-Route: `GET /Feeds/Markers/{feedId}?stationId=&episodeId=`.
+The editor is embedded in `Stations/Edit` as a third pane, not a separate page.
 
-Entry point: feed ⋮ menu in `Stations/Edit` gets a **Markers** item.
+- The dockable header gains a third **markers** tab alongside **podcasts** and
+  **playlist**. The editor is a three-pane panorama at every width: the tab strip
+  names the active pane and the panes slide horizontally; the next pane peeks.
+- Clicking a playlist episode card (not one of its buttons) selects it for the
+  marker editor; the currently playing episode is selected by default.
+- Selecting an episode loads `Stations/MarkerEditor/{stationId}?episodeId=` into
+  the markers pane for the feed that owns the episode.
+- The markers pane shows the selected feed (colour dot + title), the waveform,
+  playhead, controls, marker fields, save/use-suggestion actions and status line.
+- The standalone `/Feeds/Markers` page and its feed-menu entry were retired. The
+  playlist's existing 50-episode pagination is the only episode paging.
 
-The controller:
+The pane contains:
 
-- Requires an authenticated account.
-- Loads the feed and episodes from the API.
-- Verifies the feed URL appears in at least one of the account's stations.
-- Resolves the feed colour from the station schedule.
-- Renders all episodes with their audio proxy URLs so switching episodes is
-  client-side and does not reload the page.
-
-The page mirrors the station editor hierarchy: the top bar carries the station
-name and back arrow. Below it, the two panes use the station editor's pivot:
-large **episodes** / **markers** tabs and a swipeable 88%-wide pane on narrow
-screens; both panes sit side by side above 992px. Each pane has its own title
-above 992px. The right pane is titled **Markers**.
-
-The page contains:
-
-- A vertical, scrollable episode list built from the same colourful playlist
-  cards as the station editor (cover watermark, feed title/date, episode title,
-  short description), with the selected card highlighted; selecting one swaps
-  the waveform in place. The list is paged 50 at a time with the station
-  editor's **Load more episodes** button.
 - A waveform canvas with draggable start/end bars. The trimmed intro and outro
   are flattened and tinted, and the bars carry distinct **IN**/**OUT** labels
   and colours so they cannot be confused.
 - A playhead.
 - Controls: play/pause, back 10 s, forward 10 s, time display.
-- Numeric inputs for both markers.
+- Minutes/seconds inputs for both markers.
 - Save, and "Use suggestion" (clears the override).
 - A status line: own markers, or "using suggestion (average of N)".
 - Toasts for success and failure.

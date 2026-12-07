@@ -117,9 +117,11 @@ public class MetroEditorTests : E2EPageTest
     public async Task PaneTitlesMatchAndPlaylistRowsKeepTheirHeight()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Edit/{_stationId}");
+        await Page.Locator("#resolved-tab").ClickAsync();
+        await Page.WaitForTimeoutAsync(500);
 
         var json = await Page.EvaluateAsync<string>(@"() => {
-            const titles = Array.from(document.querySelectorAll('.editor-pane__title'))
+            const titles = Array.from(document.querySelectorAll('.editor-pivot-tab'))
                 .filter(e => getComputedStyle(e).display !== 'none')
                 .map(e => ({ text: e.textContent.trim(), size: parseFloat(getComputedStyle(e).fontSize),
                              family: getComputedStyle(e).fontFamily }));
@@ -135,10 +137,11 @@ public class MetroEditorTests : E2EPageTest
         var titles = doc.RootElement.GetProperty("titles");
         var texts = titles.EnumerateArray().Select(t => t.GetProperty("text").GetString()).ToArray();
         var sizes = titles.EnumerateArray().Select(t => t.GetProperty("size").GetDouble()).ToArray();
-        Assert.That(texts, Does.Contain("Podcasts"));
-        Assert.That(texts, Does.Contain("Playlist"), "the episode pane is called Playlist now");
-        Assert.That(sizes.Distinct().Count(), Is.EqualTo(1), "both pane titles use the same size");
-        Assert.That(sizes[0], Is.GreaterThanOrEqualTo(24), "pane titles are larger than the old 11 px labels");
+        Assert.That(texts, Does.Contain("podcasts"));
+        Assert.That(texts, Does.Contain("playlist"));
+        Assert.That(texts, Does.Contain("markers"));
+        Assert.That(sizes.Distinct().Count(), Is.EqualTo(1), "all pane tabs use the same size");
+        Assert.That(sizes[0], Is.GreaterThanOrEqualTo(24), "pane tabs are the section titles");
 
         var rows = doc.RootElement.GetProperty("rows").EnumerateArray().Select(r => new
         {
@@ -439,9 +442,9 @@ public class MetroEditorTests : E2EPageTest
                     panes[0].getBoundingClientRect().width,
                     panes[1].getBoundingClientRect().width];
         }");
-        Assert.That(m[0], Is.EqualTo(2), "editor panes");
-        Assert.That(m[1], Is.EqualTo(1), "pane divider");
-        Assert.That(Math.Abs(m[2] - m[3]), Is.LessThan(2), "the two panes sit side by side");
+        Assert.That(m[0], Is.EqualTo(3), "editor panes");
+        Assert.That(m[1], Is.EqualTo(0), "the panorama panes have no divider");
+        Assert.That(Math.Abs(m[2] - m[3]), Is.LessThan(2), "the panorama panes have equal widths");
 
         // Every modal uses the Metro shell (accent bar, square canvas surface).
         var modal = await Page.EvaluateAsync<string[]>(@"() => {
@@ -523,8 +526,9 @@ public class MetroEditorTests : E2EPageTest
                 offenders.push('page scrollWidth ' + document.documentElement.scrollWidth + ' > ' + vw);
             }
             document.querySelectorAll('#main-content *').forEach(el => {
-                // The pivot keeps the inactive pane laid out just off-screen so
-                // it can slide in; only the active pane must fit the viewport.
+                // The tab strip intentionally overflows and is clipped; the
+                // inactive panes sit off-screen until the panorama slides.
+                if (el.closest('.editor-pivot-nav')) return;
                 const pane = el.closest('.editor-pane');
                 if (pane && !pane.classList.contains('active')) return;
                 const r = el.getBoundingClientRect();

@@ -2,15 +2,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Ohrbob.E2ETests.Infrastructure;
 using Ohrbob.Server.Shared.Data;
-using Ohrbob.Web.Models;
 using Ohrbob.Web.Services;
 
 namespace Ohrbob.E2ETests;
 
 /// <summary>
-/// Covers the marker editor end to end: reachable from the feed popover, save
-/// persists the account's pair, the feed average is shown as a suggestion, and
-/// clearing the override falls back to that suggestion.
+/// Covers the marker editor embedded in the station editor: selecting a playlist
+/// episode, opening the markers tab, saving the account's pair, showing the feed
+/// average as a suggestion, and falling back when the override is cleared.
 /// </summary>
 [Category("TestCasts")]
 [Category("TestCastsA")]
@@ -89,40 +88,11 @@ public class FeedMarkersTests : E2EPageTest
         var feedId = details!.Feeds.Single(f => f.Url == TestCasts.FeedUrl(slug)).Id!;
         Assert.That(feedId, Is.Not.Empty);
 
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Edit/{station.Id}");
-        var feedCard = Page.Locator(".card-station-feed", new PageLocatorOptions
-        {
-            HasTextString = "Marker Feed"
-        }).First;
-        await feedCard.WaitForAsync(new LocatorWaitForOptions
-        {
-            State = WaitForSelectorState.Visible,
-            Timeout = 20000
-        });
-
-        await feedCard.Locator(".card-station-feed-menu").ClickAsync();
-        await Page.Locator(".dropdown-menu .dropdown-item", new PageLocatorOptions
-        {
-            HasTextString = "Markers"
-        }).ClickAsync();
-
-        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Feeds/Markers/.*"), new() { Timeout = 20000 });
-        await Expect(Page.Locator("#resolvedList")).ToBeVisibleAsync(new() { Timeout = 20000 });
-        await Expect(Page.Locator("#resolvedList .fm-episode-item")).ToHaveCountAsync(2, new() { Timeout = 20000 });
-        await Expect(Page.Locator(".editor-title")).ToContainTextAsync("Marker Station");
-        await Expect(Page.Locator("#fmMarkersTitle")).ToHaveTextAsync("Markers");
+        await OpenMarkerEditorAsync(station.Id);
+        await Expect(Page.Locator(".fm-feed-head__title")).ToContainTextAsync("Marker Feed");
         await Expect(Page.Locator("#fmWaveform")).ToBeVisibleAsync();
         await Expect(Page.Locator("#fmStartInput")).ToBeEditableAsync();
         await Expect(Page.Locator("#fmEndInput")).ToBeEditableAsync();
-
-        // The vertical episode list is selectable without leaving the editor.
-        var episodeItems = Page.Locator("#resolvedList .fm-episode-item");
-        await episodeItems.Nth(1).ClickAsync();
-        await Expect(episodeItems.Nth(1)).ToHaveClassAsync(
-            new System.Text.RegularExpressions.Regex("is-active"), new() { Timeout = 10000 });
-        await episodeItems.First.ClickAsync();
-        await Expect(episodeItems.First).ToHaveClassAsync(
-            new System.Text.RegularExpressions.Regex("is-active"), new() { Timeout = 10000 });
 
         // The two bars are explicitly labelled so they cannot be confused.
         var startLabel = await Page.EvaluateAsync<string>(
@@ -149,7 +119,7 @@ public class FeedMarkersTests : E2EPageTest
         Assert.That(others.SuggestedEndOffsetSeconds, Is.EqualTo(2));
 
         // Reload: our override is still 1/1 while the suggestion is 2/2.
-        await Page.GotoAsync(Page.Url);
+        await OpenMarkerEditorAsync(station.Id);
         await Expect(Page.Locator("#fmStartInput")).ToHaveValueAsync("0:01", new() { Timeout = 20000 });
         await Expect(Page.Locator("#fmSuggestion")).ToContainTextAsync("Suggestion");
         await Expect(Page.Locator("#fmSuggestion")).ToContainTextAsync("start 0:02");
@@ -164,7 +134,7 @@ public class FeedMarkersTests : E2EPageTest
         await Expect(Page.Locator("#fmSuggestion")).ToContainTextAsync("start 0:03");
 
         // Persisted: a reload still starts from the suggestion and has no override.
-        await Page.GotoAsync(Page.Url);
+        await OpenMarkerEditorAsync(station.Id);
         await Expect(Page.Locator("#fmStartInput")).ToHaveValueAsync("0:03", new() { Timeout = 20000 });
         var hasOverride = await Page.EvaluateAsync<string>(
             "() => document.getElementById('feedMarkers').dataset.hasOverride");
@@ -316,14 +286,9 @@ public class FeedMarkersTests : E2EPageTest
         }));
 
         var station = await CreateStationAsync("Cache Station", TestCasts.FeedUrl(slug), minimumEpisodes: 1);
-        var details = await _factory.Services.GetRequiredService<StationsApiService>()
-            .GetStationDetailsByIdAsync(station.Id);
-        var feedId = details!.Feeds.Single(f => f.Url == TestCasts.FeedUrl(slug)).Id!;
 
-        await Page.GotoAsync($"{_factory.ServerAddress}/Feeds/Markers/{feedId}?stationId={station.Id}");
-        await Expect(Page.Locator("#resolvedList")).ToBeVisibleAsync(new() { Timeout = 20000 });
-        var episodeId = await Page.Locator("#resolvedList .fm-episode-item")
-            .First.GetAttributeAsync("data-episode-id");
+        await OpenMarkerEditorAsync(station.Id);
+        var episodeId = await Page.Locator("#feedMarkers").GetAttributeAsync("data-episode-id");
         Assert.That(episodeId, Is.Not.Null);
         var cacheKey = $"ohrbob_waveform_v1:{episodeId}";
 
@@ -335,7 +300,7 @@ public class FeedMarkersTests : E2EPageTest
                 cachedAt: Date.now()
             }))",
             new { key = cacheKey });
-        await Page.ReloadAsync();
+        await OpenMarkerEditorAsync(station.Id);
         await Expect(Page.Locator("#fmTimeDuration")).ToHaveTextAsync("16:27", new() { Timeout = 20000 });
 
         // An entry older than 24 h is discarded and removed from storage, even
@@ -355,7 +320,7 @@ public class FeedMarkersTests : E2EPageTest
                 }));
             }",
             new { key = cacheKey });
-        await Page.ReloadAsync();
+        await OpenMarkerEditorAsync(station.Id);
         await Expect(Page.Locator("#fmTimeDuration")).Not.ToHaveTextAsync("16:27", new() { Timeout = 20000 });
         var stored = await Page.EvaluateAsync<string?>("(key) => localStorage.getItem(key)", cacheKey);
         var unvisited = await Page.EvaluateAsync<string?>(
@@ -469,35 +434,7 @@ public class FeedMarkersTests : E2EPageTest
     }
 
     [Test]
-    public async Task EpisodesList_LoadsMoreInPagesOfFifty()
-    {
-        var slug = $"{Guid.NewGuid():N}";
-        var episodes = Enumerable.Range(1, 52)
-            .Select(i => new TestCastEpisode($"Paged Episode {i}", $"{slug}-{i}.mp3"))
-            .ToArray();
-        await TestCasts.ConfigureAsync(new TestCastPodcast(slug, "Paged Feed", episodes));
-
-        var station = await CreateStationAsync("Paged Station", TestCasts.FeedUrl(slug), minimumEpisodes: 52);
-        var details = await _factory.Services.GetRequiredService<StationsApiService>()
-            .GetStationDetailsByIdAsync(station.Id);
-        var feedId = details!.Feeds.Single(f => f.Url == TestCasts.FeedUrl(slug)).Id!;
-
-        await Page.GotoAsync($"{_factory.ServerAddress}/Feeds/Markers/{feedId}?stationId={station.Id}");
-
-        var items = Page.Locator("#resolvedList .fm-episode-item");
-        await Expect(items).ToHaveCountAsync(FeedMarkersViewModel.PageSize, new() { Timeout = 30000 });
-
-        var loadMore = Page.Locator("#fmLoadMoreEpisodes");
-        await Expect(loadMore).ToBeVisibleAsync(new() { Timeout = 20000 });
-        await loadMore.ScrollIntoViewIfNeededAsync();
-        await loadMore.ClickAsync();
-
-        await Expect(items).ToHaveCountAsync(52, new() { Timeout = 30000 });
-        await Expect(loadMore).ToHaveCountAsync(0, new() { Timeout = 10000 });
-    }
-
-    [Test]
-    public async Task MobileTabs_SwitchBetweenEpisodesAndMarkers()
+    public async Task StationEditorTabs_SelectPlaylistEpisodeAndOpenMarkers()
     {
         await Page.SetViewportSizeAsync(900, 1000);
 
@@ -508,28 +445,49 @@ public class FeedMarkersTests : E2EPageTest
         }));
 
         var station = await CreateStationAsync("Tabs Station", TestCasts.FeedUrl(slug), minimumEpisodes: 1);
-        var details = await _factory.Services.GetRequiredService<StationsApiService>()
-            .GetStationDetailsByIdAsync(station.Id);
-        var feedId = details!.Feeds.Single(f => f.Url == TestCasts.FeedUrl(slug)).Id!;
 
-        await Page.GotoAsync($"{_factory.ServerAddress}/Feeds/Markers/{feedId}?stationId={station.Id}");
-        await Expect(Page.Locator("#fmEpisodesTab")).ToBeVisibleAsync(new() { Timeout = 20000 });
-        await Expect(Page.Locator("#fmMarkersTab")).ToBeVisibleAsync();
-        await Expect(Page.Locator("#fmEpisodesTab")).ToHaveClassAsync(
-            new System.Text.RegularExpressions.Regex("is-active"));
-        await Expect(Page.Locator("#fmMarkersPane")).ToHaveAttributeAsync("aria-hidden", "true");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Edit/{station.Id}");
+        await Expect(Page.Locator("#rotation-tab")).ToBeVisibleAsync(new() { Timeout = 20000 });
+        await Expect(Page.Locator("#resolved-tab")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#markers-tab")).ToBeVisibleAsync();
 
-        await Page.Locator("#fmMarkersTab").ClickAsync();
-        await Expect(Page.Locator("#fmMarkersTab")).ToHaveClassAsync(
+        await Page.Locator("#resolved-tab").ClickAsync();
+        await Expect(Page.Locator("#resolved-tab")).ToHaveClassAsync(
             new System.Text.RegularExpressions.Regex("is-active"));
-        await Expect(Page.Locator("#fmMarkersPane")).ToHaveAttributeAsync("aria-hidden", "false");
-        await Expect(Page.Locator("#fmEpisodesPane")).ToHaveAttributeAsync("aria-hidden", "true");
 
-        await Page.Locator("#fmMarkersTab").PressAsync("ArrowLeft");
-        await Expect(Page.Locator("#fmEpisodesTab")).ToHaveClassAsync(
+        var card = Page.Locator("#resolvedList .resolved-item").First;
+        await card.WaitForAsync(new LocatorWaitForOptions
+        {
+            State = WaitForSelectorState.Visible,
+            Timeout = 20000
+        });
+        await card.Locator(".card-episode-title").ClickAsync();
+        await Expect(card).ToHaveClassAsync(
+            new System.Text.RegularExpressions.Regex("is-selected"));
+
+        await Page.Locator("#markers-tab").ClickAsync();
+        await Expect(Page.Locator("#markers-tab")).ToHaveClassAsync(
             new System.Text.RegularExpressions.Regex("is-active"));
-        await Expect(Page.Locator("#fmEpisodesPane")).ToHaveAttributeAsync("aria-hidden", "false");
-        await Expect(Page.Locator("#fmMarkersPane")).ToHaveAttributeAsync("aria-hidden", "true");
+        await Expect(Page.Locator("#markers")).ToHaveAttributeAsync("aria-hidden", "false");
+        await Expect(Page.Locator("#feedMarkers")).ToBeVisibleAsync(new() { Timeout = 20000 });
+    }
+
+    private async Task OpenMarkerEditorAsync(string stationId)
+    {
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Edit/{stationId}");
+        await Page.Locator("#resolved-tab").ClickAsync();
+
+        var card = Page.Locator("#resolvedList .resolved-item").First;
+        await card.WaitForAsync(new LocatorWaitForOptions
+        {
+            State = WaitForSelectorState.Visible,
+            Timeout = 20000
+        });
+        await card.Locator(".card-episode-title").ClickAsync();
+
+        await Page.Locator("#markers-tab").ClickAsync();
+        await Expect(Page.Locator("#feedMarkers")).ToBeVisibleAsync(new() { Timeout = 20000 });
+        await Expect(Page.Locator("#fmStartInput")).ToBeVisibleAsync(new() { Timeout = 20000 });
     }
 
     private async Task<Station> CreateStationAsync(string name, string feedUrl, int minimumEpisodes)
