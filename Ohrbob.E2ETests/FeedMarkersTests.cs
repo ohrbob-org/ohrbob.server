@@ -472,6 +472,55 @@ public class FeedMarkersTests : E2EPageTest
         await Expect(Page.Locator("#feedMarkers")).ToBeVisibleAsync(new() { Timeout = 20000 });
     }
 
+    [Test]
+    public async Task MarkerDrag_DoesNotPanThePanorama()
+    {
+        var slug = $"{Guid.NewGuid():N}";
+        await TestCasts.ConfigureAsync(new TestCastPodcast(slug, "Drag Feed", new[]
+        {
+            new TestCastEpisode("Drag Episode", $"{slug}-drag.mp3")
+        }));
+
+        var station = await CreateStationAsync("Drag Station", TestCasts.FeedUrl(slug), minimumEpisodes: 1);
+        await OpenMarkerEditorAsync(station.Id);
+
+        var episodeId = await Page.Locator("#feedMarkers").GetAttributeAsync("data-episode-id");
+        Assert.That(episodeId, Is.Not.Null);
+        var cacheKey = $"ohrbob_waveform_v1:{episodeId}";
+        await Page.EvaluateAsync(
+            @"(args) => localStorage.setItem(args.key, JSON.stringify({
+                duration: 300,
+                peaks: [0.1, 0.2],
+                cachedAt: Date.now()
+            }))",
+            new { key = cacheKey });
+
+        await OpenMarkerEditorAsync(station.Id);
+        await Expect(Page.Locator("#fmStartInput")).ToHaveValueAsync("0:00", new() { Timeout = 20000 });
+        await Expect(Page.Locator("#fmTimeDuration")).ToHaveTextAsync("5:00", new() { Timeout = 20000 });
+
+        var wave = Page.Locator("#fmWaveform");
+        var marker = Page.Locator("#fmStartMarker");
+        var waveBox = await wave.BoundingBoxAsync();
+        var markerBox = await marker.BoundingBoxAsync();
+        Assert.That(waveBox, Is.Not.Null);
+        Assert.That(markerBox, Is.Not.Null);
+
+        var before = await Page.Locator("#editorPivotPages")
+            .EvaluateAsync<string>("el => el.style.transform");
+        double px = markerBox!.X + markerBox.Width / 2.0;
+        double py = markerBox.Y + markerBox.Height / 2.0;
+        await Page.Mouse.MoveAsync((float)px, (float)py);
+        await Page.Mouse.DownAsync();
+        await Page.Mouse.MoveAsync(waveBox!.X + waveBox.Width * 0.5f, (float)py, new() { Steps = 12 });
+        await Page.Mouse.UpAsync();
+
+        await Expect(Page.Locator("#fmStartInput")).ToHaveValueAsync("2:30", new() { Timeout = 10000 });
+        var after = await Page.Locator("#editorPivotPages")
+            .EvaluateAsync<string>("el => el.style.transform");
+        Assert.That(after, Is.EqualTo(before), "dragging a marker must not pan the panorama");;
+    }
+
     private async Task OpenMarkerEditorAsync(string stationId)
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Edit/{stationId}");
@@ -488,6 +537,9 @@ public class FeedMarkersTests : E2EPageTest
         await Page.Locator("#markers-tab").ClickAsync();
         await Expect(Page.Locator("#feedMarkers")).ToBeVisibleAsync(new() { Timeout = 20000 });
         await Expect(Page.Locator("#fmStartInput")).ToBeVisibleAsync(new() { Timeout = 20000 });
+        // Let the panorama's 340 ms slide settle before the caller measures or
+        // drags anything inside the pane.
+        await Page.WaitForTimeoutAsync(450);
     }
 
     private async Task<Station> CreateStationAsync(string name, string feedUrl, int minimumEpisodes)

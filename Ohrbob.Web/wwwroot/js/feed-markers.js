@@ -601,6 +601,7 @@
             marker.addEventListener('pointerdown', function (event) {
                 if (!state.duration) return;
                 event.preventDefault();
+                event.stopPropagation();
                 state.dragging = which;
                 marker.classList.add('is-dragging');
                 try { marker.setPointerCapture(event.pointerId); } catch (error) { /* ignore */ }
