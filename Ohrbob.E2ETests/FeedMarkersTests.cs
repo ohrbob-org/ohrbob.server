@@ -194,6 +194,94 @@ public class FeedMarkersTests : E2EPageTest
         Assert.That(nextStart, Is.EqualTo(30), "The next episode must also start at the start marker");
     }
 
+    [Test]
+    public async Task MarkersThatDoNotFitShortEpisode_AreIgnored()
+    {
+        await Context.ClearCookiesAsync();
+        await InstallMockAudioAsync(20);
+
+        var slug = $"{Guid.NewGuid():N}";
+        await TestCasts.ConfigureAsync(new TestCastPodcast(slug, "Short Feed", new[]
+        {
+            new TestCastEpisode("Short Episode B", $"{slug}-b.mp3"),
+            new TestCastEpisode("Short Episode A", $"{slug}-a.mp3")
+        }));
+
+        var station = await CreateStationAsync("Short Station", TestCasts.FeedUrl(slug), minimumEpisodes: 2);
+        var details = await _factory.Services.GetRequiredService<StationsApiService>()
+            .GetStationDetailsByIdAsync(station.Id);
+        var feedId = details!.Feeds.Single(f => f.Url == TestCasts.FeedUrl(slug)).Id!;
+
+        // The 20 s mock episode is shorter than start + endOffset, so the pair
+        // must be ignored and playback starts at the beginning.
+        await _factory.Services.GetRequiredService<FeedsApiService>()
+            .SaveMarkersAsync(feedId, _accountId, startSeconds: 30, endOffsetSeconds: 60);
+
+        await Page.GotoAsync(_factory.ServerAddress);
+        var card = Page.Locator(".card-station", new PageLocatorOptions { HasTextString = "Short Station" }).First;
+        await card.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
+        var mockDuration = await Page.EvaluateAsync<double>(
+            "() => window._ohrbobAudio ? window._ohrbobAudio.duration : -1");
+        Assert.That(mockDuration, Is.EqualTo(20), "The short-episode mock must report 20 seconds");
+        await card.Locator(".card-station-play").ClickAsync();
+
+        await ExpectWidgetTrackAsync("Short Episode A");
+        await WaitForAudioPlayingAsync();
+        await Task.Delay(500);
+
+        var startTime = await Page.EvaluateAsync<double>("() => window._ohrbobAudio.currentTime");
+        Assert.That(startTime, Is.LessThan(1), "Markers that do not fit must be ignored");
+        await ExpectWidgetTrackAsync("Short Episode A");
+    }
+
+    [Test]
+    public async Task LastEpisodeEndMarker_DoesNotReportPausedWhileAudioKeepsPlaying()
+    {
+        await Context.ClearCookiesAsync();
+        await InstallMockAudioAsync();
+
+        var slug = $"{Guid.NewGuid():N}";
+        await TestCasts.ConfigureAsync(new TestCastPodcast(slug, "Last Feed", new[]
+        {
+            new TestCastEpisode("Only Episode", $"{slug}-only.mp3")
+        }));
+
+        var station = await CreateStationAsync("Last Station", TestCasts.FeedUrl(slug), minimumEpisodes: 1);
+        var details = await _factory.Services.GetRequiredService<StationsApiService>()
+            .GetStationDetailsByIdAsync(station.Id);
+        var feedId = details!.Feeds.Single(f => f.Url == TestCasts.FeedUrl(slug)).Id!;
+
+        await _factory.Services.GetRequiredService<FeedsApiService>()
+            .SaveMarkersAsync(feedId, _accountId, startSeconds: 30, endOffsetSeconds: 60);
+
+        await Page.GotoAsync(_factory.ServerAddress);
+        var card = Page.Locator(".card-station", new PageLocatorOptions { HasTextString = "Last Station" }).First;
+        await card.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
+        await card.Locator(".card-station-play").ClickAsync();
+
+        await ExpectWidgetTrackAsync("Only Episode");
+        await WaitForAudioPlayingAsync();
+
+        // Cross the end marker. There is no next episode, so playback must keep
+        // going and the widget must not pretend it was paused.
+        await Page.EvaluateAsync(@"() => {
+            const audio = window._ohrbobAudio;
+            audio.currentTime = 240;
+            audio.dispatchEvent(new Event('timeupdate'));
+        }");
+        await Task.Delay(500);
+
+        var widgetPlaying = await Page.EvaluateAsync<bool>(
+            "() => document.querySelector('#ohrbob-player').isPlaying");
+        var audioPaused = await Page.EvaluateAsync<bool>("() => window._ohrbobAudio.paused");
+        Assert.Multiple(() =>
+        {
+            Assert.That(widgetPlaying, Is.True);
+            Assert.That(audioPaused, Is.False);
+        });
+        await ExpectWidgetTrackAsync("Only Episode");
+    }
+
     private async Task ExpectWidgetTrackAsync(string title, int timeoutMs = 30000)
     {
         await Expect(Page.Locator("#ohrbob-player")).ToHaveAttributeAsync(
@@ -220,16 +308,17 @@ public class FeedMarkersTests : E2EPageTest
         Assert.Fail("The mock audio element never started playing.");
     }
 
-    private async Task InstallMockAudioAsync()
+    private async Task InstallMockAudioAsync(int durationSeconds = 300)
     {
-        await Page.AddInitScriptAsync(@"
+        var script = @"
             (() => {
+                window.__mockDuration = __DURATION__;
                 class MockAudio {
                     constructor() {
                         this._listeners = {};
                         this._src = '';
                         this._currentTime = 0;
-                        this._duration = 300;
+                        this._duration = window.__mockDuration || 300;
                         this._volume = 1;
                         this._muted = false;
                         this._paused = true;
@@ -287,7 +376,11 @@ public class FeedMarkersTests : E2EPageTest
                     };
                 }
             })();
-        ");
+        ";
+        script = script.Replace(
+            "__DURATION__",
+            durationSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        await Page.AddInitScriptAsync(script);
     }
 
     private async Task<Station> CreateStationAsync(string name, string feedUrl, int minimumEpisodes)

@@ -1,5 +1,6 @@
 using MongoDB.Driver;
 using Ohrbob.Api.Configuration;
+using Ohrbob.Api.Extensions.Logger;
 using Ohrbob.Api.Extensions.MongoDb;
 using Ohrbob.Server.Shared.Data;
 using Ohrbob.Server.Shared.Requests;
@@ -89,6 +90,8 @@ public class FeedMarkersService : MongoDbService<FeedMarker>
                     .Set(m => m.DeletedAt, null));
         }
 
+        Logger.LogAudit("SaveFeedMarkers", accountId, new { feedId, startSeconds, endOffsetSeconds });
+
         await RecomputeSuggestionAsync(feedId, feedUrl);
         return await GetAsync(feedId, feedUrl, accountId);
     }
@@ -102,8 +105,29 @@ public class FeedMarkersService : MongoDbService<FeedMarker>
                 Builders<FeedMarker>.Filter.Eq(m => m.DeletedAt, null)),
             Builders<FeedMarker>.Update.Set(m => m.DeletedAt, DateTime.Now));
 
+        Logger.LogAudit("ClearFeedMarkers", accountId, new { feedId });
+
         await RecomputeSuggestionAsync(feedId, feedUrl);
         return await GetAsync(feedId, feedUrl, accountId);
+    }
+
+    /// <summary>
+    /// Removes every marker owned by an account (account deletion) and
+    /// recomputes the affected feed suggestions so the dead account stops
+    /// influencing them.
+    /// </summary>
+    public async Task DeleteByAccountIdAsync(string accountId)
+    {
+        var affected = await Collection
+            .Find(Builders<FeedMarker>.Filter.Eq(m => m.AccountId, accountId))
+            .ToListAsync();
+        if (affected.Count == 0) return;
+
+        await Collection.DeleteManyAsync(Builders<FeedMarker>.Filter.Eq(m => m.AccountId, accountId));
+        Logger.LogAudit("DeleteFeedMarkersForAccount", accountId, new { Count = affected.Count });
+
+        foreach (var feed in affected.Select(m => new { m.FeedId, m.FeedUrl }).Distinct())
+            await RecomputeSuggestionAsync(feed.FeedId, feed.FeedUrl);
     }
 
     private static void Validate(double startSeconds, double endOffsetSeconds)
@@ -112,7 +136,7 @@ public class FeedMarkersService : MongoDbService<FeedMarker>
             throw new ArgumentOutOfRangeException(nameof(startSeconds), "The start marker must be a non-negative number of seconds.");
         if (!double.IsFinite(endOffsetSeconds) || endOffsetSeconds < 0)
             throw new ArgumentOutOfRangeException(nameof(endOffsetSeconds), "The end marker must be a non-negative number of seconds.");
-        if (startSeconds + endOffsetSeconds > MaxMarkerSeconds)
+        if (startSeconds + endOffsetSeconds >= MaxMarkerSeconds)
             throw new ArgumentOutOfRangeException(nameof(startSeconds), "The marker pair is implausibly long.");
     }
 
@@ -146,17 +170,26 @@ public class FeedMarkersService : MongoDbService<FeedMarker>
             return;
         }
 
-        await _suggestions.UpdateOneAsync(
-            Builders<FeedMarkerSuggestion>.Filter.Eq(s => s.FeedId, feedId),
-            Builders<FeedMarkerSuggestion>.Update
-                .Set(s => s.FeedUrl, feedUrl)
-                .Set(s => s.StartSeconds, active.Average(m => m.StartSeconds))
-                .Set(s => s.EndOffsetSeconds, active.Average(m => m.EndOffsetSeconds))
-                .Set(s => s.SampleCount, active.Count)
-                .Set(s => s.ComputedAt, DateTime.Now)
-                .SetOnInsert(s => s.Id, Guid.NewGuid().ToString())
-                .SetOnInsert(s => s.CreatedAt, DateTime.Now),
-            new UpdateOptions { IsUpsert = true });
+        var update = Builders<FeedMarkerSuggestion>.Update
+            .Set(s => s.FeedUrl, feedUrl)
+            .Set(s => s.StartSeconds, active.Average(m => m.StartSeconds))
+            .Set(s => s.EndOffsetSeconds, active.Average(m => m.EndOffsetSeconds))
+            .Set(s => s.SampleCount, active.Count)
+            .Set(s => s.ComputedAt, DateTime.Now)
+            .SetOnInsert(s => s.Id, Guid.NewGuid().ToString())
+            .SetOnInsert(s => s.CreatedAt, DateTime.Now);
+        var filter = Builders<FeedMarkerSuggestion>.Filter.Eq(s => s.FeedId, feedId);
+
+        try
+        {
+            await _suggestions.UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true });
+        }
+        catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
+        {
+            // Another request inserted the suggestion between our filter and
+            // the upsert; the document exists now, so a plain update succeeds.
+            await _suggestions.UpdateOneAsync(filter, update);
+        }
     }
 
     private static FeedMarkersDto BuildDto(

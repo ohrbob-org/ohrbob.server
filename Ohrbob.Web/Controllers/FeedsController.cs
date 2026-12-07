@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ohrbob.Server.Shared.Data;
@@ -10,6 +12,8 @@ namespace Ohrbob.Web.Controllers;
 [Authorize]
 public class FeedsController : Controller
 {
+    private const string AudioProxyClientName = "FeedAudioProxy";
+
     private readonly FeedsApiService _feedsService;
     private readonly EpisodesApiService _episodesService;
     private readonly StationsApiService _stationsService;
@@ -38,10 +42,7 @@ public class FeedsController : Controller
         var feed = await _feedsService.GetFeedAsync(id);
         if (feed == null) return NotFound();
 
-        var stations = await _stationsService.GetStationsByAccountIdAsync(accountId) ?? new();
-        var owningStations = stations
-            .Where(s => s.Station?.Feeds?.Contains(feed.Url, StringComparer.OrdinalIgnoreCase) == true)
-            .ToList();
+        var owningStations = await FindOwningStationsAsync(accountId, feed.Url);
         if (owningStations.Count == 0) return NotFound();
 
         var station = owningStations.FirstOrDefault(s =>
@@ -86,6 +87,10 @@ public class FeedsController : Controller
             return BadRequest("Markers must be non-negative numbers of seconds.");
         }
 
+        var feed = await _feedsService.GetFeedAsync(feedId);
+        if (feed == null) return NotFound();
+        if ((await FindOwningStationsAsync(accountId, feed.Url)).Count == 0) return NotFound();
+
         var dto = await _feedsService.SaveMarkersAsync(feedId, accountId, startSeconds, endOffsetSeconds);
         if (dto == null) return BadRequest("The markers could not be saved.");
         return Json(dto);
@@ -97,6 +102,10 @@ public class FeedsController : Controller
     {
         var accountId = GetAccountId();
         if (string.IsNullOrEmpty(accountId)) return Forbid();
+
+        var feed = await _feedsService.GetFeedAsync(feedId);
+        if (feed == null) return NotFound();
+        if ((await FindOwningStationsAsync(accountId, feed.Url)).Count == 0) return NotFound();
 
         var dto = await _feedsService.ClearMarkersAsync(feedId, accountId);
         if (dto == null) return BadRequest("The marker override could not be cleared.");
@@ -128,8 +137,13 @@ public class FeedsController : Controller
             return BadRequest("The episode audio URL is not supported.");
         }
 
-        using var client = _httpClientFactory.CreateClient();
-        client.Timeout = TimeSpan.FromMinutes(30);
+        // Enclosure URLs come straight from feed XML. Refuse loopback/private
+        // targets so a malicious feed cannot use the proxy as an SSRF gadget.
+        if (!await IsPublicHostAsync(audioUri))
+            return StatusCode(StatusCodes.Status502BadGateway);
+
+        using var client = _httpClientFactory.CreateClient(AudioProxyClientName);
+        client.Timeout = TimeSpan.FromSeconds(60);
 
         using var upstreamRequest = new HttpRequestMessage(HttpMethod.Get, audioUri);
         if (Request.Headers.TryGetValue("Range", out var range))
@@ -141,6 +155,10 @@ public class FeedsController : Controller
             upstream = await client.SendAsync(
                 upstreamRequest, HttpCompletionOption.ResponseHeadersRead, HttpContext.RequestAborted);
         }
+        catch (OperationCanceledException) when (!HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            return StatusCode(StatusCodes.Status504GatewayTimeout);
+        }
         catch (HttpRequestException)
         {
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -148,10 +166,24 @@ public class FeedsController : Controller
 
         using (upstream)
         {
-            Response.StatusCode = (int)upstream.StatusCode;
+            // The endpoint is same-origin, so never relay markup or other
+            // script-capable content that a feed could point an enclosure at.
+            var contentType = upstream.Content.Headers.ContentType;
+            var mediaType = contentType?.MediaType ?? "application/octet-stream";
+            var isAudio = mediaType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ||
+                          mediaType.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase) ||
+                          mediaType.Equals("binary/octet-stream", StringComparison.OrdinalIgnoreCase);
+            if (!isAudio) return StatusCode(StatusCodes.Status502BadGateway);
 
-            if (upstream.Content.Headers.ContentType != null)
-                Response.ContentType = upstream.Content.Headers.ContentType.ToString();
+            // Redirects are not followed (the named client disables them); a
+            // 3xx here would also be an unchecked egress hop.
+            if ((int)upstream.StatusCode is >= 300 and < 400)
+                return StatusCode(StatusCodes.Status502BadGateway);
+
+            Response.StatusCode = (int)upstream.StatusCode;
+            Response.ContentType = contentType?.ToString() ?? "application/octet-stream";
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+
             if (upstream.Content.Headers.ContentLength.HasValue)
                 Response.ContentLength = upstream.Content.Headers.ContentLength;
             if (upstream.Content.Headers.ContentRange != null)
@@ -166,5 +198,59 @@ public class FeedsController : Controller
 
             return new EmptyResult();
         }
+    }
+
+    private async Task<List<StationWithFeedsDto>> FindOwningStationsAsync(string accountId, string feedUrl)
+    {
+        var stations = await _stationsService.GetStationsByAccountIdAsync(accountId) ?? new();
+        return stations
+            .Where(s => s.Station?.Feeds?.Contains(feedUrl, StringComparer.OrdinalIgnoreCase) == true)
+            .ToList();
+    }
+
+    /// <summary>
+    /// True when every resolved address of the URI is a public unicast address.
+    /// Any private/link-local/loopback answer rejects the host.
+    /// </summary>
+    protected virtual async Task<bool> IsPublicHostAsync(Uri uri)
+    {
+        if (string.IsNullOrWhiteSpace(uri.Host)) return false;
+
+        if (IPAddress.TryParse(uri.Host.Trim('[', ']'), out var literal))
+            return IsPublicAddress(literal);
+
+        IPAddress[] addresses;
+        try
+        {
+            addresses = await Dns.GetHostAddressesAsync(uri.DnsSafeHost);
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+
+        return addresses.Length > 0 && addresses.All(IsPublicAddress);
+    }
+
+    private static bool IsPublicAddress(IPAddress address)
+    {
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            if (address.IsIPv4MappedToIPv6) return IsPublicAddress(address.MapToIPv4());
+            var bytes6 = address.GetAddressBytes();
+            if ((bytes6[0] & 0xFE) == 0xFC) return false; // unique local fc00::/7
+            if (bytes6[0] == 0xFE && (bytes6[1] & 0xC0) == 0x80) return false; // link local
+            if (bytes6[0] == 0xFE && (bytes6[1] & 0xC0) == 0xC0) return false; // site local
+            return true;
+        }
+
+        var bytes = address.GetAddressBytes();
+        if (bytes[0] == 0 || bytes[0] == 10 || bytes[0] == 127) return false;
+        if (bytes[0] == 169 && bytes[1] == 254) return false; // link local / metadata
+        if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) return false;
+        if (bytes[0] == 192 && bytes[1] == 168) return false;
+        if (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127) return false; // CGNAT
+        if (bytes[0] >= 224) return false; // multicast / reserved
+        return true;
     }
 }

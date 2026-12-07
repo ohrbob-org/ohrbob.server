@@ -73,7 +73,7 @@
         if (!el.select || !el.wave || !el.canvas || !el.audio) return;
 
         var state = {
-            duration: numberOrNull(root.dataset.duration) || 0,
+            duration: 0,
             peaks: null,
             start: numberOrNull(root.dataset.startSeconds),
             endOffset: numberOrNull(root.dataset.endOffsetSeconds),
@@ -204,11 +204,13 @@
             el.canvas.width = Math.round(width * dpr);
             el.canvas.height = Math.round(height * dpr);
             var ctx = el.canvas.getContext('2d');
+            if (!ctx) return { ctx: null, width: width, height: height };
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             return { ctx: ctx, width: width, height: height };
         }
 
         function drawFlat(ctx, width, height) {
+            if (!ctx) return;
             var mid = height / 2;
             ctx.fillStyle = 'rgba(255,255,255,0.18)';
             ctx.fillRect(0, mid - 0.5, width, 1);
@@ -227,6 +229,7 @@
             var ctx = size.ctx;
             var width = size.width;
             var height = size.height;
+            if (!ctx) return;
             ctx.clearRect(0, 0, width, height);
 
             if (!state.peaks || state.peaks.length === 0) {
@@ -339,27 +342,26 @@
             var AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx || !audioSrc) {
                 setWaveStatus('Waveform unavailable');
-                drawFlat(resizeCanvas().ctx, el.canvas.clientWidth, el.canvas.clientHeight);
+                var flat = resizeCanvas();
+                drawFlat(flat.ctx, flat.width, flat.height);
                 return;
             }
 
+            var audioContext = null;
             fetch(audioSrc, { credentials: 'same-origin' })
                 .then(function (response) {
                     if (!response.ok) throw new Error('HTTP ' + response.status);
                     return response.arrayBuffer();
                 })
                 .then(function (buffer) {
-                    var context = new AudioCtx();
-                    return context.decodeAudioData(buffer).then(function (decoded) {
-                        return { context: context, decoded: decoded };
-                    });
+                    audioContext = new AudioCtx();
+                    return audioContext.decodeAudioData(buffer);
                 })
-                .then(function (result) {
-                    try { result.context.close(); } catch (error) { /* already closed */ }
+                .then(function (decoded) {
                     if (token !== state.decodeToken) return;
 
-                    var peaks = computePeaks(result.decoded, WAVEFORM_BUCKETS);
-                    var duration = result.decoded.duration;
+                    var peaks = computePeaks(decoded, WAVEFORM_BUCKETS);
+                    var duration = decoded.duration;
                     state.peaks = peaks;
                     applyDuration(duration);
                     writeCache(episodeId, duration, peaks);
@@ -370,7 +372,11 @@
                 .catch(function () {
                     if (token !== state.decodeToken) return;
                     setWaveStatus('Waveform unavailable — markers still work');
-                    drawFlat(resizeCanvas().ctx, el.canvas.clientWidth, el.canvas.clientHeight);
+                    var fallback = resizeCanvas();
+                    drawFlat(fallback.ctx, fallback.width, fallback.height);
+                })
+                .finally(function () {
+                    try { if (audioContext) audioContext.close(); } catch (error) { /* already closed */ }
                 });
         }
 
@@ -518,6 +524,18 @@
             state.suggestionCount = Number(dto.suggestionSampleCount) || 0;
             state.start = numberOrNull(dto.startSeconds) === null ? 0 : numberOrNull(dto.startSeconds);
             state.endOffset = numberOrNull(dto.endOffsetSeconds) === null ? 0 : numberOrNull(dto.endOffsetSeconds);
+
+            // Keep the DOM snapshot (used by htmx history restore) in step with
+            // the in-memory state.
+            root.dataset.hasOverride = state.hasOverride ? 'true' : 'false';
+            root.dataset.startSeconds = String(roundTenths(state.start));
+            root.dataset.endOffsetSeconds = String(roundTenths(state.endOffset));
+            root.dataset.suggestedStartSeconds =
+                state.suggestedStart === null ? '' : String(roundTenths(state.suggestedStart));
+            root.dataset.suggestedEndOffsetSeconds =
+                state.suggestedEndOffset === null ? '' : String(roundTenths(state.suggestedEndOffset));
+            root.dataset.suggestionCount = String(state.suggestionCount);
+
             updateMarkers();
         }
 
@@ -669,8 +687,21 @@
             window.addEventListener('resize', draw);
         }
 
-        // Initial episode: reuse the server-selected option. Load metadata
-        // immediately so the duration is known even if waveform decoding fails.
+        // Initial episode: prefer the episode in the URL (htmx history restore
+        // can restore an older <select> state), then the server-selected option.
+        // Load metadata immediately so the duration is known even if waveform
+        // decoding fails.
+        try {
+            var requestedEpisode = new URL(window.location.href).searchParams.get('episodeId');
+            if (requestedEpisode && Array.prototype.some.call(el.select.options, function (option) {
+                return option.value === requestedEpisode;
+            })) {
+                el.select.value = requestedEpisode;
+            }
+        } catch (error) {
+            // Malformed URL: keep the server selection.
+        }
+
         var initial = currentOption();
         if (initial) {
             if (el.totalTime) el.totalTime.textContent = '--:--';

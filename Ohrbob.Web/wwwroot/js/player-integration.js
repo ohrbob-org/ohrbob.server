@@ -184,6 +184,7 @@
         window._ohrbobPreviewActive = false;
         window._ohrbobPauseForPreview = () => {
             window._ohrbobPreviewActive = true;
+            cancelAutoStart();
             setAutoPlayExpected(false);
             if (!audio.paused) audio.pause();
             widget.isPlaying = false;
@@ -230,6 +231,43 @@
             const end = duration - offset;
             const start = startMarkerFor(episode);
             return end > start + 1 ? end : null;
+        };
+
+        // The pair is a feed-level proposal, not a guarantee for every episode.
+        // A bonus/teaser episode can be shorter than start + endOffset; in that
+        // case the markers are ignored and playback behaves normally.
+        const markerPairFits = (episode, duration) => {
+            if (!Number.isFinite(duration) || duration <= 0) return false;
+            const start = startMarkerFor(episode);
+            const offset = Number(episode && episode.endMarkerOffsetSeconds);
+            const endOffset = Number.isFinite(offset) && offset > 0 ? offset : 0;
+            return duration > start + endOffset + 1;
+        };
+
+        const desiredMarkerTime = (episode, duration, resumeAt) => {
+            const resume = Number(resumeAt) || 0;
+            if (!markerPairFits(episode, duration)) return resume;
+            const start = startMarkerFor(episode);
+            return resume > 0 && resume >= start ? resume : start;
+        };
+
+        // Metadata is not available immediately after assigning a new src. Keep
+        // the requested marker seek pending and apply it once the duration is
+        // known, so a short episode is never seeked beyond its end.
+        let pendingMarkerSeek = null;
+        const queueMarkerSeek = (episode, resumeAt) => {
+            const duration = audio.duration;
+            if (Number.isFinite(duration) && duration > 0) {
+                pendingMarkerSeek = null;
+                audio.currentTime = desiredMarkerTime(episode, duration, resumeAt);
+                return;
+            }
+
+            pendingMarkerSeek = {
+                episodeId: episode && episode.episodeId,
+                resumeAt: Number(resumeAt) || 0
+            };
+            try { audio.currentTime = 0; } catch (e) { /* not ready */ }
         };
 
 
@@ -513,6 +551,7 @@
         });
 
         const startLoadedEpisode = () => {
+            if (window._ohrbobPreviewActive) return;
             setAutoPlayExpected(true);
             const playPromise = audio.play();
             if (playPromise !== undefined) {
@@ -550,9 +589,7 @@
                 window._ohrbobCurrentLoadedUri = fullStreamUri;
                 audio.src = fullStreamUri;
                 audio.load(); 
-                const resumeAt = Number(currentEpisodeData.playheadPositionSeconds) || 0;
-                const startAt = startMarkerFor(currentEpisodeData);
-                audio.currentTime = resumeAt > 0 && resumeAt >= startAt ? resumeAt : startAt;
+                queueMarkerSeek(currentEpisodeData, currentEpisodeData.playheadPositionSeconds || 0);
                 
                 if (isUserPaused() || !sessionWantsPlayback()) {
                     // Either the user paused, or this session did not start this playback
@@ -613,7 +650,7 @@
                     const fullStreamUri = currentEpisodeData.streamUri;
                     window._ohrbobCurrentLoadedUri = fullStreamUri;
                     audio.src = fullStreamUri;
-                    audio.currentTime = startMarkerFor(currentEpisodeData);
+                    queueMarkerSeek(currentEpisodeData, 0);
                     
                     setAutoPlayExpected(true);
                     const playPromise = audio.play();
@@ -639,10 +676,24 @@
 
         audio.onended = transitionToNextEpisode;
 
+        // Apply a marker seek once the new source reports its duration; this is
+        // what keeps a short episode from being seeked past its end.
+        audio.onloadedmetadata = () => {
+            if (!pendingMarkerSeek || !currentEpisodeData) return;
+            if (pendingMarkerSeek.episodeId !== currentEpisodeData.episodeId) return;
+            if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+
+            const at = desiredMarkerTime(currentEpisodeData, audio.duration, pendingMarkerSeek.resumeAt);
+            try { audio.currentTime = at; } catch (e) { /* not seekable yet */ }
+            pendingMarkerSeek = null;
+        };
+
         // End-marker handoff: skip the outro and advance as soon as the effective
-        // end marker is reached during normal playback.
+        // end marker is reached during normal playback. On the last episode there
+        // is nowhere to advance to, so let the audio play to its natural end.
         audio.ontimeupdate = () => {
             if (navigating || audio.paused) return;
+            if (!nextEpisodeData) return;
             const end = endMarkerFor(currentEpisodeData, audio.duration);
             if (end !== null && audio.currentTime >= end) {
                 transitionToNextEpisode();
@@ -708,9 +759,7 @@
                 const fullStreamUri = episode.streamUri;
                 window._ohrbobCurrentLoadedUri = fullStreamUri;
                 audio.src = fullStreamUri;
-                const resumeAt = Number(episode.playheadPositionSeconds) || 0;
-                const startAt = startMarkerFor(episode);
-                audio.currentTime = resumeAt > 0 && resumeAt >= startAt ? resumeAt : startAt;
+                queueMarkerSeek(episode, episode.playheadPositionSeconds || 0);
                 setAutoPlayExpected(true);
                 try { await audio.play(); widget.isPlaying = true; } catch (e) { setAutoPlayExpected(false); widget.isPlaying = false; }
                 updatePlayButton();
@@ -747,8 +796,7 @@
             await syncState(false);
             if (!sameTrack) return;
 
-            const startAt = startMarkerFor(currentEpisodeData);
-            audio.currentTime = position > 0 && position >= startAt ? position : startAt;
+            queueMarkerSeek(currentEpisodeData, position);
             setAutoPlayExpected(true);
             try { await audio.play(); widget.isPlaying = true; } catch (e) { setAutoPlayExpected(false); widget.isPlaying = false; }
             updatePlayButton();
@@ -781,7 +829,7 @@
         const goToPrev = async () => {
             // Typical player UX: restart first if playhead is beyond the threshold
             if (Number.isFinite(audio.currentTime) && audio.currentTime > PREV_RESTART_THRESHOLD_SECONDS) {
-                audio.currentTime = startMarkerFor(currentEpisodeData);
+                queueMarkerSeek(currentEpisodeData, 0);
                 updateMediaSessionPosition();
                 return;
             }

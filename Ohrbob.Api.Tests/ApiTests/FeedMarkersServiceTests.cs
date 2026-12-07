@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using MongoDB.Driver;
 using Ohrbob.Api.Configuration;
 using Ohrbob.Api.Services;
 using Ohrbob.Server.Shared.Data;
@@ -129,5 +130,25 @@ public class FeedMarkersServiceTests
         Assert.That(
             async () => await _service.SaveAsync(FeedId, FeedUrl, "account-a", -1, 20),
             Throws.InstanceOf<ArgumentOutOfRangeException>());
+    }
+
+    [Test]
+    public async Task DeleteByAccountIdAsync_RemovesContributionAndRecomputesSuggestion()
+    {
+        await _service.SaveAsync(FeedId, FeedUrl, "account-a", 10, 20);
+        await _service.SaveAsync(FeedId, FeedUrl, "account-b", 30, 60);
+
+        await _service.DeleteByAccountIdAsync("account-b");
+
+        var dto = await _service.GetAsync(FeedId, FeedUrl, "account-a");
+        Assert.Multiple(() =>
+        {
+            Assert.That(dto.SuggestedStartSeconds, Is.EqualTo(10));
+            Assert.That(dto.SuggestedEndOffsetSeconds, Is.EqualTo(20));
+            Assert.That(dto.SuggestionSampleCount, Is.EqualTo(1));
+        });
+        var markers = _db.GetCollection<FeedMarker>("FeedMarkerCollection");
+        Assert.That(await markers.CountDocumentsAsync(
+            Builders<FeedMarker>.Filter.Eq(m => m.AccountId, "account-b")), Is.Zero);
     }
 }

@@ -68,6 +68,12 @@ builder.Services.AddSingleton<ProfilesApiService>();
 builder.Services.AddSingleton<ApiKeysApiService>();
 builder.Services.AddSingleton<FeedsApiService>();
 builder.Services.AddSingleton<EpisodesApiService>();
+builder.Services.AddHttpClient("FeedAudioProxy")
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        ConnectTimeout = TimeSpan.FromSeconds(15)
+    });
 builder.Services.AddHttpClient<PodcastIndexApiService>();
 builder.Services.AddSingleton<RecommendationService>();
 builder.Services.AddHostedService<RecommendationWarmupWorker>();

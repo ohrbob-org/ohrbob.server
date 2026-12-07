@@ -150,6 +150,7 @@ public class FeedsControllerTests
     [Test]
     public async Task SaveMarkers_DelegatesToApiAndReturnsDto()
     {
+        SetupOwnedFeed();
         var dto = new FeedMarkersDto { FeedId = FeedId, StartSeconds = 10, EndOffsetSeconds = 20, HasOverride = true };
         _feeds.Setup(f => f.SaveMarkersAsync(FeedId, AccountId, 10, 20)).ReturnsAsync(dto);
 
@@ -163,6 +164,7 @@ public class FeedsControllerTests
     [Test]
     public async Task ClearMarkers_DelegatesToApiAndReturnsDto()
     {
+        SetupOwnedFeed();
         var dto = new FeedMarkersDto { FeedId = FeedId, HasOverride = false, StartSeconds = 5 };
         _feeds.Setup(f => f.ClearMarkersAsync(FeedId, AccountId)).ReturnsAsync(dto);
 
@@ -170,6 +172,21 @@ public class FeedsControllerTests
 
         Assert.That(result, Is.Not.Null);
         Assert.That(result!.Value, Is.SameAs(dto));
+    }
+
+    [Test]
+    public async Task SaveMarkers_WhenFeedNotInUsersStations_ReturnsNotFound()
+    {
+        _stations.Setup(s => s.GetStationsByAccountIdAsync(AccountId, null))
+            .ReturnsAsync(new List<StationWithFeedsDto>());
+        _feeds.Setup(f => f.GetFeedAsync(FeedId))
+            .ReturnsAsync(new Feed { Id = FeedId, Url = FeedUrl, Title = "Foreign Feed" });
+
+        var result = await _controller.SaveMarkers(FeedId, 10, 20);
+
+        Assert.That(result, Is.InstanceOf<NotFoundResult>());
+        _feeds.Verify(f => f.SaveMarkersAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<double>()), Times.Never);
     }
 
     [Test]
@@ -198,7 +215,7 @@ public class FeedsControllerTests
                 Id = "ep-1",
                 FeedId = FeedId,
                 FeedUrl = FeedUrl,
-                AudioUrl = "https://cdn.test/episode.mp3"
+                AudioUrl = "https://8.8.8.8/episode.mp3"
             });
         _controller.Request.Headers.Range = "bytes=0-4";
 
@@ -207,22 +224,71 @@ public class FeedsControllerTests
         Assert.That(result, Is.InstanceOf<EmptyResult>());
         Assert.That(handler.LastRequest!.Headers.Range, Is.Not.Null);
         Assert.That(_controller.Response.ContentType, Is.EqualTo("audio/mpeg"));
+        Assert.That(_controller.Response.Headers["X-Content-Type-Options"].ToString(), Is.EqualTo("nosniff"));
         Assert.That(((MemoryStream)_controller.Response.Body).ToArray(), Is.EqualTo(bytes));
+    }
+
+    [Test]
+    public async Task Audio_WhenUpstreamIsNotAudio_ReturnsBadGateway()
+    {
+        var handler = new StubHandler(new byte[] { 1, 2, 3 }, "text/html");
+        _controller = CreateController(AccountId, handler);
+        SetupOwnedFeed();
+        _episodes.Setup(e => e.GetEpisodeAsync("ep-1"))
+            .ReturnsAsync(new Episode
+            {
+                Id = "ep-1",
+                FeedId = FeedId,
+                FeedUrl = FeedUrl,
+                AudioUrl = "https://8.8.8.8/evil"
+            });
+
+        var result = await _controller.Audio("ep-1") as StatusCodeResult;
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.StatusCode, Is.EqualTo(StatusCodes.Status502BadGateway));
+    }
+
+    [Test]
+    public async Task Audio_WhenUpstreamHostIsPrivate_ReturnsBadGateway()
+    {
+        var handler = new StubHandler(new byte[] { 1, 2, 3 });
+        _controller = CreateController(AccountId, handler);
+        SetupOwnedFeed();
+        _episodes.Setup(e => e.GetEpisodeAsync("ep-1"))
+            .ReturnsAsync(new Episode
+            {
+                Id = "ep-1",
+                FeedId = FeedId,
+                FeedUrl = FeedUrl,
+                AudioUrl = "http://127.0.0.1/internal.mp3"
+            });
+
+        var result = await _controller.Audio("ep-1") as StatusCodeResult;
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.StatusCode, Is.EqualTo(StatusCodes.Status502BadGateway));
+        Assert.That(handler.LastRequest, Is.Null, "The proxy must not contact a private address");
     }
 
     private sealed class StubHandler : HttpMessageHandler
     {
         private readonly byte[] _bytes;
+        private readonly string _mediaType;
         public HttpRequestMessage? LastRequest { get; private set; }
 
-        public StubHandler(byte[] bytes) => _bytes = bytes;
+        public StubHandler(byte[] bytes, string mediaType = "audio/mpeg")
+        {
+            _bytes = bytes;
+            _mediaType = mediaType;
+        }
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             LastRequest = request;
             var content = new ByteArrayContent(_bytes);
-            content.Headers.ContentType = new MediaTypeHeaderValue("audio/mpeg");
+            content.Headers.ContentType = new MediaTypeHeaderValue(_mediaType);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
         }
     }
