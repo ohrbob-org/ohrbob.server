@@ -35,6 +35,28 @@
         return minutes + ':' + String(secs).padStart(2, '0');
     }
 
+    // Accepts "m:ss", "h:mm:ss", or plain seconds, so the field stays
+    // forgiving while presenting the value in minutes and seconds.
+    function parseTimeInput(value) {
+        var text = String(value == null ? '' : value).trim();
+        if (!text) return null;
+
+        var parts = text.split(':');
+        if (parts.length === 1) {
+            var single = Number(parts[0]);
+            return Number.isFinite(single) && single >= 0 ? single : null;
+        }
+        if (parts.length > 3) return null;
+
+        var total = 0;
+        for (var i = 0; i < parts.length; i++) {
+            var part = Number(parts[i]);
+            if (!Number.isFinite(part) || part < 0) return null;
+            total = total * 60 + part;
+        }
+        return total;
+    }
+
     function showToast(message, type) {
         document.body.dispatchEvent(new CustomEvent('showToast', {
             detail: { message: message, type: type || 'success' }
@@ -86,7 +108,6 @@
             forwardButton: root.querySelector('#fmForward'),
             startInput: root.querySelector('#fmStartInput'),
             endInput: root.querySelector('#fmEndInput'),
-            startLabel: root.querySelector('#fmStartLabel'),
             endLabel: root.querySelector('#fmEndLabel'),
             suggestion: root.querySelector('#fmSuggestion'),
             saveButton: root.querySelector('#fmSave'),
@@ -186,15 +207,12 @@
         }
 
         function updateInputs() {
-            if (el.startInput) el.startInput.value = roundTenths(state.start);
-            if (el.endInput) el.endInput.value = roundTenths(state.endOffset);
-            if (el.startLabel) el.startLabel.textContent = formatTime(state.start);
+            if (el.startInput) el.startInput.value = formatTime(state.start);
+            if (el.endInput) el.endInput.value = formatTime(state.endOffset);
             if (el.endLabel) {
-                if (state.duration) {
-                    el.endLabel.textContent = 'at ' + formatTime(state.duration - state.endOffset);
-                } else {
-                    el.endLabel.textContent = '-' + formatTime(state.endOffset);
-                }
+                el.endLabel.textContent = state.duration
+                    ? 'at ' + formatTime(state.duration - state.endOffset)
+                    : '';
             }
         }
 
@@ -595,14 +613,14 @@
         function bindInputs() {
             if (el.startInput) {
                 el.startInput.addEventListener('change', function () {
-                    var value = numberOrNull(el.startInput.value);
+                    var value = parseTimeInput(el.startInput.value);
                     if (value !== null) setStartFromSeconds(value);
                     else updateMarkers();
                 });
             }
             if (el.endInput) {
                 el.endInput.addEventListener('change', function () {
-                    var value = numberOrNull(el.endInput.value);
+                    var value = parseTimeInput(el.endInput.value);
                     if (value !== null) setEndOffsetFromSeconds(value);
                     else updateMarkers();
                 });

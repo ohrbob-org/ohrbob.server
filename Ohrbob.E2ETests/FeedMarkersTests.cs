@@ -110,7 +110,6 @@ public class FeedMarkersTests : E2EPageTest
         await Expect(Page.Locator("#resolvedList .fm-episode-item")).ToHaveCountAsync(2, new() { Timeout = 20000 });
         await Expect(Page.Locator(".editor-title")).ToContainTextAsync("Marker Station");
         await Expect(Page.Locator("#fmMarkersTitle")).ToHaveTextAsync("Markers");
-        await Expect(Page.Locator(".fm-selected-feed")).ToContainTextAsync("Marker Feed");
         await Expect(Page.Locator("#fmWaveform")).ToBeVisibleAsync();
         await Expect(Page.Locator("#fmStartInput")).ToBeEditableAsync();
         await Expect(Page.Locator("#fmEndInput")).ToBeEditableAsync();
@@ -136,8 +135,8 @@ public class FeedMarkersTests : E2EPageTest
         });
 
         // Save this account's pair.
-        await Page.Locator("#fmStartInput").FillAsync("1");
-        await Page.Locator("#fmEndInput").FillAsync("1");
+        await Page.Locator("#fmStartInput").FillAsync("0:01");
+        await Page.Locator("#fmEndInput").FillAsync("0:01");
         await Page.Locator("#fmSave").ClickAsync();
         await Expect(Page.Locator("#toast-body-text")).ToContainTextAsync("Markers saved", new() { Timeout = 15000 });
 
@@ -150,7 +149,7 @@ public class FeedMarkersTests : E2EPageTest
 
         // Reload: our override is still 1/1 while the suggestion is 2/2.
         await Page.GotoAsync(Page.Url);
-        await Expect(Page.Locator("#fmStartInput")).ToHaveValueAsync("1", new() { Timeout = 20000 });
+        await Expect(Page.Locator("#fmStartInput")).ToHaveValueAsync("0:01", new() { Timeout = 20000 });
         await Expect(Page.Locator("#fmSuggestion")).ToContainTextAsync("Suggestion");
         await Expect(Page.Locator("#fmSuggestion")).ToContainTextAsync("start 0:02");
         await Expect(Page.Locator("#fmUseSuggestion")).ToBeEnabledAsync();
@@ -158,14 +157,14 @@ public class FeedMarkersTests : E2EPageTest
         // Dropping the override makes the remaining average effective again.
         await Page.Locator("#fmUseSuggestion").ClickAsync();
         await Expect(Page.Locator("#toast-body-text")).ToContainTextAsync("Using the suggested markers", new() { Timeout = 15000 });
-        await Expect(Page.Locator("#fmStartInput")).ToHaveValueAsync("3", new() { Timeout = 10000 });
-        await Expect(Page.Locator("#fmEndInput")).ToHaveValueAsync("3", new() { Timeout = 10000 });
+        await Expect(Page.Locator("#fmStartInput")).ToHaveValueAsync("0:03", new() { Timeout = 10000 });
+        await Expect(Page.Locator("#fmEndInput")).ToHaveValueAsync("0:03", new() { Timeout = 10000 });
         await Expect(Page.Locator("#fmSuggestion")).ToContainTextAsync("Using the suggestion");
         await Expect(Page.Locator("#fmSuggestion")).ToContainTextAsync("start 0:03");
 
         // Persisted: a reload still starts from the suggestion and has no override.
         await Page.GotoAsync(Page.Url);
-        await Expect(Page.Locator("#fmStartInput")).ToHaveValueAsync("3", new() { Timeout = 20000 });
+        await Expect(Page.Locator("#fmStartInput")).ToHaveValueAsync("0:03", new() { Timeout = 20000 });
         var hasOverride = await Page.EvaluateAsync<string>(
             "() => document.getElementById('feedMarkers').dataset.hasOverride");
         Assert.That(hasOverride, Is.EqualTo("false"));

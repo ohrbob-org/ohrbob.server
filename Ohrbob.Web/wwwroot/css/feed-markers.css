@@ -90,31 +90,11 @@
     margin-bottom: 16px;
 }
 
-.fm-selected-feed {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    margin: 4px 0 0;
-    color: var(--metro-muted);
-    font-family: var(--metro-body);
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1.3;
-    overflow-wrap: anywhere;
-}
-
-.fm-selected-feed__dot {
-    flex: 0 0 auto;
-    width: 8px;
-    height: 8px;
-}
-
 .fm-panel {
     padding: 20px;
-    border: 1px solid var(--metro-hairline);
+    border: 0;
     border-left: 4px solid var(--fm-accent);
-    background: var(--metro-tile);
+    background: transparent;
 }
 
 .fm-waveform-wrap {
@@ -310,17 +290,15 @@
 }
 
 .fm-field {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 4px 10px;
+    display: block;
     padding: 12px;
     border: 1px solid var(--metro-hairline);
     background: var(--metro-tile-alt);
 }
 
 .fm-field > span {
-    grid-column: 1 / -1;
+    display: block;
+    margin-bottom: 6px;
     color: var(--metro-muted);
     font-family: var(--metro-mono);
     font-size: 10px;
@@ -328,9 +306,16 @@
     text-transform: uppercase;
 }
 
-.fm-field input {
-    width: 100%;
+.fm-field__value {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fm-field__value input {
+    flex: 1 1 auto;
     min-width: 0;
+    width: 100%;
     padding: 6px 8px;
     border: 1px solid var(--metro-hairline);
     border-radius: 0;
@@ -338,9 +323,11 @@
     color: var(--metro-ink);
     font-family: var(--metro-mono);
     font-size: 16px;
+    font-variant-numeric: tabular-nums;
 }
 
 .fm-field em {
+    flex: 0 0 auto;
     color: var(--metro-ink);
     font-family: var(--metro-mono);
     font-size: 12px;
