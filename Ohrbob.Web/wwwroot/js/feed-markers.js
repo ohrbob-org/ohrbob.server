@@ -41,6 +41,29 @@
         }));
     }
 
+    // Drop waveform entries that are older than the TTL even if the user never
+    // revisits that episode, so the origin's storage does not accumulate them.
+    function pruneExpiredCache() {
+        try {
+            var now = Date.now();
+            for (var i = localStorage.length - 1; i >= 0; i--) {
+                var key = localStorage.key(i);
+                if (!key || key.indexOf(CACHE_PREFIX) !== 0) continue;
+                try {
+                    var parsed = JSON.parse(localStorage.getItem(key));
+                    var age = now - Number(parsed && parsed.cachedAt);
+                    if (!Number.isFinite(age) || age > CACHE_MAX_AGE_MS) {
+                        localStorage.removeItem(key);
+                    }
+                } catch (error) {
+                    localStorage.removeItem(key);
+                }
+            }
+        } catch (error) {
+            // Storage unavailable: nothing to prune.
+        }
+    }
+
     function init(root) {
         if (!root || root._fmBound) return;
         root._fmBound = true;
@@ -730,6 +753,8 @@
     function initAll() {
         document.querySelectorAll('#feedMarkers').forEach(init);
     }
+
+    pruneExpiredCache();
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initAll);

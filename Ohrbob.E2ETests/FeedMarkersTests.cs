@@ -313,18 +313,33 @@ public class FeedMarkersTests : E2EPageTest
         await Page.ReloadAsync();
         await Expect(Page.Locator("#fmTimeDuration")).ToHaveTextAsync("16:27", new() { Timeout = 20000 });
 
-        // An entry older than 24 h is discarded and removed from storage.
+        // An entry older than 24 h is discarded and removed from storage, even
+        // when it belongs to an episode the page never opens.
         await Page.EvaluateAsync(
-            @"(args) => localStorage.setItem(args.key, JSON.stringify({
-                duration: 987,
-                peaks: [0.1, 0.2],
-                cachedAt: Date.now() - 25 * 60 * 60 * 1000
-            }))",
+            @"(args) => {
+                const stale = Date.now() - 25 * 60 * 60 * 1000;
+                localStorage.setItem(args.key, JSON.stringify({
+                    duration: 987,
+                    peaks: [0.1, 0.2],
+                    cachedAt: stale
+                }));
+                localStorage.setItem(args.key + ':unvisited', JSON.stringify({
+                    duration: 987,
+                    peaks: [0.1, 0.2],
+                    cachedAt: stale
+                }));
+            }",
             new { key = cacheKey });
         await Page.ReloadAsync();
         await Expect(Page.Locator("#fmTimeDuration")).Not.ToHaveTextAsync("16:27", new() { Timeout = 20000 });
         var stored = await Page.EvaluateAsync<string?>("(key) => localStorage.getItem(key)", cacheKey);
-        Assert.That(stored, Is.Null, "An expired cache entry must be removed");
+        var unvisited = await Page.EvaluateAsync<string?>(
+            "(key) => localStorage.getItem(key + ':unvisited')", cacheKey);
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored, Is.Null, "An expired cache entry must be removed");
+            Assert.That(unvisited, Is.Null, "Expired entries for unvisited episodes must be pruned");
+        });
     }
 
     private async Task ExpectWidgetTrackAsync(string title, int timeoutMs = 30000)
