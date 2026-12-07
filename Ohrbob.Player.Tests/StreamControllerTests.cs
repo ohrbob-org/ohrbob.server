@@ -92,6 +92,8 @@ public class StreamControllerTests
         public string? streamUri { get; set; }
         public string? link { get; set; }
         public int playheadPositionSeconds { get; set; }
+        public double? startMarkerSeconds { get; set; }
+        public double? endMarkerOffsetSeconds { get; set; }
     }
 
     public class PlaylistResponse
@@ -113,6 +115,8 @@ public class StreamControllerTests
         public DateTime? publishedAt { get; set; }
         public bool isCurrent { get; set; }
         public bool isCompleted { get; set; }
+        public double? startMarkerSeconds { get; set; }
+        public double? endMarkerOffsetSeconds { get; set; }
     }
 
     [Test]
@@ -634,6 +638,140 @@ public class StreamControllerTests
         // "next" is positional: the next unplayed episode after the current position
         Assert.That(status.next, Is.Not.Null);
         Assert.That(status.next.title, Is.EqualTo("Ep 3"));
+    }
+
+    [Test]
+    public async Task GetStatus_WithOwnOverride_ExposesMarkerFields()
+    {
+        var (stationId, episodeId) = await SeedMarkerScenarioAsync();
+        await _app.MongoDbContext.GetCollection<FeedMarker>("FeedMarkerCollection").InsertOneAsync(new FeedMarker
+        {
+            Id = ObjectId.GenerateNewId().ToString(),
+            FeedId = "feed-1",
+            FeedUrl = "https://feed.url",
+            AccountId = "marker-account",
+            StartSeconds = 12,
+            EndOffsetSeconds = 34
+        });
+
+        _client.DefaultRequestHeaders.Add("X-Stream-Token", "token-123");
+        var status = await (await _client.GetAsync("/stream/status")).Content.ReadFromJsonAsync<StatusResponse>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(status!.current!.episodeId, Is.EqualTo(episodeId));
+            Assert.That(status.current.startMarkerSeconds, Is.EqualTo(12));
+            Assert.That(status.current.endMarkerOffsetSeconds, Is.EqualTo(34));
+            Assert.That(status.next!.startMarkerSeconds, Is.EqualTo(12));
+        });
+        _ = stationId;
+    }
+
+    [Test]
+    public async Task GetStatus_WithoutOverride_FallsBackToSuggestion()
+    {
+        await SeedMarkerScenarioAsync();
+        await _app.MongoDbContext.GetCollection<FeedMarkerSuggestion>("FeedMarkerSuggestionCollection")
+            .InsertOneAsync(new FeedMarkerSuggestion
+            {
+                Id = ObjectId.GenerateNewId().ToString(),
+                FeedId = "feed-1",
+                FeedUrl = "https://feed.url",
+                StartSeconds = 7,
+                EndOffsetSeconds = 9,
+                SampleCount = 3
+            });
+
+        _client.DefaultRequestHeaders.Add("X-Stream-Token", "token-123");
+        var status = await (await _client.GetAsync("/stream/status")).Content.ReadFromJsonAsync<StatusResponse>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(status!.current!.startMarkerSeconds, Is.EqualTo(7));
+            Assert.That(status.current.endMarkerOffsetSeconds, Is.EqualTo(9));
+        });
+    }
+
+    [Test]
+    public async Task GetStatus_WithoutMarkers_LeavesFieldsNull()
+    {
+        await SeedMarkerScenarioAsync();
+
+        _client.DefaultRequestHeaders.Add("X-Stream-Token", "token-123");
+        var status = await (await _client.GetAsync("/stream/status")).Content.ReadFromJsonAsync<StatusResponse>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(status!.current!.startMarkerSeconds, Is.Null);
+            Assert.That(status.current.endMarkerOffsetSeconds, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task GetPlaylist_IncludesMarkers()
+    {
+        await SeedMarkerScenarioAsync();
+        await _app.MongoDbContext.GetCollection<FeedMarker>("FeedMarkerCollection").InsertOneAsync(new FeedMarker
+        {
+            Id = ObjectId.GenerateNewId().ToString(),
+            FeedId = "feed-1",
+            FeedUrl = "https://feed.url",
+            AccountId = "marker-account",
+            StartSeconds = 11,
+            EndOffsetSeconds = 22
+        });
+
+        _client.DefaultRequestHeaders.Add("X-Stream-Token", "token-123");
+        var playlist = await (await _client.GetAsync("/stream/playlist")).Content.ReadFromJsonAsync<PlaylistResponse>();
+
+        var current = playlist!.episodes!.Single(e => e.isCurrent);
+        Assert.Multiple(() =>
+        {
+            Assert.That(current.startMarkerSeconds, Is.EqualTo(11));
+            Assert.That(current.endMarkerOffsetSeconds, Is.EqualTo(22));
+        });
+    }
+
+    /// <summary>Seeds an account/profile, a one-feed station and two episodes.</summary>
+    private async Task<(string StationId, string EpisodeId)> SeedMarkerScenarioAsync()
+    {
+        var stationId = ObjectId.GenerateNewId().ToString();
+        var episodeId = ObjectId.GenerateNewId().ToString();
+        var profile = new Profile
+        {
+            AccountId = "marker-account",
+            StreamToken = "token-123",
+            AllowedStationIds = new[] { stationId },
+            LastActiveStationId = stationId,
+            LastActiveEpisodeId = episodeId
+        };
+
+        await _app.MongoDbContext.GetCollection<Profile>("ProfileCollection").InsertOneAsync(profile);
+        await _app.MongoDbContext.GetCollection<Station>("StationCollection")
+            .InsertOneAsync(CreateOldestFirstStation(stationId));
+        await SeedEpisodesAsync(
+            new Episode
+            {
+                Id = episodeId,
+                FeedId = "feed-1",
+                FeedUrl = "https://feed.url",
+                Title = "Current",
+                PublishedAt = DateTime.UtcNow.AddDays(-1),
+                AudioUrl = "https://audio/current"
+            },
+            new Episode
+            {
+                Id = ObjectId.GenerateNewId().ToString(),
+                FeedId = "feed-1",
+                FeedUrl = "https://feed.url",
+                Title = "Next",
+                PublishedAt = DateTime.UtcNow,
+                AudioUrl = "https://audio/next"
+            });
+        await _app.MongoDbContext.GetCollection<Feed>("FeedCollection")
+            .InsertOneAsync(new Feed { Url = "https://feed.url", Title = "Feed Title" });
+
+        return (stationId, episodeId);
     }
 
     private static Station CreateOldestFirstStation(string stationId, string feedUrl = "https://feed.url") =>

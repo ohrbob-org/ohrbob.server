@@ -18,6 +18,7 @@ public class StreamController : ControllerBase
     private readonly PlayerContextService _contextService;
     private readonly ListenStateService _listenStateService;
     private readonly PlaybackStrategyService _playbackStrategy;
+    private readonly FeedMarkersService _feedMarkers;
     private readonly IMongoCollection<Station> _stations;
     private readonly IMongoCollection<Episode> _episodes;
     private readonly IMongoCollection<Profile> _profiles;
@@ -31,6 +32,7 @@ public class StreamController : ControllerBase
         PlayerContextService contextService, 
         ListenStateService listenStateService, 
         PlaybackStrategyService playbackStrategy,
+        FeedMarkersService feedMarkers,
         MongoDbContext dbContext,
         IOptions<SubscriptionTiersOptions> tierOptions,
         IConfiguration configuration,
@@ -39,6 +41,7 @@ public class StreamController : ControllerBase
         _contextService = contextService;
         _listenStateService = listenStateService;
         _playbackStrategy = playbackStrategy;
+        _feedMarkers = feedMarkers;
         _stations = dbContext.GetCollection<Station>("StationCollection");
         _episodes = dbContext.GetCollection<Episode>("EpisodeCollection");
         _profiles = dbContext.GetCollection<Profile>("ProfileCollection");
@@ -148,6 +151,17 @@ public class StreamController : ControllerBase
         var nextEpisode = await _playbackStrategy.GetNextEpisodeAsync(station, currentEpisode.Id, profile);
         var prevEpisode = await _playbackStrategy.GetPreviousEpisodeAsync(station, currentEpisode.Id, profile);
 
+        var markerUrls = new[] { currentEpisode.FeedUrl, nextEpisode?.FeedUrl, prevEpisode?.FeedUrl }
+            .Where(url => !string.IsNullOrWhiteSpace(url))
+            .Select(url => url!)
+            .ToArray();
+        var markers = await _feedMarkers.GetEffectiveByFeedUrlAsync(profile.AccountId, markerUrls);
+
+        double? StartMarker(Episode episode) =>
+            markers.TryGetValue(episode.FeedUrl, out var marker) ? marker.StartSeconds : null;
+        double? EndMarkerOffset(Episode episode) =>
+            markers.TryGetValue(episode.FeedUrl, out var marker) ? marker.EndOffsetSeconds : null;
+
         // Resolve feed titles for artist display (feed title fallback to station name)
         var stationFeeds = await _feeds.Find(f => station.Feeds.Contains(f.Url)).ToListAsync();
         string ResolveArtist(Episode ep) =>
@@ -170,7 +184,9 @@ public class StreamController : ControllerBase
                 coverUrl = string.IsNullOrWhiteSpace(currentEpisode.ImageUrl) ? null : currentEpisode.ImageUrl,
                 streamUri = currentEpisode.AudioUrl, // Using AudioUrl from Episode
                 link = string.IsNullOrWhiteSpace(currentEpisode.AudioUrl) ? null : currentEpisode.AudioUrl,
-                playheadPositionSeconds = position
+                playheadPositionSeconds = position,
+                startMarkerSeconds = StartMarker(currentEpisode),
+                endMarkerOffsetSeconds = EndMarkerOffset(currentEpisode)
             },
             next = nextEpisode == null ? null : new {
                 episodeId = nextEpisode.Id,
@@ -179,7 +195,9 @@ public class StreamController : ControllerBase
                 artist = ResolveArtist(nextEpisode),
                 coverUrl = string.IsNullOrWhiteSpace(nextEpisode.ImageUrl) ? null : nextEpisode.ImageUrl,
                 streamUri = nextEpisode.AudioUrl,
-                link = string.IsNullOrWhiteSpace(nextEpisode.AudioUrl) ? null : nextEpisode.AudioUrl
+                link = string.IsNullOrWhiteSpace(nextEpisode.AudioUrl) ? null : nextEpisode.AudioUrl,
+                startMarkerSeconds = StartMarker(nextEpisode),
+                endMarkerOffsetSeconds = EndMarkerOffset(nextEpisode)
             },
             prev = prevEpisode == null ? null : new {
                 episodeId = prevEpisode.Id,
@@ -188,7 +206,9 @@ public class StreamController : ControllerBase
                 artist = ResolveArtist(prevEpisode),
                 coverUrl = string.IsNullOrWhiteSpace(prevEpisode.ImageUrl) ? null : prevEpisode.ImageUrl,
                 streamUri = prevEpisode.AudioUrl,
-                link = string.IsNullOrWhiteSpace(prevEpisode.AudioUrl) ? null : prevEpisode.AudioUrl
+                link = string.IsNullOrWhiteSpace(prevEpisode.AudioUrl) ? null : prevEpisode.AudioUrl,
+                startMarkerSeconds = StartMarker(prevEpisode),
+                endMarkerOffsetSeconds = EndMarkerOffset(prevEpisode)
             }
         });
     }
@@ -216,6 +236,8 @@ public class StreamController : ControllerBase
 
         var current = await ResolveCurrentEpisodeAsync(station, profile);
         var feeds = await _feeds.Find(f => station.Feeds.Contains(f.Url)).ToListAsync();
+        var markers = await _feedMarkers.GetEffectiveByFeedUrlAsync(
+            profile.AccountId, station.Feeds ?? Array.Empty<string>());
         string Artist(Episode ep) =>
             feeds.FirstOrDefault(f => f.Url == ep.FeedUrl || f.Id == ep.FeedId)?.Title ?? station.Name;
 
@@ -275,7 +297,9 @@ public class StreamController : ControllerBase
             streamUri = ep.AudioUrl,
             publishedAt = ep.PublishedAt,
             isCurrent,
-            isCompleted
+            isCompleted,
+            startMarkerSeconds = markers.TryGetValue(ep.FeedUrl, out var marker) ? marker.StartSeconds : (double?)null,
+            endMarkerOffsetSeconds = markers.TryGetValue(ep.FeedUrl, out marker) ? marker.EndOffsetSeconds : (double?)null
         };
     }
 
