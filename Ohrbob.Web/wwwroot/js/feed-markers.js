@@ -1,0 +1,699 @@
+/* Feed marker editor: coarse browser-side waveform, draggable markers,
+   preview playback, and immediate save. Loaded once by _Layout; initialised
+   for every htmx swap or history restore. */
+(function () {
+    'use strict';
+
+    var WAVEFORM_BUCKETS = 640;
+    var SKIP_SECONDS = 10;
+    var CACHE_PREFIX = 'ohrbob_waveform_v1:';
+    var MIN_GAP_SECONDS = 1;
+
+    function numberOrNull(value) {
+        if (value === undefined || value === null || value === '') return null;
+        var parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : null;
+    }
+
+    function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+    }
+
+    function roundTenths(value) {
+        return Math.round(value * 10) / 10;
+    }
+
+    function formatTime(seconds) {
+        var total = Math.max(0, Math.round(Number(seconds) || 0));
+        var hours = Math.floor(total / 3600);
+        var minutes = Math.floor((total % 3600) / 60);
+        var secs = total % 60;
+        if (hours > 0) {
+            return hours + ':' + String(minutes).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+        }
+        return minutes + ':' + String(secs).padStart(2, '0');
+    }
+
+    function showToast(message, type) {
+        document.body.dispatchEvent(new CustomEvent('showToast', {
+            detail: { message: message, type: type || 'success' }
+        }));
+    }
+
+    function init(root) {
+        if (!root || root._fmBound) return;
+        root._fmBound = true;
+
+        var el = {
+            select: root.querySelector('#fmEpisodeSelect'),
+            wave: root.querySelector('#fmWaveform'),
+            canvas: root.querySelector('#fmCanvas'),
+            waveStatus: root.querySelector('#fmWaveStatus'),
+            startMarker: root.querySelector('#fmStartMarker'),
+            endMarker: root.querySelector('#fmEndMarker'),
+            suggestedStart: root.querySelector('#fmSuggestedStart'),
+            suggestedEnd: root.querySelector('#fmSuggestedEnd'),
+            playhead: root.querySelector('#fmPlayhead'),
+            currentTime: root.querySelector('#fmTimeCurrent'),
+            totalTime: root.querySelector('#fmTimeDuration'),
+            audio: root.querySelector('#fmAudio'),
+            playButton: root.querySelector('#fmPlay'),
+            backButton: root.querySelector('#fmBack'),
+            forwardButton: root.querySelector('#fmForward'),
+            startInput: root.querySelector('#fmStartInput'),
+            endInput: root.querySelector('#fmEndInput'),
+            startLabel: root.querySelector('#fmStartLabel'),
+            endLabel: root.querySelector('#fmEndLabel'),
+            suggestion: root.querySelector('#fmSuggestion'),
+            saveButton: root.querySelector('#fmSave'),
+            useSuggestionButton: root.querySelector('#fmUseSuggestion'),
+            token: root.querySelector('input[name="__RequestVerificationToken"]')
+        };
+
+        if (!el.select || !el.wave || !el.canvas || !el.audio) return;
+
+        var state = {
+            duration: numberOrNull(root.dataset.duration) || 0,
+            peaks: null,
+            start: numberOrNull(root.dataset.startSeconds),
+            endOffset: numberOrNull(root.dataset.endOffsetSeconds),
+            hasOverride: root.dataset.hasOverride === 'true',
+            suggestedStart: numberOrNull(root.dataset.suggestedStartSeconds),
+            suggestedEndOffset: numberOrNull(root.dataset.suggestedEndOffsetSeconds),
+            suggestionCount: Number(root.dataset.suggestionCount) || 0,
+            dragging: null,
+            started: false,
+            decodeToken: 0
+        };
+
+        if (state.start === null) state.start = 0;
+        if (state.endOffset === null) state.endOffset = 0;
+
+        function currentOption() {
+            return el.select.options[el.select.selectedIndex] || null;
+        }
+
+        function hasSuggestion() {
+            return state.suggestedStart !== null && state.suggestedEndOffset !== null;
+        }
+
+        function endAbsolute() {
+            if (!state.duration) return null;
+            return clamp(state.duration - state.endOffset, 0, state.duration);
+        }
+
+        function startPercent() {
+            if (!state.duration) return 0;
+            return clamp(state.start / state.duration, 0, 1) * 100;
+        }
+
+        function endPercent() {
+            if (!state.duration) return 100;
+            return clamp((state.duration - state.endOffset) / state.duration, 0, 1) * 100;
+        }
+
+        function setWaveStatus(text) {
+            if (!el.waveStatus) return;
+            if (!text) {
+                el.waveStatus.textContent = '';
+                el.waveStatus.classList.add('is-hidden');
+            } else {
+                el.waveStatus.textContent = text;
+                el.waveStatus.classList.remove('is-hidden');
+            }
+        }
+
+        function updateSuggestion() {
+            if (!el.suggestion) return;
+            var parts = [];
+            if (state.hasOverride) {
+                if (hasSuggestion()) {
+                    parts.push('Suggestion: start ' + formatTime(state.suggestedStart) +
+                        ', end ' + formatTime(state.suggestedEndOffset) + ' from the end (' +
+                        (state.suggestionCount === 1 ? '1 edit' : state.suggestionCount + ' edits') + ').');
+                } else {
+                    parts.push('No suggestion yet. Your pair is the first for this feed.');
+                }
+            } else if (hasSuggestion()) {
+                parts.push('Using the suggestion: start ' + formatTime(state.suggestedStart) +
+                    ', end ' + formatTime(state.suggestedEndOffset) + ' from the end (' +
+                    (state.suggestionCount === 1 ? '1 edit' : state.suggestionCount + ' edits') + ').');
+            } else {
+                parts.push('No markers yet. Set the first pair for this feed.');
+            }
+            el.suggestion.textContent = parts.join(' ');
+            if (el.useSuggestionButton) {
+                el.useSuggestionButton.disabled = !state.hasOverride || !hasSuggestion();
+            }
+        }
+
+        function updateInputs() {
+            if (el.startInput) el.startInput.value = roundTenths(state.start);
+            if (el.endInput) el.endInput.value = roundTenths(state.endOffset);
+            if (el.startLabel) el.startLabel.textContent = formatTime(state.start);
+            if (el.endLabel) {
+                if (state.duration) {
+                    el.endLabel.textContent = 'at ' + formatTime(state.duration - state.endOffset);
+                } else {
+                    el.endLabel.textContent = '-' + formatTime(state.endOffset);
+                }
+            }
+        }
+
+        function updateMarkerPositions() {
+            var startPct = startPercent();
+            var endPct = endPercent();
+            if (el.startMarker) {
+                el.startMarker.style.left = startPct + '%';
+                el.startMarker.setAttribute('aria-valuenow', String(roundTenths(state.start)));
+                if (state.duration) el.startMarker.setAttribute('aria-valuemax', String(Math.round(state.duration)));
+            }
+            if (el.endMarker) {
+                el.endMarker.style.left = endPct + '%';
+                el.endMarker.setAttribute('aria-valuenow', String(roundTenths(state.endOffset)));
+                if (state.duration) {
+                    el.endMarker.setAttribute('aria-valuemax', String(Math.round(state.duration)));
+                    el.endMarker.setAttribute('aria-valuetext',
+                        formatTime(state.endOffset) + ' before the end');
+                }
+            }
+
+            if (el.suggestedStart && el.suggestedEnd) {
+                var showSuggestion = state.hasOverride && hasSuggestion() && state.duration > 0;
+                el.suggestedStart.hidden = !showSuggestion;
+                el.suggestedEnd.hidden = !showSuggestion;
+                if (showSuggestion) {
+                    el.suggestedStart.style.left = (clamp(state.suggestedStart / state.duration, 0, 1) * 100) + '%';
+                    el.suggestedEnd.style.left =
+                        (clamp((state.duration - state.suggestedEndOffset) / state.duration, 0, 1) * 100) + '%';
+                }
+            }
+        }
+
+        function updateMarkers() {
+            updateInputs();
+            updateMarkerPositions();
+            updateSuggestion();
+        }
+
+        function resizeCanvas() {
+            var rect = el.canvas.getBoundingClientRect();
+            var dpr = window.devicePixelRatio || 1;
+            var width = Math.max(1, rect.width);
+            var height = Math.max(1, rect.height);
+            el.canvas.width = Math.round(width * dpr);
+            el.canvas.height = Math.round(height * dpr);
+            var ctx = el.canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            return { ctx: ctx, width: width, height: height };
+        }
+
+        function drawFlat(ctx, width, height) {
+            var mid = height / 2;
+            ctx.fillStyle = 'rgba(255,255,255,0.18)';
+            ctx.fillRect(0, mid - 0.5, width, 1);
+            var bars = Math.min(160, Math.floor(width / 6));
+            var barWidth = width / bars;
+            ctx.fillStyle = 'rgba(255,255,255,0.10)';
+            for (var i = 0; i < bars; i++) {
+                var wobble = 0.15 + 0.35 * Math.abs(Math.sin(i * 0.7));
+                var h = Math.max(2, height * 0.55 * wobble);
+                ctx.fillRect(i * barWidth + barWidth * 0.25, mid - h / 2, Math.max(1, barWidth * 0.5), h);
+            }
+        }
+
+        function draw() {
+            var size = resizeCanvas();
+            var ctx = size.ctx;
+            var width = size.width;
+            var height = size.height;
+            ctx.clearRect(0, 0, width, height);
+
+            if (!state.peaks || state.peaks.length === 0) {
+                drawFlat(ctx, width, height);
+                return;
+            }
+
+            var mid = height / 2;
+            var count = state.peaks.length;
+            var barWidth = width / count;
+            var barGap = Math.min(1.5, Math.max(0.4, barWidth * 0.35));
+            var playedX = state.duration ? (el.audio.currentTime / state.duration) * width : 0;
+
+            ctx.fillStyle = 'rgba(255,255,255,0.34)';
+            ctx.beginPath();
+            for (var i = 0; i < count; i++) {
+                var peak = clamp(state.peaks[i], 0, 1);
+                var h = Math.max(2, peak * (height - 8));
+                var x = i * barWidth;
+                if (x + barWidth / 2 <= playedX) {
+                    ctx.fillRect(x, mid - h / 2, Math.max(1, barWidth - barGap), h);
+                }
+            }
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(255,255,255,0.68)';
+            ctx.beginPath();
+            for (var j = 0; j < count; j++) {
+                var peak2 = clamp(state.peaks[j], 0, 1);
+                var h2 = Math.max(2, peak2 * (height - 8));
+                var x2 = j * barWidth;
+                if (x2 + barWidth / 2 > playedX) {
+                    ctx.fillRect(x2, mid - h2 / 2, Math.max(1, barWidth - barGap), h2);
+                }
+            }
+            ctx.fill();
+        }
+
+        function computePeaks(buffer, buckets) {
+            var channel = buffer.getChannelData(0);
+            var total = channel.length;
+            var count = Math.min(buckets, Math.max(1, total));
+            var bucketSize = total / count;
+            // Deliberately coarse: visit a bounded number of samples per bucket
+            // instead of every sample, so long episodes stay cheap.
+            var stride = Math.max(1, Math.floor(bucketSize / 64));
+            var peaks = new Array(count);
+
+            for (var b = 0; b < count; b++) {
+                var start = Math.floor(b * bucketSize);
+                var end = Math.min(total, Math.floor((b + 1) * bucketSize));
+                var max = 0;
+                for (var i = start; i < end; i += stride) {
+                    var value = Math.abs(channel[i]);
+                    if (value > max) max = value;
+                }
+                peaks[b] = Math.min(1, max);
+            }
+            return peaks;
+        }
+
+        function readCache(episodeId) {
+            try {
+                var raw = localStorage.getItem(CACHE_PREFIX + episodeId);
+                if (!raw) return null;
+                var parsed = JSON.parse(raw);
+                if (!parsed || !Array.isArray(parsed.peaks) || !Number.isFinite(parsed.duration)) return null;
+                return parsed;
+            } catch (error) {
+                return null;
+            }
+        }
+
+        function writeCache(episodeId, duration, peaks) {
+            try {
+                localStorage.setItem(CACHE_PREFIX + episodeId, JSON.stringify({
+                    duration: duration,
+                    peaks: peaks
+                }));
+            } catch (error) {
+                // Quota/unavailable: decoding again next time is acceptable.
+            }
+        }
+
+        function applyDuration(duration) {
+            if (!Number.isFinite(duration) || duration <= 0) return;
+            state.duration = duration;
+            if (el.totalTime) el.totalTime.textContent = formatTime(duration);
+            updateMarkerPositions();
+            updateInputs();
+        }
+
+        function loadWaveform(episodeId, audioSrc) {
+            var token = ++state.decodeToken;
+            state.peaks = null;
+            state.duration = 0;
+            draw();
+            setWaveStatus('Reading waveform…');
+
+            var cached = readCache(episodeId);
+            if (cached) {
+                state.peaks = cached.peaks;
+                applyDuration(cached.duration);
+                setWaveStatus('');
+                draw();
+                updateMarkers();
+                return;
+            }
+
+            var AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx || !audioSrc) {
+                setWaveStatus('Waveform unavailable');
+                drawFlat(resizeCanvas().ctx, el.canvas.clientWidth, el.canvas.clientHeight);
+                return;
+            }
+
+            fetch(audioSrc, { credentials: 'same-origin' })
+                .then(function (response) {
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    return response.arrayBuffer();
+                })
+                .then(function (buffer) {
+                    var context = new AudioCtx();
+                    return context.decodeAudioData(buffer).then(function (decoded) {
+                        return { context: context, decoded: decoded };
+                    });
+                })
+                .then(function (result) {
+                    try { result.context.close(); } catch (error) { /* already closed */ }
+                    if (token !== state.decodeToken) return;
+
+                    var peaks = computePeaks(result.decoded, WAVEFORM_BUCKETS);
+                    var duration = result.decoded.duration;
+                    state.peaks = peaks;
+                    applyDuration(duration);
+                    writeCache(episodeId, duration, peaks);
+                    setWaveStatus('');
+                    draw();
+                    updateMarkers();
+                })
+                .catch(function () {
+                    if (token !== state.decodeToken) return;
+                    setWaveStatus('Waveform unavailable — markers still work');
+                    drawFlat(resizeCanvas().ctx, el.canvas.clientWidth, el.canvas.clientHeight);
+                });
+        }
+
+        function episodeUrl(episodeId) {
+            var url = new URL(window.location.href, window.location.origin);
+            if (episodeId) url.searchParams.set('episodeId', episodeId);
+            return url.toString();
+        }
+
+        function loadEpisode() {
+            var option = currentOption();
+            if (!option) return;
+            el.audio.pause();
+            el.audio.src = option.dataset.audioSrc || '';
+            el.audio.load();
+            state.started = false;
+            updatePlayButton();
+            if (el.currentTime) el.currentTime.textContent = '0:00';
+            if (el.playhead) {
+                el.playhead.classList.remove('is-visible');
+                el.playhead.style.left = '0%';
+            }
+            try {
+                window.history.replaceState(window.history.state, '', episodeUrl(option.value));
+            } catch (error) {
+                // Sandboxed contexts may refuse; the page still works.
+            }
+            loadWaveform(option.value, option.dataset.audioSrc);
+            updateMarkers();
+        }
+
+        function updatePlayButton() {
+            if (!el.playButton) return;
+            var playing = !el.audio.paused && !el.audio.ended;
+            var icon = el.playButton.querySelector('i');
+            if (icon) icon.className = playing ? 'bi bi-pause-fill' : 'bi bi-play-fill';
+            el.playButton.title = playing ? 'Pause' : 'Play';
+            el.playButton.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+        }
+
+        function updatePlayhead() {
+            var duration = state.duration || el.audio.duration;
+            if (!Number.isFinite(duration) || duration <= 0) return;
+            var pct = clamp(el.audio.currentTime / duration, 0, 1) * 100;
+            if (el.playhead) {
+                el.playhead.classList.add('is-visible');
+                el.playhead.style.left = pct + '%';
+            }
+            if (el.currentTime) el.currentTime.textContent = formatTime(el.audio.currentTime);
+            draw();
+        }
+
+        function seekTo(seconds) {
+            var duration = state.duration || el.audio.duration;
+            if (!Number.isFinite(duration) || duration <= 0) return;
+            el.audio.currentTime = clamp(seconds, 0, duration);
+            updatePlayhead();
+        }
+
+        function timeFromClientX(clientX) {
+            var rect = el.wave.getBoundingClientRect();
+            var ratio = clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+            return ratio * state.duration;
+        }
+
+        function setStartFromSeconds(seconds) {
+            var max = state.duration ? state.duration - state.endOffset - MIN_GAP_SECONDS : Infinity;
+            state.start = clamp(seconds, 0, Math.max(0, max));
+            updateMarkers();
+        }
+
+        function setEndOffsetFromSeconds(offset) {
+            var max = state.duration ? state.duration - state.start - MIN_GAP_SECONDS : Infinity;
+            state.endOffset = clamp(offset, 0, Math.max(0, max));
+            updateMarkers();
+        }
+
+        function bindMarkerDrag(marker, which) {
+            if (!marker) return;
+
+            function onMove(event) {
+                if (state.dragging !== which || !state.duration) return;
+                var seconds = timeFromClientX(event.clientX);
+                if (which === 'start') {
+                    setStartFromSeconds(seconds);
+                } else {
+                    setEndOffsetFromSeconds(state.duration - seconds);
+                }
+            }
+
+            function stop(event) {
+                if (state.dragging !== which) return;
+                state.dragging = null;
+                marker.classList.remove('is-dragging');
+                try { marker.releasePointerCapture(event.pointerId); } catch (error) { /* not captured */ }
+            }
+
+            marker.addEventListener('pointerdown', function (event) {
+                if (!state.duration) return;
+                event.preventDefault();
+                state.dragging = which;
+                marker.classList.add('is-dragging');
+                try { marker.setPointerCapture(event.pointerId); } catch (error) { /* ignore */ }
+                onMove(event);
+            });
+            marker.addEventListener('pointermove', onMove);
+            marker.addEventListener('pointerup', stop);
+            marker.addEventListener('pointercancel', stop);
+
+            marker.addEventListener('keydown', function (event) {
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                event.preventDefault();
+                var step = event.shiftKey ? SKIP_SECONDS : 1;
+                var direction = event.key === 'ArrowRight' ? 1 : -1;
+                if (which === 'start') {
+                    setStartFromSeconds(state.start + direction * step);
+                } else {
+                    setEndOffsetFromSeconds(state.endOffset - direction * step);
+                }
+            });
+        }
+
+        function bindInputs() {
+            if (el.startInput) {
+                el.startInput.addEventListener('change', function () {
+                    var value = numberOrNull(el.startInput.value);
+                    if (value !== null) setStartFromSeconds(value);
+                    else updateMarkers();
+                });
+            }
+            if (el.endInput) {
+                el.endInput.addEventListener('change', function () {
+                    var value = numberOrNull(el.endInput.value);
+                    if (value !== null) setEndOffsetFromSeconds(value);
+                    else updateMarkers();
+                });
+            }
+        }
+
+        function applyDto(dto) {
+            if (!dto) return;
+            state.hasOverride = Boolean(dto.hasOverride);
+            state.suggestedStart = numberOrNull(dto.suggestedStartSeconds);
+            state.suggestedEndOffset = numberOrNull(dto.suggestedEndOffsetSeconds);
+            state.suggestionCount = Number(dto.suggestionSampleCount) || 0;
+            state.start = numberOrNull(dto.startSeconds) === null ? 0 : numberOrNull(dto.startSeconds);
+            state.endOffset = numberOrNull(dto.endOffsetSeconds) === null ? 0 : numberOrNull(dto.endOffsetSeconds);
+            updateMarkers();
+        }
+
+        function antiforgeryToken() {
+            return el.token ? el.token.value : '';
+        }
+
+        function postForm(url, fields) {
+            var body = new URLSearchParams();
+            Object.keys(fields).forEach(function (key) {
+                body.set(key, fields[key]);
+            });
+            return fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'RequestVerificationToken': antiforgeryToken()
+                },
+                body: body.toString()
+            });
+        }
+
+        function validMarkers() {
+            if (!Number.isFinite(state.start) || state.start < 0) return false;
+            if (!Number.isFinite(state.endOffset) || state.endOffset < 0) return false;
+            if (state.duration > 0 && state.start + state.endOffset >= state.duration - MIN_GAP_SECONDS) return false;
+            return true;
+        }
+
+        function saveMarkers() {
+            if (!validMarkers()) {
+                showToast('The markers must leave at least one second of episode between them.', 'danger');
+                return;
+            }
+            if (el.saveButton) el.saveButton.disabled = true;
+            postForm(root.dataset.saveUrl, {
+                feedId: root.dataset.feedId,
+                startSeconds: String(roundTenths(state.start)),
+                endOffsetSeconds: String(roundTenths(state.endOffset))
+            })
+                .then(function (response) {
+                    if (!response.ok) throw new Error('Save failed');
+                    return response.json();
+                })
+                .then(function (dto) {
+                    applyDto(dto);
+                    showToast('Markers saved.', 'success');
+                })
+                .catch(function () {
+                    showToast('Could not save the markers.', 'danger');
+                })
+                .finally(function () {
+                    if (el.saveButton) el.saveButton.disabled = false;
+                });
+        }
+
+        function useSuggestion() {
+            if (!state.hasOverride) return;
+            if (el.useSuggestionButton) el.useSuggestionButton.disabled = true;
+            postForm(root.dataset.clearUrl, { feedId: root.dataset.feedId })
+                .then(function (response) {
+                    if (!response.ok) throw new Error('Clear failed');
+                    return response.json();
+                })
+                .then(function (dto) {
+                    applyDto(dto);
+                    showToast('Using the suggested markers.', 'success');
+                })
+                .catch(function () {
+                    showToast('Could not clear the marker override.', 'danger');
+                })
+                .finally(function () {
+                    updateSuggestion();
+                });
+        }
+
+        // --- Preview playback -------------------------------------------------
+        if (el.playButton) {
+            el.playButton.addEventListener('click', function () {
+                if (!el.audio.src) {
+                    var option = currentOption();
+                    if (option) el.audio.src = option.dataset.audioSrc || '';
+                }
+                if (!el.audio.paused) {
+                    el.audio.pause();
+                    return;
+                }
+                if (!state.started) {
+                    state.started = true;
+                    var start = state.start || 0;
+                    if (start > 0) {
+                        try { el.audio.currentTime = start; } catch (error) { /* metadata not ready */ }
+                    }
+                }
+                if (typeof window._ohrbobPauseForPreview === 'function') {
+                    window._ohrbobPauseForPreview();
+                }
+                var promise = el.audio.play();
+                if (promise && promise.catch) promise.catch(function () {
+                    showToast('The preview could not start.', 'danger');
+                });
+            });
+        }
+
+        if (el.backButton) {
+            el.backButton.addEventListener('click', function () {
+                seekTo(el.audio.currentTime - SKIP_SECONDS);
+            });
+        }
+        if (el.forwardButton) {
+            el.forwardButton.addEventListener('click', function () {
+                seekTo(el.audio.currentTime + SKIP_SECONDS);
+            });
+        }
+
+        el.audio.addEventListener('play', updatePlayButton);
+        el.audio.addEventListener('pause', updatePlayButton);
+        el.audio.addEventListener('ended', updatePlayButton);
+        el.audio.addEventListener('timeupdate', updatePlayhead);
+        el.audio.addEventListener('loadedmetadata', function () {
+            applyDuration(el.audio.duration);
+            updatePlayhead();
+        });
+        el.audio.addEventListener('error', function () {
+            showToast('The episode audio could not be loaded for preview.', 'danger');
+        });
+
+        el.wave.addEventListener('click', function (event) {
+            if (state.dragging || !state.duration) return;
+            if (event.target.closest('.fm-marker')) return;
+            seekTo(timeFromClientX(event.clientX));
+        });
+
+        bindMarkerDrag(el.startMarker, 'start');
+        bindMarkerDrag(el.endMarker, 'end');
+        bindInputs();
+
+        if (el.saveButton) el.saveButton.addEventListener('click', saveMarkers);
+        if (el.useSuggestionButton) el.useSuggestionButton.addEventListener('click', useSuggestion);
+
+        el.select.addEventListener('change', loadEpisode);
+
+        if (typeof ResizeObserver !== 'undefined') {
+            var observer = new ResizeObserver(function () { draw(); });
+            observer.observe(el.wave);
+            root._fmResizeObserver = observer;
+        } else {
+            window.addEventListener('resize', draw);
+        }
+
+        // Initial episode: reuse the server-selected option. Load metadata
+        // immediately so the duration is known even if waveform decoding fails.
+        var initial = currentOption();
+        if (initial) {
+            if (el.totalTime) el.totalTime.textContent = '--:--';
+            if (!el.audio.getAttribute('src') && initial.dataset.audioSrc) {
+                el.audio.src = initial.dataset.audioSrc;
+                el.audio.load();
+            }
+            loadWaveform(initial.value, initial.dataset.audioSrc);
+        }
+        updateMarkers();
+        draw();
+    }
+
+    function initAll() {
+        document.querySelectorAll('#feedMarkers').forEach(init);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initAll);
+    } else {
+        initAll();
+    }
+
+    document.body.addEventListener('htmx:afterSettle', initAll);
+    document.body.addEventListener('htmx:historyRestore', initAll);
+})();

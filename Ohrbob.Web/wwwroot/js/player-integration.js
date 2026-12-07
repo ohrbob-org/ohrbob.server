@@ -4,6 +4,9 @@
         let widget = document.getElementById('ohrbob-player');
         if (!widget) return;
 
+        // Any navigation ends a marker-editor preview pause.
+        window._ohrbobPreviewActive = false;
+
         // A navigation re-inits the player; drop any countdown from the previous page.
         if (typeof window._ohrbobAutoStartCleanup === 'function') window._ohrbobAutoStartCleanup();
         
@@ -175,6 +178,19 @@
         const setAutoPlayExpected = (value) => { audio._ohrbobAutoPlayExpected = Boolean(value); };
         const isAutoPlayExpected = () => Boolean(audio._ohrbobAutoPlayExpected);
 
+        // The marker editor plays its own <audio>. Starting that preview pauses the
+        // global widget without setting the persistent user-pause cookie, and this
+        // flag keeps the periodic sync/recovery from restarting it underneath.
+        window._ohrbobPreviewActive = false;
+        window._ohrbobPauseForPreview = () => {
+            window._ohrbobPreviewActive = true;
+            setAutoPlayExpected(false);
+            if (!audio.paused) audio.pause();
+            widget.isPlaying = false;
+            updatePlayButton();
+        };
+
+
         // Display-only sanitizer: decode entities and strip tags until neither reveals new
         // markup, so feed-provided HTML never reaches the widget markup.
         const stripHtml = (value) => {
@@ -199,6 +215,23 @@
                 cover: ep.coverUrl || null
             };
         };
+
+        // Feed markers: a start offset from the beginning and an end offset from
+        // the end. Both are optional; a missing or nonsensical pair is ignored.
+        const startMarkerFor = (episode) => {
+            const seconds = Number(episode && episode.startMarkerSeconds);
+            return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+        };
+
+        const endMarkerFor = (episode, duration) => {
+            const offset = Number(episode && episode.endMarkerOffsetSeconds);
+            if (!Number.isFinite(offset) || offset <= 0) return null;
+            if (!Number.isFinite(duration) || duration <= 0) return null;
+            const end = duration - offset;
+            const start = startMarkerFor(episode);
+            return end > start + 1 ? end : null;
+        };
+
 
         const applyEpisodeCards = () => {
             if (nextEpisodeData) {
@@ -281,6 +314,7 @@
 
             navigator.mediaSession.setActionHandler('play', () => {
                 clearUserPaused();
+                window._ohrbobPreviewActive = false;
                 markSessionPlayback();
                 setAutoPlayExpected(true);
                 const playPromise = audio.play();
@@ -516,7 +550,9 @@
                 window._ohrbobCurrentLoadedUri = fullStreamUri;
                 audio.src = fullStreamUri;
                 audio.load(); 
-                audio.currentTime = currentEpisodeData.playheadPositionSeconds || 0;
+                const resumeAt = Number(currentEpisodeData.playheadPositionSeconds) || 0;
+                const startAt = startMarkerFor(currentEpisodeData);
+                audio.currentTime = resumeAt > 0 && resumeAt >= startAt ? resumeAt : startAt;
                 
                 if (isUserPaused() || !sessionWantsPlayback()) {
                     // Either the user paused, or this session did not start this playback
@@ -533,7 +569,7 @@
                 widget.isPlaying = !audio.paused;
                 if (!audio.paused) {
                     setAutoPlayExpected(true);
-                } else if (sessionWantsPlayback() && !isUserPaused() && !isAutoPlayExpected() && !autoStartState) {
+                } else if (sessionWantsPlayback() && !isUserPaused() && !isAutoPlayExpected() && !autoStartState && !window._ohrbobPreviewActive) {
                     // An earlier sync may have loaded the episode while another session was
                     // playing. This session's own play action must still start it.
                     startPlayback(autoStart);
@@ -577,7 +613,7 @@
                     const fullStreamUri = currentEpisodeData.streamUri;
                     window._ohrbobCurrentLoadedUri = fullStreamUri;
                     audio.src = fullStreamUri;
-                    audio.currentTime = 0;
+                    audio.currentTime = startMarkerFor(currentEpisodeData);
                     
                     setAutoPlayExpected(true);
                     const playPromise = audio.play();
@@ -603,6 +639,16 @@
 
         audio.onended = transitionToNextEpisode;
 
+        // End-marker handoff: skip the outro and advance as soon as the effective
+        // end marker is reached during normal playback.
+        audio.ontimeupdate = () => {
+            if (navigating || audio.paused) return;
+            const end = endMarkerFor(currentEpisodeData, audio.duration);
+            if (end !== null && audio.currentTime >= end) {
+                transitionToNextEpisode();
+            }
+        };
+
         // Mobile browsers (notably iOS Safari, see WebKit bugs 173332 / 261554) suspend the
         // page's JS and/or silently refuse to start a newly-assigned media source while the
         // screen is locked / app is backgrounded: play() resolves but no audio is heard. This
@@ -610,6 +656,7 @@
         // sync), respecting an explicit user pause.
         const resumePlaybackIfInterrupted = async () => {
             if (document.hidden || navigating) return;
+            if (window._ohrbobPreviewActive) return;
             if (isUserPaused() || !isAutoPlayExpected()) return;
             if (!currentEpisodeData || !currentEpisodeData.streamUri || !activeStationId) return;
             if (!audio.paused && !audio.ended) return;
@@ -661,7 +708,9 @@
                 const fullStreamUri = episode.streamUri;
                 window._ohrbobCurrentLoadedUri = fullStreamUri;
                 audio.src = fullStreamUri;
-                audio.currentTime = episode.playheadPositionSeconds || 0;
+                const resumeAt = Number(episode.playheadPositionSeconds) || 0;
+                const startAt = startMarkerFor(episode);
+                audio.currentTime = resumeAt > 0 && resumeAt >= startAt ? resumeAt : startAt;
                 setAutoPlayExpected(true);
                 try { await audio.play(); widget.isPlaying = true; } catch (e) { setAutoPlayExpected(false); widget.isPlaying = false; }
                 updatePlayButton();
@@ -698,7 +747,8 @@
             await syncState(false);
             if (!sameTrack) return;
 
-            audio.currentTime = position;
+            const startAt = startMarkerFor(currentEpisodeData);
+            audio.currentTime = position > 0 && position >= startAt ? position : startAt;
             setAutoPlayExpected(true);
             try { await audio.play(); widget.isPlaying = true; } catch (e) { setAutoPlayExpected(false); widget.isPlaying = false; }
             updatePlayButton();
@@ -731,7 +781,7 @@
         const goToPrev = async () => {
             // Typical player UX: restart first if playhead is beyond the threshold
             if (Number.isFinite(audio.currentTime) && audio.currentTime > PREV_RESTART_THRESHOLD_SECONDS) {
-                audio.currentTime = 0;
+                audio.currentTime = startMarkerFor(currentEpisodeData);
                 updateMediaSessionPosition();
                 return;
             }
@@ -755,6 +805,7 @@
             widget._ohrbobListenersBound = true;
             widget.addEventListener('play', () => {
                 clearUserPaused(); // explicit user action: resets to auto-play
+                window._ohrbobPreviewActive = false;
                 markSessionPlayback();
                 setAutoPlayExpected(true);
                 if (!currentEpisodeData || !currentEpisodeData.streamUri) {

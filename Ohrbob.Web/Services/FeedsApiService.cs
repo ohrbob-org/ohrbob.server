@@ -56,4 +56,60 @@ public class FeedsApiService : OhrbobApiService
                 ? $"The feed could not be refreshed ({(int)response.StatusCode})."
                 : detail);
     }
+
+    public virtual async Task<Feed?> GetFeedAsync(string feedId)
+    {
+        using var request = BuildRequest(HttpMethod.Get, $"/feeds/{Uri.EscapeDataString(feedId)}");
+        using var client = ClientFactory.CreateClient(nameof(OhrbobApiService));
+        var response = await client.SendAsync(request);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Feed>();
+    }
+
+    public virtual async Task<List<Episode>?> GetEpisodesAsync(string feedId)
+    {
+        using var request = BuildRequest(HttpMethod.Get, $"/feeds/{Uri.EscapeDataString(feedId)}/episodes");
+        using var client = ClientFactory.CreateClient(nameof(OhrbobApiService));
+        var response = await client.SendAsync(request);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<List<Episode>>();
+    }
+
+    public virtual async Task<FeedMarkersDto?> GetMarkersAsync(string feedId, string accountId)
+    {
+        var path = $"/feeds/{Uri.EscapeDataString(feedId)}/markers?accountId={Uri.EscapeDataString(accountId)}";
+        using var request = BuildRequest(HttpMethod.Get, path);
+        using var client = ClientFactory.CreateClient(nameof(OhrbobApiService));
+        var response = await client.SendAsync(request);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<FeedMarkersDto>();
+    }
+
+    public virtual async Task<FeedMarkersDto?> SaveMarkersAsync(
+        string feedId, string accountId, double startSeconds, double endOffsetSeconds)
+    {
+        var path = $"/feeds/{Uri.EscapeDataString(feedId)}/markers?accountId={Uri.EscapeDataString(accountId)}";
+        using var request = BuildRequest(HttpMethod.Put, path);
+        request.Content = JsonContent.Create(new SaveFeedMarkersRequest
+        {
+            StartSeconds = startSeconds,
+            EndOffsetSeconds = endOffsetSeconds
+        });
+        using var client = ClientFactory.CreateClient(nameof(OhrbobApiService));
+        var response = await client.SendAsync(request);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<FeedMarkersDto>();
+    }
+
+    public virtual async Task<FeedMarkersDto?> ClearMarkersAsync(string feedId, string accountId)
+    {
+        var path = $"/feeds/{Uri.EscapeDataString(feedId)}/markers?accountId={Uri.EscapeDataString(accountId)}";
+        using var request = BuildRequest(HttpMethod.Delete, path);
+        using var client = ClientFactory.CreateClient(nameof(OhrbobApiService));
+        var response = await client.SendAsync(request);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<FeedMarkersDto>();
+    }
 }

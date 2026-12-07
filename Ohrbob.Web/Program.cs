@@ -67,6 +67,7 @@ builder.Services.AddSingleton<StationsApiService>();
 builder.Services.AddSingleton<ProfilesApiService>();
 builder.Services.AddSingleton<ApiKeysApiService>();
 builder.Services.AddSingleton<FeedsApiService>();
+builder.Services.AddSingleton<EpisodesApiService>();
 builder.Services.AddHttpClient<PodcastIndexApiService>();
 builder.Services.AddSingleton<RecommendationService>();
 builder.Services.AddHostedService<RecommendationWarmupWorker>();

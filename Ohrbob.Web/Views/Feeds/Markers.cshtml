@@ -1,0 +1,122 @@
+@model Ohrbob.Web.Models.FeedMarkersViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Markers";
+    var accent = string.IsNullOrWhiteSpace(Model.FeedColor) ? "var(--metro-hairline)" : Model.FeedColor;
+    var backUrl = !string.IsNullOrEmpty(Model.StationId)
+        ? Url.Action("Edit", "Stations", new { id = Model.StationId })
+        : Url.Action("Index", "Stations");
+    string Num(double? value) => value?.ToString("0.###", CultureInfo.InvariantCulture) ?? string.Empty;
+}
+
+<div class="feed-markers" id="feedMarkers"
+     style="--fm-accent: @accent"
+     data-feed-id="@Model.Feed.Id"
+     data-station-id="@Model.StationId"
+     data-has-override="@(Model.Markers.HasOverride ? "true" : "false")"
+     data-start-seconds="@Num(Model.Markers.StartSeconds)"
+     data-end-offset-seconds="@Num(Model.Markers.EndOffsetSeconds)"
+     data-suggested-start-seconds="@Num(Model.Markers.SuggestedStartSeconds)"
+     data-suggested-end-offset-seconds="@Num(Model.Markers.SuggestedEndOffsetSeconds)"
+     data-suggestion-count="@Model.Markers.SuggestionSampleCount"
+     data-save-url="@Url.Action("SaveMarkers", "Feeds")"
+     data-clear-url="@Url.Action("ClearMarkers", "Feeds")">
+    <header class="fm-header">
+        <a href="@backUrl" class="editor-icon-btn" aria-label="Back" title="Back">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        </a>
+        <div class="fm-header__text">
+            <p class="fm-eyebrow">@(Model.StationName ?? "Station")</p>
+            <h1 class="fm-title">Markers</h1>
+            <p class="fm-subtitle">@Model.Feed.Title</p>
+        </div>
+    </header>
+
+    @if (Model.Episodes.Count == 0)
+    {
+        <div class="fm-empty">
+            <i class="bi bi-soundwave" aria-hidden="true"></i>
+            <p>This feed has no episodes yet. Markers can be set once an episode is available.</p>
+        </div>
+    }
+    else
+    {
+        <section class="fm-panel" aria-label="Marker editor">
+            <div class="fm-toolbar">
+                <label class="fm-toolbar__label" for="fmEpisodeSelect">Episode</label>
+                <select id="fmEpisodeSelect" class="form-select fm-episode-select">
+                    @foreach (var episode in Model.Episodes)
+                    {
+                        <option value="@episode.Id"
+                                selected="@(episode.Id == Model.SelectedEpisodeId)"
+                                data-audio-src="@Url.Action("Audio", "Feeds", new { episodeId = episode.Id })"
+                                data-title="@episode.Title"
+                                data-published="@(episode.PublishedAt?.ToString("d MMM yyyy", CultureInfo.InvariantCulture))">
+                            @episode.Title
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="fm-waveform-wrap">
+                <div class="fm-waveform" id="fmWaveform" aria-label="Episode waveform">
+                    <canvas id="fmCanvas" aria-hidden="true"></canvas>
+                    <div class="fm-wave-status" id="fmWaveStatus" role="status">Reading waveform…</div>
+                    <div class="fm-marker fm-marker--suggest fm-marker--start" id="fmSuggestedStart" aria-hidden="true" hidden></div>
+                    <div class="fm-marker fm-marker--suggest fm-marker--end" id="fmSuggestedEnd" aria-hidden="true" hidden></div>
+                    <div class="fm-marker fm-marker--own fm-marker--start" id="fmStartMarker"
+                         role="slider" tabindex="0" aria-label="Start marker"
+                         aria-valuemin="0" aria-valuenow="0"></div>
+                    <div class="fm-marker fm-marker--own fm-marker--end" id="fmEndMarker"
+                         role="slider" tabindex="0" aria-label="End marker"
+                         aria-valuemin="0" aria-valuenow="0"></div>
+                    <div class="fm-playhead" id="fmPlayhead" aria-hidden="true"></div>
+                </div>
+                <div class="fm-scale">
+                    <span id="fmTimeCurrent">0:00</span>
+                    <span id="fmTimeDuration">--:--</span>
+                </div>
+            </div>
+
+            <div class="fm-transport" aria-label="Preview playback">
+                <button type="button" class="fm-transport__btn" id="fmBack" title="Back 10 seconds" aria-label="Back 10 seconds">
+                    <i class="bi bi-skip-backward-fill" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="fm-transport__btn fm-transport__play" id="fmPlay" title="Play" aria-label="Play">
+                    <i class="bi bi-play-fill" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="fm-transport__btn" id="fmForward" title="Forward 10 seconds" aria-label="Forward 10 seconds">
+                    <i class="bi bi-skip-forward-fill" aria-hidden="true"></i>
+                </button>
+                <audio id="fmAudio" preload="metadata"></audio>
+            </div>
+
+            <div class="fm-fields">
+                <label class="fm-field" for="fmStartInput">
+                    <span>Start marker</span>
+                    <input type="number" id="fmStartInput" min="0" step="0.1" inputmode="decimal" />
+                    <em id="fmStartLabel">0:00</em>
+                </label>
+                <label class="fm-field" for="fmEndInput">
+                    <span>End marker (from end)</span>
+                    <input type="number" id="fmEndInput" min="0" step="0.1" inputmode="decimal" />
+                    <em id="fmEndLabel">0:00</em>
+                </label>
+            </div>
+
+            <p class="fm-suggestion" id="fmSuggestion"></p>
+
+            <div class="fm-actions">
+                <button type="button" class="btn btn-primary" id="fmSave">Save markers</button>
+                <button type="button" class="btn btn-outline-secondary" id="fmUseSuggestion">Use suggestion</button>
+            </div>
+
+            <p class="fm-hint">
+                Drag the bars or type a position. The start marker is measured from the beginning,
+                the end marker backwards from the end, so one pair fits every episode of this feed.
+            </p>
+        </section>
+
+        @Html.AntiForgeryToken()
+    }
+</div>
