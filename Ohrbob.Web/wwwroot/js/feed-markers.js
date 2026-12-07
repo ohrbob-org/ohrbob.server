@@ -7,6 +7,7 @@
     var WAVEFORM_BUCKETS = 640;
     var SKIP_SECONDS = 10;
     var CACHE_PREFIX = 'ohrbob_waveform_v1:';
+    var CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
     var MIN_GAP_SECONDS = 1;
 
     function numberOrNull(value) {
@@ -296,7 +297,17 @@
                 var raw = localStorage.getItem(CACHE_PREFIX + episodeId);
                 if (!raw) return null;
                 var parsed = JSON.parse(raw);
-                if (!parsed || !Array.isArray(parsed.peaks) || !Number.isFinite(parsed.duration)) return null;
+                if (!parsed || !Array.isArray(parsed.peaks) || !Number.isFinite(parsed.duration)) {
+                    localStorage.removeItem(CACHE_PREFIX + episodeId);
+                    return null;
+                }
+
+                var age = Date.now() - Number(parsed.cachedAt);
+                if (!Number.isFinite(age) || age > CACHE_MAX_AGE_MS) {
+                    localStorage.removeItem(CACHE_PREFIX + episodeId);
+                    return null;
+                }
+
                 return parsed;
             } catch (error) {
                 return null;
@@ -307,7 +318,8 @@
             try {
                 localStorage.setItem(CACHE_PREFIX + episodeId, JSON.stringify({
                     duration: duration,
-                    peaks: peaks
+                    peaks: peaks,
+                    cachedAt: Date.now()
                 }));
             } catch (error) {
                 // Quota/unavailable: decoding again next time is acceptable.

@@ -149,7 +149,9 @@ Generated in the browser:
 2. `AudioContext.decodeAudioData` the buffer.
 3. Extract a coarse peak array (about 600 buckets, striding through samples
    rather than visiting every sample).
-4. Cache `{ duration, peaks }` in `localStorage` per episode id.
+4. Cache `{ duration, peaks, cachedAt }` in `localStorage` per episode id. Entries
+   older than 24 hours are discarded and removed on read, so a replaced audio
+   file cannot serve a stale waveform indefinitely.
 5. Draw bars on a canvas; draw markers as absolutely positioned bars.
 6. If decoding fails (codec, memory, CORS), fall back to a flat timeline. The
    markers and inputs still work.

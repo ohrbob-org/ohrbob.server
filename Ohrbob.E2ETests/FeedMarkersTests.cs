@@ -282,6 +282,51 @@ public class FeedMarkersTests : E2EPageTest
         await ExpectWidgetTrackAsync("Only Episode");
     }
 
+    [Test]
+    public async Task WaveformCache_ExpiresAfter24Hours()
+    {
+        var slug = $"{Guid.NewGuid():N}";
+        await TestCasts.ConfigureAsync(new TestCastPodcast(slug, "Cache Feed", new[]
+        {
+            new TestCastEpisode("Cache Episode", $"{slug}-cache.mp3")
+        }));
+
+        var station = await CreateStationAsync("Cache Station", TestCasts.FeedUrl(slug), minimumEpisodes: 1);
+        var details = await _factory.Services.GetRequiredService<StationsApiService>()
+            .GetStationDetailsByIdAsync(station.Id);
+        var feedId = details!.Feeds.Single(f => f.Url == TestCasts.FeedUrl(slug)).Id!;
+
+        await Page.GotoAsync($"{_factory.ServerAddress}/Feeds/Markers/{feedId}?stationId={station.Id}");
+        await Expect(Page.Locator("#fmEpisodeSelect")).ToBeVisibleAsync(new() { Timeout = 20000 });
+        var episodeId = await Page.Locator("#fmEpisodeSelect option").First.GetAttributeAsync("value");
+        Assert.That(episodeId, Is.Not.Null);
+        var cacheKey = $"ohrbob_waveform_v1:{episodeId}";
+
+        // A fresh entry is used: 987 s renders as 16:27 and no decode is needed.
+        await Page.EvaluateAsync(
+            @"(args) => localStorage.setItem(args.key, JSON.stringify({
+                duration: 987,
+                peaks: [0.1, 0.2],
+                cachedAt: Date.now()
+            }))",
+            new { key = cacheKey });
+        await Page.ReloadAsync();
+        await Expect(Page.Locator("#fmTimeDuration")).ToHaveTextAsync("16:27", new() { Timeout = 20000 });
+
+        // An entry older than 24 h is discarded and removed from storage.
+        await Page.EvaluateAsync(
+            @"(args) => localStorage.setItem(args.key, JSON.stringify({
+                duration: 987,
+                peaks: [0.1, 0.2],
+                cachedAt: Date.now() - 25 * 60 * 60 * 1000
+            }))",
+            new { key = cacheKey });
+        await Page.ReloadAsync();
+        await Expect(Page.Locator("#fmTimeDuration")).Not.ToHaveTextAsync("16:27", new() { Timeout = 20000 });
+        var stored = await Page.EvaluateAsync<string?>("(key) => localStorage.getItem(key)", cacheKey);
+        Assert.That(stored, Is.Null, "An expired cache entry must be removed");
+    }
+
     private async Task ExpectWidgetTrackAsync(string title, int timeoutMs = 30000)
     {
         await Expect(Page.Locator("#ohrbob-player")).ToHaveAttributeAsync(

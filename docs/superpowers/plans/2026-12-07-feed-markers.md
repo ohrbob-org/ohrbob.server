@@ -189,7 +189,7 @@
 **Behaviour:**
 - Init on `DOMContentLoaded` and `htmx:afterSettle`; guard with `data-fm-bound`.
 - Episode switching is client-side (no navigation); `history.replaceState` updates the query.
-- Fetch + `decodeAudioData` + coarse peaks + `localStorage` cache + canvas draw.
+- Fetch + `decodeAudioData` + coarse peaks + `localStorage` cache (24 h TTL) + canvas draw.
 - Marker drag (pointer + keyboard), clamp, sync numeric inputs.
 - Test audio: play/pause/seek ±10 s, starts at the start marker, playhead follows.
 - `window._ohrbobPauseForPreview()` before test playback.
