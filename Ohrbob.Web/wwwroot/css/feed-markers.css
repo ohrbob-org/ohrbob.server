@@ -91,7 +91,7 @@
 }
 
 .fm-panel {
-    padding: 20px;
+    padding: 0 20px 20px;
     border: 0;
     border-left: 4px solid var(--fm-accent);
     background: transparent;
