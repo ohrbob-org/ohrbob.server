@@ -831,6 +831,131 @@
             // Malformed URL: keep the server selection.
         }
 
+        // The station-editor style pivot: large tabs on narrow screens, both
+        // panes side by side on desktop. Mirrors initEditorPivot in Stations/Edit.
+        function initPivot() {
+            var nav = root.querySelector('#fmPivotNav');
+            var track = root.querySelector('#fmPivotTrack');
+            var viewport = root.querySelector('#fmPivotViewport');
+            var pages = root.querySelector('#fmPivotPages');
+            var tabs = Array.prototype.slice.call(root.querySelectorAll('.editor-pivot-tab'));
+            var panes = [
+                root.querySelector('#fmEpisodesPane'),
+                root.querySelector('#fmMarkersPane')
+            ];
+            if (!nav || !track || !viewport || !pages || tabs.length === 0 || panes.some(function (p) { return !p; })) return;
+
+            var mobile = window.matchMedia('(max-width: 991.98px)');
+            var active = 0;
+
+            function syncHeight() {
+                panes.forEach(function (pane) {
+                    pane.style.height = '';
+                    pane.style.overflow = '';
+                });
+
+                if (!mobile.matches) {
+                    viewport.style.height = '';
+                    return;
+                }
+
+                var tallest = panes.reduce(function (height, pane) {
+                    return Math.max(height, pane.offsetHeight);
+                }, 0);
+                viewport.style.height = tallest + 'px';
+            }
+
+            root._fmPivotSync = syncHeight;
+
+            function activate(index, userInitiated) {
+                active = Math.max(0, Math.min(panes.length - 1, index));
+
+                tabs.forEach(function (tab, i) {
+                    var isActive = i === active;
+                    tab.classList.toggle('is-active', isActive);
+                    tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                    tab.setAttribute('tabindex', isActive ? '0' : '-1');
+                });
+
+                panes.forEach(function (pane, i) {
+                    var isActive = i === active;
+                    var hidden = mobile.matches && !isActive;
+                    pane.classList.toggle('is-active', isActive);
+                    pane.setAttribute('aria-hidden', hidden ? 'true' : 'false');
+                    pane.inert = hidden;
+                });
+
+                if (mobile.matches) {
+                    var offset = panes[active].offsetLeft - panes[0].offsetLeft;
+                    pages.style.transform = 'translateX(-' + offset + 'px)';
+
+                    var tab = tabs[active];
+                    if (tab) {
+                        var padding = parseFloat(getComputedStyle(track).paddingLeft) || 0;
+                        track.style.transform = 'translateX(' + (-Math.max(0, tab.offsetLeft - padding)) + 'px)';
+                    }
+
+                    syncHeight();
+                } else {
+                    pages.style.transform = '';
+                    track.style.transform = '';
+                    viewport.style.height = '';
+                }
+            }
+
+            tabs.forEach(function (tab) {
+                tab.addEventListener('click', function () {
+                    activate(Number(tab.dataset.fmTab), true);
+                });
+            });
+
+            nav.addEventListener('keydown', function (event) {
+                if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+                event.preventDefault();
+                var next = event.key === 'ArrowRight'
+                    ? Math.min(panes.length - 1, active + 1)
+                    : Math.max(0, active - 1);
+                activate(next, true);
+                tabs[next].focus();
+            });
+
+            if (window.OhrbobPivotDrag) {
+                window.OhrbobPivotDrag.attach({
+                    nav: track,
+                    pages: pages,
+                    viewport: viewport,
+                    count: panes.length,
+                    enabled: function () { return mobile.matches; },
+                    getActive: function () { return active; },
+                    offset: function (index) { return panes[index].offsetLeft - panes[0].offsetLeft; },
+                    navShift: function (index) {
+                        var tab = tabs[index];
+                        var padding = parseFloat(getComputedStyle(track).paddingLeft) || 0;
+                        return -Math.max(0, tab.offsetLeft - padding);
+                    },
+                    activate: function (index, userInitiated) { activate(index, !!userInitiated); }
+                });
+            }
+
+            var relayout = function () {
+                if (mobile.matches) {
+                    activate(active, false);
+                } else {
+                    viewport.style.height = '';
+                    pages.style.transform = '';
+                    track.style.transform = '';
+                }
+            };
+
+            window.addEventListener('resize', relayout);
+            if (mobile.addEventListener) mobile.addEventListener('change', relayout);
+            else if (mobile.addListener) mobile.addListener(relayout);
+
+            activate(0, false);
+        }
+
+        initPivot();
+
         var initial = currentOption();
         if (initial) {
             setActiveEpisode(initial);

@@ -129,8 +129,10 @@ The controller:
   client-side and does not reload the page.
 
 The page mirrors the station editor hierarchy: the top bar carries the station
-name and back arrow; each column has its own pane title. The right pane is
-titled **Markers** and shows the selected feed (colour dot + title) beneath it.
+name and back arrow. Below it, the two panes use the station editor's pivot:
+large **episodes** / **markers** tabs and a swipeable 88%-wide pane on narrow
+screens; both panes sit side by side above 992px. Each pane has its own title
+above 992px. The right pane is titled **Markers**.
 
 The page contains:
 

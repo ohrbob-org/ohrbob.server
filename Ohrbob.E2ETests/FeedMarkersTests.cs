@@ -467,6 +467,42 @@ public class FeedMarkersTests : E2EPageTest
         await Page.AddInitScriptAsync(script);
     }
 
+    [Test]
+    public async Task MobileTabs_SwitchBetweenEpisodesAndMarkers()
+    {
+        await Page.SetViewportSizeAsync(900, 1000);
+
+        var slug = $"{Guid.NewGuid():N}";
+        await TestCasts.ConfigureAsync(new TestCastPodcast(slug, "Tabs Feed", new[]
+        {
+            new TestCastEpisode("Tabs Episode", $"{slug}-tabs.mp3")
+        }));
+
+        var station = await CreateStationAsync("Tabs Station", TestCasts.FeedUrl(slug), minimumEpisodes: 1);
+        var details = await _factory.Services.GetRequiredService<StationsApiService>()
+            .GetStationDetailsByIdAsync(station.Id);
+        var feedId = details!.Feeds.Single(f => f.Url == TestCasts.FeedUrl(slug)).Id!;
+
+        await Page.GotoAsync($"{_factory.ServerAddress}/Feeds/Markers/{feedId}?stationId={station.Id}");
+        await Expect(Page.Locator("#fmEpisodesTab")).ToBeVisibleAsync(new() { Timeout = 20000 });
+        await Expect(Page.Locator("#fmMarkersTab")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#fmEpisodesTab")).ToHaveClassAsync(
+            new System.Text.RegularExpressions.Regex("is-active"));
+        await Expect(Page.Locator("#fmMarkersPane")).ToHaveAttributeAsync("aria-hidden", "true");
+
+        await Page.Locator("#fmMarkersTab").ClickAsync();
+        await Expect(Page.Locator("#fmMarkersTab")).ToHaveClassAsync(
+            new System.Text.RegularExpressions.Regex("is-active"));
+        await Expect(Page.Locator("#fmMarkersPane")).ToHaveAttributeAsync("aria-hidden", "false");
+        await Expect(Page.Locator("#fmEpisodesPane")).ToHaveAttributeAsync("aria-hidden", "true");
+
+        await Page.Locator("#fmMarkersTab").PressAsync("ArrowLeft");
+        await Expect(Page.Locator("#fmEpisodesTab")).ToHaveClassAsync(
+            new System.Text.RegularExpressions.Regex("is-active"));
+        await Expect(Page.Locator("#fmEpisodesPane")).ToHaveAttributeAsync("aria-hidden", "false");
+        await Expect(Page.Locator("#fmMarkersPane")).ToHaveAttributeAsync("aria-hidden", "true");
+    }
+
     private async Task<Station> CreateStationAsync(string name, string feedUrl, int minimumEpisodes)
     {
         var stations = _factory.Services.GetRequiredService<StationsApiService>();

@@ -54,8 +54,22 @@
     }
     else
     {
-        <div class="fm-layout">
-            <aside class="fm-episodes" aria-label="Episodes">
+        <nav class="editor-pivot-nav-wrap d-lg-none" aria-label="Marker sections">
+            <div class="editor-pivot-nav" id="fmPivotNav" role="tablist">
+                <div class="editor-pivot-track" id="fmPivotTrack">
+                    <button class="editor-pivot-tab is-active" type="button" role="tab"
+                            id="fmEpisodesTab" aria-controls="fmEpisodesPane" aria-selected="true"
+                            data-fm-tab="0">episodes</button>
+                    <button class="editor-pivot-tab" type="button" role="tab"
+                            id="fmMarkersTab" aria-controls="fmMarkersPane" aria-selected="false"
+                            data-fm-tab="1">markers</button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="fm-pivot" id="fmPivotViewport">
+            <div class="fm-layout editor-pivot-pages" id="fmPivotPages">
+                <aside class="fm-episodes" id="fmEpisodesPane" role="tabpanel" aria-labelledby="fmEpisodesTab">
                 <div class="fm-episodes__head">
                     <h2 class="editor-pane__title fm-pane-title">Episodes</h2>
                     <span class="fm-episodes__count">@Model.Episodes.Count</span>
@@ -109,7 +123,7 @@
                 </ul>
             </aside>
 
-            <section class="fm-panel" aria-labelledby="fmMarkersTitle">
+            <section class="fm-panel" id="fmMarkersPane" role="tabpanel" aria-labelledby="fmMarkersTab">
                 <div class="fm-panel__head">
                     <h2 class="editor-pane__title fm-pane-title" id="fmMarkersTitle">Markers</h2>
                 </div>
@@ -175,6 +189,7 @@
                     the end marker backwards from the end, so one pair fits every episode of this feed.
                 </p>
             </section>
+            </div>
         </div>
 
         @Html.AntiForgeryToken()
