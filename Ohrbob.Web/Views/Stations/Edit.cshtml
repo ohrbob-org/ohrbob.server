@@ -1,8 +1,21 @@
-@model Ohrbob.Server.Shared.Requests.StationWithFeedsDto
+﻿@model Ohrbob.Server.Shared.Requests.StationWithFeedsDto
 @using Ohrbob.Server.Shared.Text
 
 @{
     ViewData["Title"] = "Edit Station";
+
+    var pivotTabs = new PivotTabsViewModel
+    {
+        NavId = "editorPivotNav",
+        TrackId = "editorPivotTrack",
+        AriaLabel = "Station sections",
+        Tabs = new[]
+        {
+            new PivotTab { Id = "rotation-tab", Label = "podcasts", PaneId = "rotation", Active = true },
+            new PivotTab { Id = "resolved-tab", Label = "playlist", PaneId = "resolved" },
+            new PivotTab { Id = "markers-tab", Label = "markers", PaneId = "markers" }
+        }
+    };
 }
 
 <div id="dock-sentinel" class="editor-sentinel" aria-hidden="true"></div>
@@ -25,21 +38,10 @@
         </div>
     </div>
 
-    <nav class="editor-pivot-nav-wrap" aria-label="Station sections">
-      <div class="editor-pivot-nav" id="editorPivotNav" role="tablist">
-        <div class="editor-pivot-track" id="editorPivotTrack">
-          <button class="editor-pivot-tab is-active" type="button" role="tab"
-                  id="rotation-tab" aria-controls="rotation" aria-selected="true" data-editor-tab="0">podcasts</button>
-          <button class="editor-pivot-tab" type="button" role="tab"
-                  id="resolved-tab" aria-controls="resolved" aria-selected="false" data-editor-tab="1">playlist</button>
-          <button class="editor-pivot-tab" type="button" role="tab"
-                  id="markers-tab" aria-controls="markers" aria-selected="false" data-editor-tab="2">markers</button>
-        </div>
-      </div>
-    </nav>
+    <partial name="_PivotTabs" model="pivotTabs" />
 </header>
 
-<div class="tab-content editor-panes" id="stationTabsContent">
+<div class="tab-content editor-panes editor-pivot-viewport" id="stationTabsContent">
   <div class="editor-pivot-pages" id="editorPivotPages">
   <div class="tab-pane fade show active editor-pane" id="rotation" role="tabpanel" aria-labelledby="rotation-tab">
     <div class="editor-pane__head">
@@ -1049,103 +1051,18 @@
             });
 
             function initEditorPivot() {
-                const nav = document.getElementById('editorPivotNav');
-                const track = document.getElementById('editorPivotTrack');
-                const viewport = document.getElementById('stationTabsContent');
-                const pages = document.getElementById('editorPivotPages');
-                const tabs = Array.from(document.querySelectorAll('.editor-pivot-tab'));
-                const panes = [
-                    document.getElementById('rotation'),
-                    document.getElementById('resolved'),
-                    document.getElementById('markers')
-                ];
-                if (!nav || !track || !viewport || !pages || tabs.length === 0 || panes.some(p => !p)) return;
-
-                let active = 0;
-
-                function syncHeight() {
-                    panes.forEach(pane => {
-                        pane.style.height = '';
-                        pane.style.overflow = '';
-                    });
-
-                    // The panorama is as tall as its tallest pane, so the page
-                    // height stays stable while sliding between sections.
-                    const tallest = panes.reduce((height, pane) => Math.max(height, pane.offsetHeight), 0);
-                    viewport.style.height = tallest + 'px';
-                }
-
-                editorPivotSync = syncHeight;
-
-                function activate(index, userInitiated) {
-                    active = Math.max(0, Math.min(panes.length - 1, index));
-
-                    tabs.forEach((tab, i) => {
-                        const isActive = i === active;
-                        tab.classList.toggle('is-active', isActive);
-                        tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
-                        tab.setAttribute('tabindex', isActive ? '0' : '-1');
-                    });
-
-                    panes.forEach((pane, i) => {
-                        const isActive = i === active;
-                        pane.classList.toggle('active', isActive);
-                        pane.classList.toggle('show', isActive);
-                        pane.setAttribute('aria-hidden', isActive ? 'false' : 'true');
-                        pane.inert = !isActive;
-                    });
-
-                    const offset = panes[active].offsetLeft - panes[0].offsetLeft;
-                    pages.style.transform = 'translateX(-' + offset + 'px)';
-
-                    const tab = tabs[active];
-                    if (tab) {
-                        const padding = parseFloat(getComputedStyle(track).paddingLeft) || 0;
-                        track.style.transform = 'translateX(' + (-Math.max(0, tab.offsetLeft - padding)) + 'px)';
+                const pivot = window.OhrbobPivotTabs && window.OhrbobPivotTabs.init({
+                    nav: document.getElementById('editorPivotNav'),
+                    track: document.getElementById('editorPivotTrack'),
+                    viewport: document.getElementById('stationTabsContent'),
+                    pages: document.getElementById('editorPivotPages'),
+                    onActivate: (index, userInitiated) => {
+                        if (index === 1 && userInitiated) {
+                            window.setTimeout(scrollToActiveEpisode, 150);
+                        }
                     }
-
-                    syncHeight();
-
-                    if (active === 1 && userInitiated) {
-                        window.setTimeout(scrollToActiveEpisode, 150);
-                    }
-                }
-
-                tabs.forEach(tab => {
-                    tab.addEventListener('click', () => activate(Number(tab.dataset.editorTab), true));
                 });
-
-                nav.addEventListener('keydown', event => {
-                    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-                    event.preventDefault();
-                    const next = event.key === 'ArrowRight'
-                        ? Math.min(panes.length - 1, active + 1)
-                        : Math.max(0, active - 1);
-                    activate(next, true);
-                    tabs[next].focus();
-                });
-
-                if (window.OhrbobPivotDrag) {
-                    window.OhrbobPivotDrag.attach({
-                        nav: track,
-                        pages: pages,
-                        viewport: viewport,
-                        count: panes.length,
-                        enabled: () => true,
-                        getActive: () => active,
-                        offset: index => panes[index].offsetLeft - panes[0].offsetLeft,
-                        navShift: index => {
-                            const tab = tabs[index];
-                            const padding = parseFloat(getComputedStyle(track).paddingLeft) || 0;
-                            return -Math.max(0, tab.offsetLeft - padding);
-                        },
-                        activate: (index, userInitiated) => activate(index, !!userInitiated)
-                    });
-                }
-
-                window.addEventListener('resize', () => activate(active, false));
-
-                activate(0, false);
+                if (pivot) editorPivotSync = pivot.sync;
             }
 
             function initPage() {

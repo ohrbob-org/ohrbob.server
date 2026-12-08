@@ -1,4 +1,4 @@
-@model Ohrbob.Web.Models.ManageAccountViewModel
+﻿@model Ohrbob.Web.Models.ManageAccountViewModel
 @inject Microsoft.Extensions.Options.IOptions<Ohrbob.Web.Configuration.LegalOptions> LegalOptions
 @inject Microsoft.Extensions.Options.IOptions<Ohrbob.Web.Configuration.OhrbobApiOptions> ApiOptions
 @{
@@ -24,6 +24,23 @@
     {
         autoDeepLink = $"ohrbob://connect?server={Uri.EscapeDataString(ApiOptions.Value.FrontendPlayerUrl)}&token={Uri.EscapeDataString(newKeyToken)}";
     }
+
+    // Same pivot component and tab styling as the station editor; the panes are
+    // a panorama with up to three sections visible at once on wide screens.
+    var pivotTabs = new PivotTabsViewModel
+    {
+        NavId = "accountPivotNav",
+        TrackId = "accountPivotTrack",
+        AriaLabel = "Account sections",
+        Tabs = new[]
+        {
+            new PivotTab { Id = "account-tab", Label = "account & billing", PaneId = "account-pane", Active = true },
+            new PivotTab { Id = "appearance-tab", Label = "appearance", PaneId = "appearance-pane" },
+            new PivotTab { Id = "api-keys-tab", Label = "api keys", PaneId = "api-keys-pane" },
+            new PivotTab { Id = "report-tab", Label = "report a problem", PaneId = "report-pane" },
+            new PivotTab { Id = "delete-tab", Label = "delete account", PaneId = "delete-pane" }
+        }
+    };
 }
 
 <div class="page-head">
@@ -43,41 +60,12 @@
 }
 
 <div id="accountTabs">
-    <div class="account-pivot-nav-wrap" id="accountPivotNavWrap">
-    <div class="account-tiles" id="accountTabsNav" role="tablist" aria-label="Account sections">
-        <button type="button" class="account-tile account-tab-link active" id="account-tab" data-bs-target="#account-pane" role="tab" aria-controls="account-pane" aria-selected="true">
-            <span class="account-tile__kicker">plan &amp; billing</span>
-            <span class="account-tile__title">Account &amp; Billing</span>
-        </button>
-        <button type="button" class="account-tile account-tab-link" id="appearance-tab" data-bs-target="#appearance-pane" role="tab" aria-controls="appearance-pane" aria-selected="false">
-            <span class="account-tile__kicker">theme</span>
-            <span class="account-tile__title">Appearance</span>
-        </button>
-        <button type="button" class="account-tile account-tab-link" id="api-keys-tab" data-bs-target="#api-keys-pane" role="tab" aria-controls="api-keys-pane" aria-selected="false">
-            <span class="account-tile__kicker">devices</span>
-            <span class="account-tile__title">API Keys</span>
-        </button>
-        <button type="button" class="account-tile account-tab-link" id="report-tab" data-bs-target="#report-pane" role="tab" aria-controls="report-pane" aria-selected="false">
-            <span class="account-tile__kicker">support</span>
-            <span class="account-tile__title">Report a problem</span>
-        </button>
-        <button type="button" class="account-tile account-tab-link" id="delete-tab" data-bs-target="#delete-pane" role="tab" aria-controls="delete-pane" aria-selected="false">
-            <span class="account-tile__kicker">close your account</span>
-            <span class="account-tile__title">Delete Account</span>
-        </button>
-    </div>
-    </div>
+    <partial name="_PivotTabs" model="pivotTabs" />
 
-    <div id="accountTabsContent" class="d-none">
-        <button type="button" class="account-back" id="accountTabsBack">
-            <i class="bi bi-arrow-left" aria-hidden="true"></i>Back
-        </button>
-
-        <div class="tab-content">
-            <div class="account-pivot-pages" id="accountPivotPages">
-            <div class="tab-pane fade show active" id="account-pane" role="tabpanel" aria-labelledby="account-tab">
+    <div id="accountTabsContent" class="tab-content editor-panes editor-pivot-viewport">
+        <div class="editor-pivot-pages" id="accountPivotPages">
+            <div class="tab-pane fade show active editor-pane" id="account-pane" role="tabpanel" aria-labelledby="account-tab">
                 <section class="account-panel" aria-labelledby="account-details-title">
-                    <h2 class="account-panel__title" id="account-details-title">account details</h2>
                     <p class="account-panel__hint">Your plan, limits and billing at a glance.</p>
                     <table class="account-table">
                         <tbody>
@@ -176,9 +164,8 @@
                 }
             </div>
 
-            <div class="tab-pane fade" id="appearance-pane" role="tabpanel" aria-labelledby="appearance-tab">
+            <div class="tab-pane fade editor-pane" id="appearance-pane" role="tabpanel" aria-labelledby="appearance-tab">
                 <section class="account-panel" aria-labelledby="appearance-title">
-                    <h2 class="account-panel__title" id="appearance-title">appearance</h2>
                     <p class="account-panel__hint">Choose how ohrbob looks on this device. <strong>System</strong> follows your browser or operating system setting.</p>
                     <div class="theme-choices" role="group" aria-label="Theme">
                         <div class="theme-choice">
@@ -209,9 +196,8 @@
                 </section>
             </div>
 
-            <div class="tab-pane fade" id="api-keys-pane" role="tabpanel" aria-labelledby="api-keys-tab">
+            <div class="tab-pane fade editor-pane" id="api-keys-pane" role="tabpanel" aria-labelledby="api-keys-tab">
                 <section class="account-panel" aria-labelledby="api-keys-title">
-                    <h2 class="account-panel__title" id="api-keys-title">device connectivity &amp; api keys</h2>
                     <p class="account-panel__hint">Generate API keys to connect external devices and players. Connect via the generated QR code.</p>
 
                     @if (Model.ApiKeys == null || !Model.ApiKeys.Any())
@@ -289,9 +275,8 @@
                 </section>
             </div>
 
-            <div class="tab-pane fade" id="report-pane" role="tabpanel" aria-labelledby="report-tab">
+            <div class="tab-pane fade editor-pane" id="report-pane" role="tabpanel" aria-labelledby="report-tab">
                 <section class="account-panel" aria-labelledby="report-title">
-                    <h2 class="account-panel__title" id="report-title">report a problem</h2>
                     <p class="account-panel__hint">Billing help, bug reports and feature requests.</p>
                     <div class="account-links">
                         <article class="account-link-card">
@@ -315,9 +300,8 @@
                 </section>
             </div>
 
-            <div class="tab-pane fade" id="delete-pane" role="tabpanel" aria-labelledby="delete-tab">
+            <div class="tab-pane fade editor-pane" id="delete-pane" role="tabpanel" aria-labelledby="delete-tab">
                 <section class="account-panel" aria-labelledby="delete-title">
-                    <h2 class="account-panel__title" id="delete-title">delete account</h2>
                     <div class="account-danger">
                         <p>Permanently delete your account, profiles, stations and listening history.</p>
                         <a asp-action="Delete" class="account-action is-danger">
@@ -325,7 +309,6 @@
                         </a>
                     </div>
                 </section>
-            </div>
             </div>
         </div>
     </div>
