@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Microsoft.Playwright.NUnit;
 using MongoDB.Driver;
@@ -263,7 +263,7 @@ public class MetroDiscoverTests : E2EPageTest
         await Page.GotoAsync($"{_factory.ServerAddress}{href}");
         await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 20000 });
         await Expect(Page.Locator(".fd-feed-title")).ToContainTextAsync(_seededFeed.Title);
-        await Expect(Page.Locator(".fd-pivot-tab")).ToHaveCountAsync(5);
+        await Expect(Page.Locator(".panorama__tab")).ToHaveCountAsync(5);
         await Expect(Page.Locator("#fd-tab-latest")).ToHaveAttributeAsync("aria-selected", "true");
 
         var initialTransform = await Page.EvaluateAsync<string>(

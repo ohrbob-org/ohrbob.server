@@ -1,4 +1,4 @@
-@model Ohrbob.Web.Models.ShareViewModel
+﻿@model Ohrbob.Web.Models.ShareViewModel
 
 @{
     ViewData["Title"] = Model.Station.Station.Name;
@@ -105,46 +105,19 @@
                     var safeId = Guid.NewGuid().ToString("N");
                     var hasStations = Model.OwnStations.Any();
                     var feedTitle = string.IsNullOrWhiteSpace(feed.Title) ? "Untitled podcast" : feed.Title;
+                    var card = new Ohrbob.Web.Models.PodcastCardViewModel
+                    {
+                        Variant = Ohrbob.Web.Models.PodcastCardVariant.Share,
+                        Feed = new Ohrbob.Web.Models.PodcastSearchResult { Title = feedTitle, Url = feed.Url, Image = feed.ImageUrl },
+                        FeedColor = color,
+                        ShowAddButton = Model.IsAuthenticated,
+                        AddTargetId = $"add-to-station-modal-{safeId}",
+                        EpisodeCount = feed.EpisodeCount,
+                        EpisodesToPlay = schedule?.EpisodesToPlay,
+                        LastUpdated = feed.LastUpdated
+                    };
                     <div class="share-feed-grid__cell">
-                        <article class="card-feed share-feed" style="--station-feed-accent: @color;">
-                            <div class="card-feed-art">
-                                @if (!string.IsNullOrEmpty(feed.ImageUrl))
-                                {
-                                    <img src="@feed.ImageUrl" class="card-feed-cover" alt="@feedTitle" loading="lazy" />
-                                }
-                                else
-                                {
-                                    <div class="card-feed-cover card-feed-cover-empty" role="img" aria-label="No cover art">@((feedTitle.Length > 0 ? feedTitle[0].ToString() : "?").ToUpper())</div>
-                                }
-                                @if (Model.IsAuthenticated)
-                                {
-                                    <button type="button" class="card-feed-add"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#add-to-station-modal-@safeId"
-                                            aria-label="Add @feedTitle to a station"
-                                            title="Add this podcast to a station">
-                                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                                    </button>
-                                }
-                            </div>
-                            <div class="card-feed-body">
-                                <h3 class="card-feed-title" title="@feedTitle">@feedTitle</h3>
-                                <p class="card-feed-author">
-                                    @feed.EpisodeCount episode@(feed.EpisodeCount == 1 ? "" : "s")
-                                    @if (schedule != null)
-                                    {
-                                        <span aria-hidden="true">&middot;</span>
-                                        <text>@(schedule.EpisodesToPlay) per rotation</text>
-                                    }
-                                </p>
-                                @if (feed.LastUpdated.HasValue)
-                                {
-                                    <p class="card-feed-meta" title="Updated @feed.LastUpdated.Value.ToLocalTime().ToString("g")">
-                                        Updated @feed.LastUpdated.Value.ToLocalTime().ToString("d")
-                                    </p>
-                                }
-                            </div>
-                        </article>
+                        <partial name="_PodcastCard" model="card" />
 
                         @if (Model.IsAuthenticated)
                         {

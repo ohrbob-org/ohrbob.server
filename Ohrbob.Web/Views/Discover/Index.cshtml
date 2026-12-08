@@ -1,4 +1,4 @@
-@model List<Ohrbob.Web.Models.RecommendationLane>
+﻿@model List<Ohrbob.Web.Models.RecommendationLane>
 @{
     ViewData["Title"] = "Discover";
     var query = ViewBag.Query as string;
@@ -39,7 +39,7 @@
             <div class="discover-lane-track">
                 @foreach (var podcast in lane.Podcasts)
                 {
-                    @await Html.PartialAsync("_PodcastCard", podcast)
+                    @await Html.PartialAsync("_PodcastCard", new PodcastCardViewModel { Feed = podcast })
                 }
             </div>
         </section>

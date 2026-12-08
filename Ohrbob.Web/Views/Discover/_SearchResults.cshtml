@@ -1,4 +1,4 @@
-@model List<Ohrbob.Web.Models.PodcastSearchResult>
+﻿@model List<Ohrbob.Web.Models.PodcastSearchResult>
 
 @if (Model == null || !Model.Any())
 {
@@ -11,6 +11,6 @@ else
     </div>
     @foreach (var podcast in Model)
     {
-        @await Html.PartialAsync("_PodcastCard", podcast)
+        @await Html.PartialAsync("_PodcastCard", new PodcastCardViewModel { Feed = podcast })
     }
 }
