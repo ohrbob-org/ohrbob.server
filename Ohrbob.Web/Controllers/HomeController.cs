@@ -44,16 +44,29 @@ public class HomeController : Controller
         var accountId = GetAccountId();
         if (string.IsNullOrEmpty(accountId)) return View(new List<StationWithFeedsDto>());
 
+        var (stations, subscribedStationIds) = await LoadListenStationsAsync(accountId);
+        ViewBag.SubscribedStationIds = subscribedStationIds;
+
+        return View(stations);
+    }
+
+    /// <summary>
+    /// The stations the Listen page shows for the active profile: the profile's allowed
+    /// stations plus the ones it subscribed to. Also fills <c>ViewBag.ActiveStationId</c>.
+    /// </summary>
+    private async Task<(List<StationWithFeedsDto> Stations, HashSet<string> SubscribedStationIds)> LoadListenStationsAsync(string accountId)
+    {
         var activeId = HttpContext.Request.Cookies["Ohrbob_ActiveProfileId"];
-        
+
         var profiles = await _profilesService.GetProfilesByAccountIdAsync(accountId);
-        if (profiles == null || !profiles.Any()) return View(new List<StationWithFeedsDto>());
+        if (profiles == null || !profiles.Any())
+            return (new List<StationWithFeedsDto>(), new HashSet<string>());
 
         var activeProfile = profiles.FirstOrDefault(p => p.Id == activeId) ?? profiles.First();
         ViewBag.ActiveStationId = activeProfile.LastActiveStationId;
-        
+
         var allStations = await _stationsService.GetStationsByAccountIdAsync(accountId, activeProfile.Id) ?? new List<StationWithFeedsDto>();
-        
+
         var allowedStationIds = activeProfile.AllowedStationIds ?? Array.Empty<string>();
         var profileStations = allStations.Where(s => allowedStationIds.Contains(s.Station.Id)).ToList();
 
@@ -66,9 +79,25 @@ public class HomeController : Controller
             if (subscribed != null) profileStations.Add(subscribed);
         }
 
-        ViewBag.SubscribedStationIds = subscribedStationIds.ToHashSet();
+        return (profileStations, subscribedStationIds.ToHashSet());
+    }
 
-        return View(profileStations);
+    /// <summary>
+    /// Partial refresh of the Listen grid. The page polls this while a feed is still being
+    /// parsed, so the "Compiling..." badge and the episode counts update without a reload.
+    /// </summary>
+    [Authorize]
+    [HttpGet]
+    public async Task<IActionResult> StationGrid()
+    {
+        var accountId = GetAccountId();
+        if (string.IsNullOrEmpty(accountId))
+            return PartialView("_StationGrid", new List<StationWithFeedsDto>());
+
+        var (stations, subscribedStationIds) = await LoadListenStationsAsync(accountId);
+        ViewBag.SubscribedStationIds = subscribedStationIds;
+
+        return PartialView("_StationGrid", stations);
     }
 
     [AllowAnonymous]

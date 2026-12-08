@@ -516,6 +516,42 @@ public class StationsController : ControllerBase
         return true;
     }
 
+    /// <summary>
+    /// Prepares the feeds of a station that is about to be created, without reading any of
+    /// them. Legacy <see cref="Station.Feeds"/> values are migrated into the schedule, feed
+    /// colours are assigned, and every URL that is not in the feed library yet gets a
+    /// placeholder entry. A placeholder has no <see cref="Feed.LastUpdated"/>, which both
+    /// makes it due on the next <see cref="FeedUpdateWorker"/> pass and shows the station as
+    /// "Compiling..." until the worker has imported its episodes.
+    /// </summary>
+    private async Task EnsureFeedPlaceholdersAsync(Station station)
+    {
+        if (station.Schedule == null) station.Schedule = new StationSchedule();
+        if (station.Schedule.Feeds == null) station.Schedule.Feeds = new List<StationFeedSchedule>();
+
+        // Keep backward compatibility: if Feeds is populated but Schedule is empty, migrate to schedule
+        if (station.Feeds != null && station.Feeds.Any() && !station.Schedule.Feeds.Any())
+        {
+            foreach (var feedUrl in station.Feeds)
+            {
+                station.Schedule.Feeds.Add(new StationFeedSchedule { Url = feedUrl });
+            }
+        }
+
+        AssignFeedColors(station);
+
+        // Sync Schedule back to Feeds array for backward compatibility with PlaybackStrategyHelper
+        station.Feeds = station.Schedule.Feeds.Select(f => f.Url).ToArray();
+
+        foreach (var url in station.Feeds.Where(url => !string.IsNullOrWhiteSpace(url)).Distinct())
+        {
+            var existingFeed = await _feedsService.FindByUrlAsync(url);
+            if (existingFeed != null) continue;
+
+            await _feedsService.CreateAsync(new Feed { Url = url });
+        }
+    }
+
     [EndpointSummary("Create station for accountId")]
     [EndpointDescription(@"Creates station and returns it.")]
     [Authorize(policy: Consts.CreateStationPolicy)]
@@ -540,10 +576,9 @@ public class StationsController : ControllerBase
                 return StatusCode(403, new ProblemDetails { Status = 403, Title = "Limit exceeded", Detail = "Feed limit per station exceeded." });
         }
 
-        if (!await ValidateAndEnsureFeedsExistAsync(request))
-        {
-            return BadRequest(new ProblemDetails { Title = "Invalid Feed", Detail = "One or more feeds could not be validated as RSS/Atom." });
-        }
+        // Creation never reads the feeds: it only records the URLs and leaves the parsing to
+        // the background FeedUpdateWorker, so the request returns without waiting on the network.
+        await EnsureFeedPlaceholdersAsync(request);
 
         var station = new Station
         {

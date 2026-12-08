@@ -74,6 +74,40 @@ public class StationsControllerTests
     }
 
     [Test]
+    public async Task CreateStation_DoesNotReadFeeds_AndLeavesThemToTheBackgroundWorker()
+    {
+        var accountId = Guid.NewGuid().ToString();
+        // `.invalid` is reserved: reading this feed can only fail, so a 200 here proves the
+        // create request never tried to parse it.
+        var feedUrl = $"https://deferred-{Guid.NewGuid():N}.invalid/feed.xml";
+        var station = new Station
+        {
+            Name = "Deferred Station",
+            Feeds = new[] { feedUrl }
+        };
+
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/stations/{accountId}");
+        request.Headers.Add("X-API-KEY", _testApiKey);
+        request.Content = JsonContent.Create(station);
+
+        var response = await _client.SendAsync(request);
+        var content = await response.Content.ReadAsStringAsync();
+        Assert.That(response.IsSuccessStatusCode, $"Failed: {response.StatusCode} - {content}");
+
+        var createdStation = await response.Content.ReadFromJsonAsync<Station>();
+        Assert.That(createdStation!.Feeds, Is.EquivalentTo(new[] { feedUrl }));
+
+        var feedsCol = _app.MongoDbContext!.GetCollection<Feed>("FeedCollection");
+        var placeholder = await feedsCol.Find(f => f.Url == feedUrl).FirstOrDefaultAsync();
+        Assert.That(placeholder, Is.Not.Null, "a placeholder feed must be created for the worker");
+        Assert.That(placeholder!.LastUpdated, Is.Null, "the placeholder is parsed later by the worker");
+
+        // The station reads as compiling until the worker has imported the feed.
+        var dto = await GetStationDtoAsync(accountId, null);
+        Assert.That(dto.IsUpdating, Is.True);
+    }
+
+    [Test]
     public async Task GetStationsByAccountId_Works()
     {
         var accountId = Guid.NewGuid().ToString();

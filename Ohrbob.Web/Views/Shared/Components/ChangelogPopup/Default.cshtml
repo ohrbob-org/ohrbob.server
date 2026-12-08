@@ -19,6 +19,10 @@
         </div>
     </div>
     
+    @* The modal is rendered on every authenticated page, including pages without a POST
+       form, so it must carry its own antiforgery token for dismissChangelog(). *@
+    @Html.AntiForgeryToken()
+
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             var changelogModal = new bootstrap.Modal(document.getElementById('changelogModal'));

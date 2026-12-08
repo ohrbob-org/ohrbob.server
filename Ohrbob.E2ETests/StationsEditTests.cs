@@ -109,7 +109,12 @@ public class StationsEditTests : E2EPageTest
         // Find the first episode in the list and click "Mark Completed"
         var firstEpisode = Page.Locator(".resolved-item").First;
         var episodeId = await firstEpisode.GetAttributeAsync("data-episode-id");
-        var episodeTitle = await firstEpisode.Locator("strong").InnerTextAsync();
+
+        // The resolved tab fades in; wait for the (retried) title instead of reading it
+        // once, which could still be the empty text of a not-yet-settled pane.
+        var episodeTitleLocator = firstEpisode.Locator("strong");
+        await Expect(episodeTitleLocator).Not.ToHaveTextAsync(string.Empty);
+        var episodeTitle = await episodeTitleLocator.InnerTextAsync();
         
         Assert.That(episodeTitle, Is.Not.Empty);
         
