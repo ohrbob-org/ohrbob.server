@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Microsoft.Playwright.NUnit;
 using MongoDB.Bson;
@@ -47,14 +47,14 @@ public class AccountBillingTests : E2EPageTest
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
 
-        var tabs = Page.Locator("#accountTabsNav .account-tab-link");
+        var tabs = Page.Locator("#accountPivotNav .panorama__tab");
         await Expect(tabs).ToHaveCountAsync(5);
-        await Expect(tabs.Nth(0)).ToContainTextAsync("Account & Billing");
-        await Expect(tabs.Nth(1)).ToContainTextAsync("Appearance");
-        await Expect(tabs.Nth(2)).ToContainTextAsync("API Keys");
-        await Expect(tabs.Nth(3)).ToContainTextAsync("Report a problem");
-        await Expect(tabs.Nth(4)).ToContainTextAsync("Delete Account");
-        await Expect(Page.Locator("#accountTabsContent")).ToBeHiddenAsync();
+        await Expect(tabs.Nth(0)).ToContainTextAsync("account & billing");
+        await Expect(tabs.Nth(1)).ToContainTextAsync("appearance");
+        await Expect(tabs.Nth(2)).ToContainTextAsync("api keys");
+        await Expect(tabs.Nth(3)).ToContainTextAsync("report a problem");
+        await Expect(tabs.Nth(4)).ToContainTextAsync("delete account");
+        await Expect(Page.Locator("#accountTabsContent")).ToBeVisibleAsync();
     }
 
     [Test]
@@ -70,21 +70,19 @@ public class AccountBillingTests : E2EPageTest
     }
 
     [Test]
-    public async Task AccountTabs_OnNarrowScreen_ShowPivotTabsAndContent()
+    public async Task AccountTabs_OnNarrowScreen_ShowPanoramaTabsAndContent()
     {
         await Page.SetViewportSizeAsync(375, 800);
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
 
-        await Expect(Page.Locator("#accountTabsNav")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#accountPivotNav")).ToBeVisibleAsync();
         await Expect(Page.Locator("#accountTabsContent")).ToBeVisibleAsync();
-        await Expect(Page.Locator("#accountTabsBack")).ToBeHiddenAsync();
 
         await Page.ClickAsync("#appearance-tab");
 
-        await Expect(Page.Locator("#accountTabsNav")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#accountPivotNav")).ToBeVisibleAsync();
         await Expect(Page.Locator("#accountTabsContent")).ToBeVisibleAsync();
         await Expect(Page.Locator("#appearance-pane")).ToBeVisibleAsync();
-        await Expect(Page.Locator("#accountTabsBack")).ToBeHiddenAsync();
     }
 
     [Test]

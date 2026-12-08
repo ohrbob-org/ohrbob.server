@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json;
 using Microsoft.Playwright;
 using Microsoft.Playwright.NUnit;
@@ -110,11 +110,11 @@ public class StationsEditTests : E2EPageTest
         var firstEpisode = Page.Locator(".resolved-item").First;
         var episodeId = await firstEpisode.GetAttributeAsync("data-episode-id");
 
-        // The resolved tab fades in; wait for the (retried) title instead of reading it
-        // once, which could still be the empty text of a not-yet-settled pane.
+        // Read the text content: InnerText is empty while the resolved pane is
+        // still hidden, even though the episode title is already rendered.
         var episodeTitleLocator = firstEpisode.Locator("strong");
-        await Expect(episodeTitleLocator).Not.ToHaveTextAsync(string.Empty);
-        var episodeTitle = await episodeTitleLocator.InnerTextAsync();
+        await Expect(episodeTitleLocator).ToHaveTextAsync(new System.Text.RegularExpressions.Regex(@"\S"));
+        var episodeTitle = (await episodeTitleLocator.TextContentAsync() ?? string.Empty).Trim();
         
         Assert.That(episodeTitle, Is.Not.Empty);
         

@@ -1,0 +1,47 @@
+﻿@using Ohrbob.Server.Shared.Data
+@using Ohrbob.Server.Shared.Requests
+@{
+    ViewData["Title"] = "Station card";
+    var now = DateTime.UtcNow;
+
+    var active = new StationWithFeedsDto
+    {
+        Station = new Station { Id = "demo-active", Name = "Morning Commute", HostPaceEnabled = true },
+        UnplayedEpisodeCount = 12,
+        Feeds = new List<FeedStatsDto>
+        {
+            new() { Url = "https://example.com/morning", Title = "The Morning Commute", ImageUrl = "/apple-touch-icon.png", EpisodeCount = 15, LastUpdated = now },
+            new() { Url = "https://example.com/japan", Title = "Japan Morning Commute", ImageUrl = "/apple-touch-icon.png", EpisodeCount = 80, LastUpdated = now }
+        }
+    };
+
+    var fresh = new StationWithFeedsDto
+    {
+        Station = new Station { Id = "demo-fresh", Name = "Fresh Station", EndlessSpin = true },
+        UnplayedEpisodeCount = 0,
+        Feeds = new List<FeedStatsDto>
+        {
+            new() { Url = "https://example.com/fresh", Title = "A brand new podcast", ImageUrl = "/apple-touch-icon.png", EpisodeCount = 0 }
+        }
+    };
+
+    var subscribed = new StationWithFeedsDto
+    {
+        Station = new Station { Id = "demo-subscribed", Name = "Public Radio Hour" },
+        UnplayedEpisodeCount = 3,
+        Feeds = new List<FeedStatsDto>
+        {
+            new() { Url = "https://example.com/radio", Title = "Public Radio Hour", ImageUrl = "/apple-touch-icon.png", EpisodeCount = 40, LastUpdated = now }
+        }
+    };
+}
+
+<partial name="_DemoHeader" model="@("station card")" />
+
+<p class="metro-hint">The Listen card: active, compiling and subscribed.</p>
+
+<div class="station-grid">
+    <partial name="_StationCard" model="new StationCardViewModel { Station = active, IsActive = true }" />
+    <partial name="_StationCard" model="new StationCardViewModel { Station = fresh }" />
+    <partial name="_StationCard" model="new StationCardViewModel { Station = subscribed, IsSubscribed = true }" />
+</div>

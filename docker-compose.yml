@@ -113,6 +113,7 @@ services:
       - Legal__Name=${Legal__Name:-}
       - Legal__Address=${Legal__Address:-}
       - Legal__Email=${Legal__Email:-}
+      - ComponentsControllerEnabled=${ComponentsControllerEnabled:-false}
       - PodcastIndex__ApiKey=${PodcastIndex__ApiKey:-}
       - PodcastIndex__ApiSecret=${PodcastIndex__ApiSecret:-}
       - "Discover__LaneCategories=${Discover__LaneCategories:-Comedy,News,True Crime,Business,Health & Fitness}"

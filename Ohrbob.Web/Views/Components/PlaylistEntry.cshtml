@@ -1,0 +1,82 @@
+﻿@using Ohrbob.Server.Shared.Data
+@using Ohrbob.Server.Shared.Requests
+@{
+    ViewData["Title"] = "Playlist entry";
+    var now = DateTime.UtcNow;
+
+    var station = new StationWithFeedsDto
+    {
+        Station = new Station
+        {
+            Id = "demo-station",
+            Name = "Demo station",
+            Schedule = new StationSchedule
+            {
+                Feeds = new List<StationFeedSchedule>
+                {
+                    new() { Url = "https://example.com/morning", Color = "#FC5D00" },
+                    new() { Url = "https://example.com/japan", Color = "#1D3557" }
+                }
+            }
+        },
+        Feeds = new List<FeedStatsDto>
+        {
+            new() { Url = "https://example.com/morning", Title = "The Morning Commute", EpisodeCount = 15, LastUpdated = now },
+            new() { Url = "https://example.com/japan", Title = "Japan Morning Commute", EpisodeCount = 80, LastUpdated = now }
+        }
+    };
+
+    var items = new List<EpisodePlayStateDto>
+    {
+        new()
+        {
+            Episode = new Episode
+            {
+                Id = "demo-episode-1",
+                FeedUrl = "https://example.com/morning",
+                Title = "How the city wakes up",
+                ImageUrl = "/apple-touch-icon.png",
+                PlainDescription = "A walk through the early streets before the shops open.",
+                PublishedAt = now.AddDays(-1)
+            },
+            IsActive = true,
+            PositionSeconds = 312
+        },
+        new()
+        {
+            Episode = new Episode
+            {
+                Id = "demo-episode-2",
+                FeedUrl = "https://example.com/japan",
+                Title = "Tokyo at six in the morning",
+                ImageUrl = "/apple-touch-icon.png",
+                PlainDescription = "Fish markets, first trains and the quiet between them.",
+                PublishedAt = now.AddDays(-2)
+            },
+            IsCompleted = true,
+            PositionSeconds = 1800
+        },
+        new()
+        {
+            Episode = new Episode
+            {
+                Id = "demo-episode-3",
+                FeedUrl = "https://example.com/morning",
+                Title = "The commute home",
+                PlainDescription = "The same route in reverse, with different people on it.",
+                PublishedAt = now.AddDays(-3)
+            }
+        }
+    };
+}
+
+<partial name="_DemoHeader" model="@("playlist entry")" />
+
+<p class="metro-hint">The station editor's episode row: playing, completed and normal, with the feed colour rule.</p>
+
+<ul class="list-group" id="resolvedList">
+    @foreach (var item in items)
+    {
+        <partial name="_EpisodeCard" model="new EpisodeCardViewModel { Station = station, Item = item }" />
+    }
+</ul>

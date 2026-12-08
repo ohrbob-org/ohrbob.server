@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Microsoft.Playwright.NUnit;
@@ -47,7 +47,10 @@ public class AccountDeletionTests : E2EPageTest
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
         await Expect(Page.Locator("h1")).ToHaveTextAsync("account");
 
-        await Page.ClickAsync("#delete-tab");
+        // Five large tabs do not fit in the header, so the pivot is driven by
+        // dragging or the arrow keys, exactly like the station editor.
+        await Page.FocusAsync("#account-tab");
+        for (var i = 0; i < 4; i++) await Page.Keyboard.PressAsync("ArrowRight");
         await Expect(Page.Locator("#delete-pane")).ToBeVisibleAsync();
 
         var deleteLink = Page.Locator("a[href='/Account/Delete']");

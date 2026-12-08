@@ -1,212 +1,7 @@
-// Account page: card overview first, then details with a Back button; the
-// connection QR modal and clipboard actions live here so the view has no
-// inline behaviour.
+﻿// Account page behaviour that is not part of the shared pivot component: the
+// connection QR modal, clipboard actions, confirmation prompts and turning
+// server-side notices into toasts.
 (function () {
-    function isMobileAccountLayout() {
-        return window.innerWidth < 992;
-    }
-
-    function showDetails() {
-        const nav = document.getElementById('accountTabsNav');
-        const content = document.getElementById('accountTabsContent');
-        if (!nav || !content) return;
-
-        // On mobile the pivot stays above the panes instead of switching to a
-        // list -> detail -> back flow.
-        if (isMobileAccountLayout()) {
-            nav.classList.remove('d-none');
-            content.classList.remove('d-none');
-            return;
-        }
-
-        nav.classList.add('d-none');
-        content.classList.remove('d-none');
-    }
-
-    function showList() {
-        if (isMobileAccountLayout()) return;
-
-        const nav = document.getElementById('accountTabsNav');
-        const content = document.getElementById('accountTabsContent');
-        if (!nav || !content) return;
-        nav.classList.remove('d-none');
-        content.classList.add('d-none');
-    }
-
-    function accountPivotParts() {
-        const nav = document.getElementById('accountTabsNav');
-        const pages = document.getElementById('accountPivotPages');
-        const content = document.getElementById('accountTabsContent');
-        const viewport = content ? content.querySelector('.tab-content') : null;
-        const tabs = nav ? Array.from(nav.querySelectorAll('.account-tab-link')) : [];
-        const panes = pages ? Array.from(pages.querySelectorAll(':scope > .tab-pane')) : [];
-        return { nav, pages, content, viewport, tabs, panes };
-    }
-
-    function syncAccountPivot(activeTab) {
-        const { nav, pages, content, viewport, tabs, panes } = accountPivotParts();
-        if (!nav || !pages || !content || !viewport) return;
-
-        const index = Math.max(0, tabs.indexOf(activeTab || nav.querySelector('.account-tab-link.active')));
-
-        panes.forEach((pane, i) => {
-            const hidden = isMobileAccountLayout() && i !== index;
-            pane.inert = hidden;
-            pane.setAttribute('aria-hidden', hidden ? 'true' : 'false');
-            pane.style.height = '';
-            pane.style.overflow = '';
-        });
-
-        if (!isMobileAccountLayout()) {
-            pages.style.transform = '';
-            nav.style.transform = '';
-            viewport.style.height = '';
-            return;
-        }
-
-        content.classList.remove('d-none');
-        nav.classList.remove('d-none');
-
-        const activePane = panes[index];
-        if (activePane) {
-            const height = activePane.offsetHeight;
-            panes.forEach((pane, i) => {
-                if (i !== index) {
-                    pane.style.height = height + 'px';
-                    pane.style.overflow = 'hidden';
-                }
-            });
-            viewport.style.height = height + 'px';
-            pages.style.transform = 'translateX(-' + (activePane.offsetLeft - panes[0].offsetLeft) + 'px)';
-        }
-
-        const tab = tabs[index];
-        if (tab) {
-            nav.style.transform = 'translateX(-' + Math.max(0, tab.offsetLeft - nav.offsetLeft) + 'px)';
-        }
-    }
-
-    function syncResponsiveAccountLayout() {
-        const nav = document.getElementById('accountTabsNav');
-        const content = document.getElementById('accountTabsContent');
-        if (!nav || !content) return;
-
-        if (isMobileAccountLayout()) {
-            nav.classList.remove('d-none');
-            content.classList.remove('d-none');
-            syncAccountPivot(nav.querySelector('.account-tab-link.active') || nav.querySelector('.account-tab-link'));
-        } else {
-            nav.classList.remove('d-none');
-            content.classList.add('d-none');
-            syncAccountPivot(null);
-        }
-
-        attachAccountPivotDrag();
-    }
-
-    function bindAccountPivotTabs() {
-        document.querySelectorAll('#accountTabsNav .account-tab-link').forEach(function (tab) {
-            if (tab.dataset.accountPivotBound === '1') return;
-            tab.dataset.accountPivotBound = '1';
-            tab.addEventListener('shown.bs.tab', function () {
-                syncAccountPivot(tab);
-            });
-        });
-    }
-
-    function attachAccountPivotDrag() {
-        if (!window.OhrbobPivotDrag) return;
-
-        const { nav, pages, viewport, tabs, panes } = accountPivotParts();
-        if (!nav || !pages || !viewport || tabs.length === 0) return;
-
-        window.OhrbobPivotDrag.attach({
-            nav: nav,
-            pages: pages,
-            viewport: viewport,
-            count: tabs.length,
-            enabled: isMobileAccountLayout,
-            getActive: function () {
-                return Math.max(0, tabs.findIndex(function (tab) { return tab.classList.contains('active'); }));
-            },
-            offset: function (index) {
-                return panes[index].offsetLeft - panes[0].offsetLeft;
-            },
-            navShift: function (index) {
-                return -Math.max(0, tabs[index].offsetLeft - nav.offsetLeft);
-            },
-            activate: function (index) {
-                const tab = tabs[index];
-                if (!tab) return;
-                if (window.bootstrap && bootstrap.Tab) {
-                    bootstrap.Tab.getOrCreateInstance(tab).show();
-                }
-                syncAccountPivot(tab);
-            }
-        });
-    }
-
-    window.addEventListener('resize', syncResponsiveAccountLayout);
-
-    // Account cards give a short press confirmation: the orange outline fades in
-    // on press, and the tab opens after 200 ms. Capture phase so the delayed
-    // activation replaces Bootstrap's immediate tab switch.
-    document.addEventListener('pointerdown', function (event) {
-        const tile = event.target.closest('#accountTabsNav .account-tab-link');
-        if (tile) tile.classList.add('is-pressing');
-    }, true);
-
-    document.addEventListener('pointercancel', function (event) {
-        const tile = event.target.closest('#accountTabsNav .account-tab-link');
-        if (tile) tile.classList.remove('is-pressing');
-    }, true);
-
-    document.addEventListener('click', function (event) {
-        const tile = event.target.closest('#accountTabsNav .account-tab-link');
-        if (!tile || !window.bootstrap || !bootstrap.Tab) return;
-
-        event.preventDefault();
-        event.stopPropagation();
-        tile.classList.add('is-pressing');
-
-        setTimeout(function () {
-            if (window.bootstrap && bootstrap.Tab) {
-                bootstrap.Tab.getOrCreateInstance(tile).show();
-            }
-            showDetails();
-            setTimeout(function () { tile.classList.remove('is-pressing'); }, 200);
-        }, 200);
-    }, true);
-
-    // Delegated so it keeps working after HTMX boosted navigation swaps the page.
-    document.addEventListener('click', function (event) {
-        if (event.target.closest('.account-tab-link')) {
-            showDetails();
-            return;
-        }
-        if (event.target.closest('#accountTabsBack')) {
-            showList();
-            return;
-        }
-
-        const qrButton = event.target.closest('[data-qr-deep-link]');
-        if (qrButton) {
-            showConnectionQr(qrButton.getAttribute('data-qr-key-name'),
-                qrButton.getAttribute('data-qr-deep-link'));
-            return;
-        }
-
-        const confirmButton = event.target.closest('[data-confirm-form]');
-        if (confirmButton) {
-            const form = document.getElementById(confirmButton.getAttribute('data-confirm-form'));
-            if (form) {
-                window.showConfirmationModal(confirmButton.getAttribute('data-confirm-message'), function () {
-                    form.requestSubmit();
-                });
-            }
-        }
-    });
-
     function showToast(message, type) {
         if (!message) return;
         document.body.dispatchEvent(new CustomEvent('showToast', {
@@ -269,6 +64,26 @@
     }
     window.showConnectionQr = showConnectionQr;
 
+    // Delegated so it keeps working after HTMX boosted navigation swaps the page.
+    document.addEventListener('click', function (event) {
+        const qrButton = event.target.closest('[data-qr-deep-link]');
+        if (qrButton) {
+            showConnectionQr(qrButton.getAttribute('data-qr-key-name'),
+                qrButton.getAttribute('data-qr-deep-link'));
+            return;
+        }
+
+        const confirmButton = event.target.closest('[data-confirm-form]');
+        if (confirmButton) {
+            const form = document.getElementById(confirmButton.getAttribute('data-confirm-form'));
+            if (form) {
+                window.showConfirmationModal(confirmButton.getAttribute('data-confirm-message'), function () {
+                    form.requestSubmit();
+                });
+            }
+        }
+    });
+
     // Clipboard buttons never navigate, so they are plain type=button controls.
     document.addEventListener('click', function (event) {
         const button = event.target.closest('[data-copy-target]');
@@ -309,9 +124,6 @@
     }
 
     function init() {
-        bindAccountPivotTabs();
-        syncResponsiveAccountLayout();
-        attachAccountPivotDrag();
         showPendingToasts();
         openInitialQr();
     }

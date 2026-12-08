@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Microsoft.Playwright.NUnit;
 using Ohrbob.E2ETests.Infrastructure;
@@ -121,7 +121,7 @@ public class MetroEditorTests : E2EPageTest
         await Page.WaitForTimeoutAsync(500);
 
         var json = await Page.EvaluateAsync<string>(@"() => {
-            const titles = Array.from(document.querySelectorAll('.editor-pivot-tab'))
+            const titles = Array.from(document.querySelectorAll('.panorama__tab'))
                 .filter(e => getComputedStyle(e).display !== 'none')
                 .map(e => ({ text: e.textContent.trim(), size: parseFloat(getComputedStyle(e).fontSize),
                              family: getComputedStyle(e).fontFamily }));
@@ -528,7 +528,7 @@ public class MetroEditorTests : E2EPageTest
             document.querySelectorAll('#main-content *').forEach(el => {
                 // The tab strip intentionally overflows and is clipped; the
                 // inactive panes sit off-screen until the panorama slides.
-                if (el.closest('.editor-pivot-nav')) return;
+                if (el.closest('.panorama__nav')) return;
                 const pane = el.closest('.editor-pane');
                 if (pane && !pane.classList.contains('active')) return;
                 const r = el.getBoundingClientRect();

@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Microsoft.Playwright.NUnit;
@@ -71,11 +71,12 @@ public class MetroAccountTests : E2EPageTest
     public async Task AccountTabsAndUpgradeCardAreMetro()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
-        await Expect(Page.Locator(".account-tile")).ToHaveCountAsync(5);
+        await Expect(Page.Locator("#accountPivotNav .panorama__tab")).ToHaveCountAsync(5);
+        await Expect(Page.Locator(".account-tile")).ToHaveCountAsync(0);
         var m = await Page.EvaluateAsync<double[]>(@"() => {
-            const tile = document.querySelector('.account-tile');
+            const tab = document.querySelector('#accountPivotNav .panorama__tab');
             const panel = document.querySelector('.morebob-panel');
-            return [parseFloat(getComputedStyle(tile).borderRadius),
+            return [parseFloat(getComputedStyle(tab).borderRadius),
                     panel ? 1 : 0,
                     panel ? getComputedStyle(panel).backgroundColor.match(/[\d.]+/g).slice(0,3).map(Number)[0] : 0,
                     panel ? getComputedStyle(panel).backgroundColor.match(/[\d.]+/g).slice(0,3).map(Number)[1] : 0];
@@ -85,8 +86,7 @@ public class MetroAccountTests : E2EPageTest
         Assert.That(m[2], Is.EqualTo(253));
         Assert.That(m[3], Is.EqualTo(178));
 
-        // The upsell belongs to the (initially hidden) account pane.
-        await Page.ClickAsync("#account-tab");
+        // The upsell sits in the first pane, which is visible by default.
         await Expect(Page.Locator(".morebob-panel")).ToBeVisibleAsync();
     }
 
@@ -127,7 +127,7 @@ public class MetroAccountTests : E2EPageTest
     {
         await Page.SetViewportSizeAsync(375, 812);
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
-        await Expect(Page.Locator("#accountTabsNav")).ToBeVisibleAsync(new() { Timeout = 15000 });
+        await Expect(Page.Locator("#accountPivotNav")).ToBeVisibleAsync(new() { Timeout = 15000 });
 
         // Drag the tab title row left. The panel must follow during the drag...
         var titleBox = await Page.Locator("#account-tab").BoundingBoxAsync();
@@ -169,77 +169,73 @@ public class MetroAccountTests : E2EPageTest
     }
 
     [Test]
-    public async Task AccountTiles_UseDesktopGridAndMobilePivot()
+    public async Task AccountPanorama_ShowsOnePaneAndPeeksTheNext()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
-        await Expect(Page.Locator(".account-tile").First).ToBeVisibleAsync();
+        await Expect(Page.Locator("#accountPivotNav .panorama__tab")).ToHaveCountAsync(5);
+        await Expect(Page.Locator(".account-tile")).ToHaveCountAsync(0);
 
-        var m = await Page.EvaluateAsync<string[]>(@"() => {
-            const nav = document.querySelector('#accountTabsNav');
-            const tile = document.querySelector('.account-tile');
-            const title = tile.querySelector('.account-tile__title');
-            const kicker = tile.querySelector('.account-tile__kicker');
-            const active = document.querySelector('.account-tile.active');
-            const activeStyle = getComputedStyle(active);
-            return [getComputedStyle(nav).display,
-                    getComputedStyle(nav).gridTemplateColumns,
-                    getComputedStyle(tile).borderRadius,
-                    getComputedStyle(tile).borderTopWidth,
-                    getComputedStyle(title).fontFamily,
-                    getComputedStyle(title).fontSize,
-                    getComputedStyle(kicker).fontSize,
-                    getComputedStyle(kicker).textTransform,
-                    activeStyle.boxShadow,
-                    activeStyle.borderBottomColor];
+        // Exactly the station editor: one active pane with the next one peeking.
+        Assert.That(await VisiblePaneCountAsync(), Is.EqualTo(1), "one pane is active on desktop");
+        var peek = await Page.EvaluateAsync<double>(@"() => {
+            const viewport = document.getElementById('accountTabsContent').getBoundingClientRect();
+            const next = document.getElementById('appearance-pane').getBoundingClientRect();
+            return viewport.right - next.left;
         }");
-        Assert.That(m[0], Is.EqualTo("grid"), "the overview is a grid");
-        Assert.That(m[1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, Is.EqualTo(5),
-            "five tiles sit in one row on desktop");
-        Assert.That(m[2], Is.EqualTo("0px"), "tiles are square");
-        Assert.That(m[3], Is.EqualTo("0px"), "tiles carry no border");
-        Assert.That(m[4], Does.Contain("Sulphur"), "tile titles use the display face");
-        Assert.That(m[5], Is.EqualTo("30px"), "tile titles are 30 px");
-        Assert.That(m[6], Is.EqualTo("11px"), "tile kickers are 11 px");
-        Assert.That(m[7], Is.EqualTo("lowercase"), "tile kickers are lowercase");
-        Assert.That(m[8], Is.EqualTo("none"), "the last-clicked tile keeps no highlight");
+        Assert.That(peek, Is.GreaterThan(0), "the next pane peeks in on the right");
+        Assert.That(peek, Is.LessThan(200), "the peek stays narrow");
 
-        // Three columns between 992 and 1199 px.
+        // The same tab component as the station editor: display face, capped
+        // size, the 10 px row margin and a 4 px orange rule on the active tab.
+        var tabStyle = await Page.EvaluateAsync<string[]>(@"() => {
+            const tab = document.querySelector('#accountPivotNav .panorama__tab');
+            const style = getComputedStyle(tab);
+            const rule = getComputedStyle(tab, '::after');
+            return [style.fontFamily, style.fontSize, rule.height, rule.backgroundColor,
+                    getComputedStyle(document.querySelector('#accountPivotNav').closest('.panorama__nav-wrap')).marginTop,
+                    getComputedStyle(document.querySelector('#accountPivotPages > .tab-pane')).paddingLeft];
+        }");
+        Assert.That(tabStyle[0], Does.Contain("Sulphur"), "tabs use the editor display face");
+        Assert.That(tabStyle[1], Is.EqualTo("64px"), "tabs use the editor's capped display size");
+        Assert.That(tabStyle[2], Is.EqualTo("4px"), "the active tab carries the editor's 4 px rule");
+        Assert.That(tabStyle[3], Is.EqualTo("rgb(252, 93, 0)"), "the rule is orange");
+        Assert.That(tabStyle[4], Is.EqualTo("10px"), "the tab row keeps the editor's top margin");
+        Assert.That(tabStyle[5], Is.EqualTo("0px"), "the first pane aligns with the page gutter");
+
         await Page.SetViewportSizeAsync(1000, 900);
-        Assert.That(await ColumnCountAsync(), Is.EqualTo(3), "three columns below 1200 px");
+        await Page.WaitForTimeoutAsync(300);
+        Assert.That(await VisiblePaneCountAsync(), Is.EqualTo(1), "still one pane at 1000 px");
 
-        // Below 992 px the tiles become the pivot tab row and the active pane
-        // is shown directly, with the next section peeking on the right.
         await Page.SetViewportSizeAsync(800, 900);
-        Assert.That(await Page.EvaluateAsync<string>(
-            "() => getComputedStyle(document.querySelector('#accountTabsNav')).display"), Is.EqualTo("flex"));
-        await Expect(Page.Locator("#accountTabsContent")).ToBeVisibleAsync();
-        await Expect(Page.Locator("#accountTabsBack")).ToBeHiddenAsync();
+        await Page.WaitForTimeoutAsync(300);
+        Assert.That(await VisiblePaneCountAsync(), Is.EqualTo(1), "still one pane at 800 px");
 
         await Page.SetViewportSizeAsync(390, 844);
-        Assert.That(await Page.EvaluateAsync<string>(
-            "() => getComputedStyle(document.querySelector('#accountTabsNav')).display"), Is.EqualTo("flex"));
-        await Expect(Page.Locator("#accountTabsContent")).ToBeVisibleAsync();
+        await Page.WaitForTimeoutAsync(300);
+        Assert.That(await VisiblePaneCountAsync(), Is.EqualTo(1), "still one pane on a phone");
     }
 
     [Test]
-    public async Task AccountTile_OpensDetailsAndBackReturnsToOverview()
+    public async Task AccountPanoramaTabs_ActivateAndSlideThePanorama()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
 
-        await Expect(Page.Locator("#accountTabsNav")).ToBeVisibleAsync();
-        await Expect(Page.Locator("#accountTabsContent")).ToBeHiddenAsync();
-
         await Page.ClickAsync("#appearance-tab");
-
-        await Expect(Page.Locator("#accountTabsNav")).ToBeHiddenAsync();
-        await Expect(Page.Locator("#accountTabsContent")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#appearance-tab")).ToHaveClassAsync(new Regex("\\bis-active\\b"));
         await Expect(Page.Locator("#appearance-pane")).ToBeVisibleAsync();
-        await Expect(Page.Locator("#accountTabsBack")).ToBeVisibleAsync();
 
-        await Page.ClickAsync("#accountTabsBack");
+        // The far tabs are reached with the keyboard (or a drag) like the editor.
+        await Page.FocusAsync("#account-tab");
+        for (var i = 0; i < 4; i++) await Page.Keyboard.PressAsync("ArrowRight");
+        await Expect(Page.Locator("#delete-tab")).ToHaveClassAsync(new Regex("\\bis-active\\b"));
+        await Expect(Page.Locator("#delete-pane")).ToBeVisibleAsync();
 
-        await Expect(Page.Locator("#accountTabsNav")).ToBeVisibleAsync();
-        await Expect(Page.Locator("#accountTabsContent")).ToBeHiddenAsync();
+        // The panorama slid, and the old overview -> detail -> back flow is gone.
+        var transform = await Page.EvaluateAsync<string>(
+            "() => document.querySelector('#accountPivotPages').style.transform");
+        Assert.That(transform, Does.StartWith("translateX(-"));
+        await Expect(Page.Locator("#accountTabsBack")).ToHaveCountAsync(0);
+        await Expect(Page.Locator("#accountTabsNav")).ToHaveCountAsync(0);
     }
 
     [Test]
@@ -251,7 +247,7 @@ public class MetroAccountTests : E2EPageTest
 
         var m = await Page.EvaluateAsync<string[]>(@"() => {
             const panel = document.querySelector('#account-pane .account-panel');
-            const title = panel.querySelector('.account-panel__title');
+            const title = document.querySelector('#api-keys-pane .account-panel__title');
             const th = panel.querySelector('.account-table th');
             const td = panel.querySelector('.account-table td');
             const thStyle = getComputedStyle(th);
@@ -473,7 +469,8 @@ public class MetroAccountTests : E2EPageTest
     public async Task DeletePage_UsesDangerPanelWithRedRule()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
-        await Page.ClickAsync("#delete-tab");
+        await Page.FocusAsync("#account-tab");
+        for (var i = 0; i < 4; i++) await Page.Keyboard.PressAsync("ArrowRight");
         var link = Page.Locator("#delete-pane a[href='/Account/Delete']");
         await Expect(link).ToBeVisibleAsync();
         await link.ClickAsync();
@@ -506,26 +503,15 @@ public class MetroAccountTests : E2EPageTest
     {
         await Page.SetViewportSizeAsync(390, 844);
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
-        await Expect(Page.Locator(".account-tile").First).ToBeVisibleAsync();
+        await Expect(Page.Locator("#accountPivotNav .panorama__tab").First).ToBeVisibleAsync();
 
         var overview = await Page.EvaluateAsync<string[]>(@"() => {
-            const nav = document.querySelector('#accountTabsNav');
-            const tile = document.querySelector('.account-tile');
-            return [document.documentElement.scrollWidth.toString(),
-                    window.innerWidth.toString(),
-                    getComputedStyle(nav).display,
-                    tile.getBoundingClientRect().right.toString()];
+            return [document.documentElement.scrollWidth.toString(), window.innerWidth.toString()];
         }");
         Assert.That(int.Parse(overview[0]), Is.LessThanOrEqualTo(int.Parse(overview[1]) + 1),
             "the account page does not scroll sideways at 390 px");
-        Assert.That(overview[2], Is.EqualTo("flex"),
-            "the account tiles become the pivot tab row at 390 px");
-        Assert.That(double.Parse(overview[3], System.Globalization.CultureInfo.InvariantCulture),
-            Is.LessThanOrEqualTo(double.Parse(overview[1], System.Globalization.CultureInfo.InvariantCulture)),
-            "the account tile stays inside the viewport");
-
-        await Page.ClickAsync("#account-tab");
         await Expect(Page.Locator(".morebob-panel")).ToBeVisibleAsync();
+
         var details = await Page.EvaluateAsync<string[]>(@"() => {
             const table = document.querySelector('#account-pane .account-table');
             const panel = document.querySelector('.morebob-panel');
@@ -548,12 +534,12 @@ public class MetroAccountTests : E2EPageTest
         await Page.ClickAsync("#api-keys-tab");
         await Expect(Page.Locator(".api-key-card").First).ToBeVisibleAsync();
         await Page.WaitForTimeoutAsync(450);
-        await Expect(Page.Locator("#api-keys-tab")).ToHaveClassAsync(new Regex("\\bactive\\b"));
+        await Expect(Page.Locator("#api-keys-tab")).ToHaveClassAsync(new Regex("\\bis-active\\b"));
         var apiKeys = await Page.EvaluateAsync<string[]>(@"() => {
             const wrap = document.querySelector('.api-key-cards');
             return [document.documentElement.scrollWidth.toString(),
                     window.innerWidth.toString(),
-                    wrap.getBoundingClientRect().right.toString()];
+                    wrap ? wrap.getBoundingClientRect().right.toString() : '0'];
         }");
         Assert.That(int.Parse(apiKeys[0]), Is.LessThanOrEqualTo(int.Parse(apiKeys[1]) + 1),
             "the API-key pane does not scroll sideways at 390 px");
@@ -562,10 +548,16 @@ public class MetroAccountTests : E2EPageTest
             "the API-key cards stay inside the viewport");
     }
 
-    private async Task<int> ColumnCountAsync()
+    private async Task<int> VisiblePaneCountAsync()
     {
-        var columns = await Page.EvaluateAsync<string>(
-            "() => getComputedStyle(document.querySelector('#accountTabsNav')).gridTemplateColumns");
-        return columns.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        return await Page.EvaluateAsync<int>(@"() => {
+            const viewport = document.getElementById('accountTabsContent').getBoundingClientRect();
+            return Array.from(document.querySelectorAll('#accountPivotPages > .tab-pane'))
+                .filter(pane => {
+                    const r = pane.getBoundingClientRect();
+                    const visible = Math.min(r.right, viewport.right) - Math.max(r.left, viewport.left);
+                    return visible > r.width * 0.5;
+                }).length;
+        }");
     }
 }

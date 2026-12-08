@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    Ohrbob.Web — the single web layer.
    Shared tokens and components come from theme.css; this file only holds
    web-specific shell, page and layout rules. No border radius, no shadows.
@@ -2345,12 +2345,7 @@ body.with-player .app-toast-container {
     color: var(--metro-ink);
 }
 
-/* Two canvas panes, split by one hairline. */
-#stationTabsContent {
-    display: block;
-}
-
-.editor-pane {
+.panorama__pane {
     min-width: 0;
 }
 
@@ -2513,16 +2508,16 @@ body.with-player .app-toast-container {
 }
 
 /* Mobile pivot: the two editor sections behave like the feed-details tabs. */
-.editor-pivot-nav-wrap {
+.panorama__nav-wrap {
     margin: 10px 0 0;
 }
 
-.editor-pivot-nav {
+.panorama__nav {
     overflow: clip;
     touch-action: pan-y;
 }
 
-.editor-pivot-track {
+.panorama__track {
     touch-action: pan-y;
     position: relative;
     display: flex;
@@ -2533,7 +2528,7 @@ body.with-player .app-toast-container {
     will-change: transform;
 }
 
-.editor-pivot-tab {
+.panorama__tab {
     touch-action: pan-y;
     position: relative;
     flex: 0 0 auto;
@@ -2552,10 +2547,10 @@ body.with-player .app-toast-container {
     transition: opacity .18s ease;
 }
 
-.editor-pivot-tab:hover { opacity: .72; }
-.editor-pivot-tab.is-active { opacity: 1; }
+.panorama__tab:hover { opacity: .72; }
+.panorama__tab.is-active { opacity: 1; }
 
-.editor-pivot-tab.is-active::after {
+.panorama__tab.is-active::after {
     content: "";
     position: absolute;
     right: 0;
@@ -2565,12 +2560,12 @@ body.with-player .app-toast-container {
     background: var(--metro-orange);
 }
 
-.editor-pivot-tab:focus-visible {
+.panorama__tab:focus-visible {
     outline: 2px solid var(--metro-orange);
     outline-offset: 6px;
 }
 
-.editor-pivot-pages {
+.panorama__pages {
     touch-action: pan-y;
     position: relative;
     display: flex;
@@ -2580,12 +2575,12 @@ body.with-player .app-toast-container {
     will-change: transform;
 }
 
-/* The station editor is a panorama at every width: one 88%-wide pane at a
-   time, with the next pane peeking. */
-#stationTabsContent {
+/* The pivot panorama: one 88%-wide pane at a time, with the next pane
+   peeking. Shared by every consumer of the tab component. */
+.panorama__viewport {
     display: block;
-    /* Clip the off-screen page horizontally, but let the active feed menu
-       escape downwards instead of being cut off by the pivot viewport. */
+    /* Clip the off-screen page horizontally, but let menus inside the active
+       pane escape downwards instead of being cut off by the viewport. */
     overflow-x: clip;
     overflow-y: visible;
     touch-action: pan-y;
@@ -2611,20 +2606,20 @@ body.with-player .app-toast-container {
     contain-intrinsic-size: auto 140px;
 }
 
-#stationTabsContent .tab-pane {
+.panorama__pages > .tab-pane {
     display: block !important;
     flex: 0 0 88%;
     min-width: 0;
     opacity: 1 !important;
 }
 
-#stationTabsContent .tab-pane.fade { transition: none; }
+.panorama__pages > .tab-pane.fade { transition: none; }
 
-.editor-pane {
+.panorama__pane {
     padding: 0 24px;
 }
 
-.editor-pane:first-child {
+.panorama__pane:first-child {
     padding-left: 0;
 }
 
@@ -3633,100 +3628,14 @@ body.with-player .app-toast-container {
     }
 }
 
+.component-demo-head {
+    justify-content: flex-start;
+    gap: 10px;
+}
+
 /* --------------------------------------------------------------------------
-   Account — square overview tiles, hairline panels, flat morebob panel
+   Account — uses the shared pivot tabs and panorama above
    -------------------------------------------------------------------------- */
-
-.account-tiles {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 8px;
-}
-
-.account-tile {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    align-items: flex-start;
-    width: 100%;
-    min-height: 132px;
-    padding: 16px;
-    border: 0;
-    border-radius: 0;
-    background: var(--metro-tile);
-    color: var(--metro-ink);
-    text-align: left;
-    cursor: pointer;
-    transition: border-color var(--metro-transition), box-shadow var(--metro-transition);
-}
-
-
-.account-tile:focus-visible,
-.account-tab-link:focus-visible {
-    outline: 2px solid var(--metro-orange);
-    outline-offset: 2px;
-}
-
-/* ID-scoped so the click focus reset in theme.css cannot remove the ring. */
-#accountTabsNav .account-tile {
-    outline: 2px solid transparent;
-    outline-offset: 2px;
-    transition: outline-color 200ms ease;
-}
-
-#accountTabsNav .account-tile:active,
-#accountTabsNav .account-tile.is-pressing {
-    outline-color: var(--metro-orange);
-}
-
-
-.account-tile__kicker {
-    color: var(--metro-muted);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    line-height: 1.2;
-    text-transform: uppercase;
-}
-
-.account-tile__title {
-    margin-top: auto;
-    font-family: var(--metro-display);
-    font-size: 30px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    line-height: 0.95;
-}
-
-.account-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0 0 18px;
-    padding: 8px 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--metro-muted);
-    font-family: var(--metro-body);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    line-height: 1;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: color var(--metro-transition);
-}
-
-.account-back:hover,
-.account-back:focus {
-    color: var(--metro-orange);
-}
-
-.account-back:focus-visible {
-    outline: 2px solid var(--metro-orange);
-    outline-offset: 2px;
-}
 
 .account-panel {
     padding: 22px 0 26px;
@@ -4412,17 +4321,7 @@ code.qr-value {
     align-items: center;
 }
 
-@media (max-width: 1199.98px) {
-    .account-tiles {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-}
-
 @media (max-width: 899.98px) {
-    .account-tiles {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
     .account-form {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
@@ -4441,19 +4340,6 @@ code.qr-value {
 }
 
 @media (max-width: 575.98px) {
-    .account-tiles {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .account-tile {
-        min-height: 0;
-        padding: 14px;
-    }
-
-    .account-tile__title {
-        font-size: 26px;
-    }
-
     .account-panel__title {
         font-size: 23px;
     }
@@ -4498,142 +4384,18 @@ body.is-pivot-dragging {
 }
 
 body.is-pivot-dragging .fd-pivot-pages,
-body.is-pivot-dragging .editor-pivot-pages,
-body.is-pivot-dragging .account-pivot-pages,
+body.is-pivot-dragging .panorama__pages,
 body.is-pivot-dragging .fd-pivot-track,
-body.is-pivot-dragging .editor-pivot-track,
-body.is-pivot-dragging #accountTabsNav {
+body.is-pivot-dragging .panorama__track {
     cursor: grabbing;
 }
 
 /* Album/cover art would otherwise start a native image drag before the pivot
    gets the pointer. */
 .fd-pivot-pages img,
-.editor-pivot-pages img,
-.account-pivot-pages img {
+.panorama__pages img {
     -webkit-user-drag: none;
     user-drag: none;
-}
-
-/* --------------------------------------------------------------------------
-   Account — the same pivot tabs as the feed details page on mobile
-   -------------------------------------------------------------------------- */
-@media (max-width: 991.98px) {
-    .account-pivot-nav-wrap {
-        position: relative;
-        margin: 0 0 18px;
-        overflow: clip;
-    }
-
-    #accountTabsNav {
-        display: flex !important;
-        flex-wrap: nowrap;
-        gap: 1.35rem;
-        width: max-content;
-        max-width: none;
-        transition: transform 340ms cubic-bezier(0.1, 0.9, 0.2, 1);
-        will-change: transform;
-        touch-action: pan-y;
-    }
-
-    #accountTabsNav .account-tile {
-        position: relative;
-        display: block;
-        flex: 0 0 auto;
-        width: auto;
-        min-height: 0;
-        padding: 0 0 .38rem;
-        border: 0;
-        background: transparent;
-        text-align: left;
-        outline: none;
-    }
-
-    #accountTabsNav .account-tile__kicker { display: none; }
-
-    #accountTabsNav .account-tile__title {
-        margin: 0;
-        font-family: var(--metro-display);
-        font-size: clamp(2.5rem, 5.7vw, 4rem);
-        font-weight: 700;
-        line-height: 1.05;
-        letter-spacing: -.035em;
-        /* Keep the gap between tab titles readable: the spaces inside
-           "report a problem" / "delete account" must be visibly tighter than
-           the gap that separates one tab from the next. */
-        word-spacing: -.14em;
-        text-transform: lowercase;
-        white-space: nowrap;
-        opacity: .34;
-        transition: opacity .18s ease;
-    }
-
-    #accountTabsNav .account-tile:hover .account-tile__title,
-    #accountTabsNav .account-tile:focus-visible .account-tile__title { opacity: .72; }
-    #accountTabsNav .account-tile.active .account-tile__title { opacity: 1; }
-
-    #accountTabsNav .account-tile.active::after {
-        content: "";
-        position: absolute;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        height: 4px;
-        background: var(--metro-orange);
-    }
-
-    #accountTabsNav .account-tile:focus-visible {
-        outline: 2px solid var(--metro-orange);
-        outline-offset: 6px;
-    }
-
-    #accountTabsContent { display: block !important; }
-    #accountTabsBack { display: none !important; }
-
-    /* The pivot tab is the section title on mobile; keep the heading for
-       assistive tech and for the desktop overview -> detail flow, but do not
-       print it twice. */
-    #accountTabsContent .tab-pane > .account-panel:first-of-type > .account-panel__title {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-        border: 0;
-    }
-
-    #accountTabsContent .tab-content {
-        overflow-x: clip;
-        overflow-y: visible;
-        touch-action: pan-y;
-    }
-
-    .account-pivot-pages {
-        touch-action: pan-y;
-        position: relative;
-        display: flex;
-        align-items: flex-start;
-        gap: 10px;
-        transition: transform 340ms cubic-bezier(0.1, 0.9, 0.2, 1);
-        will-change: transform;
-    }
-
-    .account-pivot-pages > .tab-pane {
-        display: block !important;
-        flex: 0 0 88%;
-        min-width: 0;
-        opacity: 1 !important;
-    }
-
-    .account-pivot-pages > .tab-pane.fade { transition: none; }
-}
-
-@media (min-width: 992px) {
-    .account-pivot-nav-wrap { display: block; }
-    .account-pivot-pages { display: contents; }
 }
 
 /* --------------------------------------------------------------------------
@@ -6668,8 +6430,6 @@ body:not(.metro-night) .onboarding-page.metro-night {
 .editor-section-label,
 .editor-sharebar__select,
 .category-chip,
-.account-tile__kicker,
-.account-back,
 .account-panel__status,
 .account-table th,
 .account-pill,

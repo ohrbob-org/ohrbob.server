@@ -1,4 +1,4 @@
-.feed-markers {
+﻿.feed-markers {
     max-width: 1080px;
     margin: 0 auto;
     padding: 28px 0 64px;
@@ -430,7 +430,7 @@
 
 /* The station editor puts its 20px header margin below the tab strip; our
    tabs live outside the header, so give the visible strip the same gap. */
-.feed-markers .editor-pivot-nav-wrap {
+.feed-markers .panorama__nav-wrap {
     margin-bottom: 20px;
 }
 
