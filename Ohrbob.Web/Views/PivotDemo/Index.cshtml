@@ -1,0 +1,76 @@
+@{
+    ViewData["Title"] = "Pivot demo";
+
+    // The canonical usage of the shared component: one tab model, the
+    // _PivotTabs partial, and panes inside the component's classes.
+    var pivotTabs = new PivotTabsViewModel
+    {
+        NavId = "demoPivotNav",
+        TrackId = "demoPivotTrack",
+        AriaLabel = "Demo sections",
+        Tabs = new[]
+        {
+            new PivotTab { Id = "demo-tab-1", Label = "overview", PaneId = "demo-pane-1", Active = true },
+            new PivotTab { Id = "demo-tab-2", Label = "appearance", PaneId = "demo-pane-2" },
+            new PivotTab { Id = "demo-tab-3", Label = "devices", PaneId = "demo-pane-3" },
+            new PivotTab { Id = "demo-tab-4", Label = "support", PaneId = "demo-pane-4" },
+            new PivotTab { Id = "demo-tab-5", Label = "danger zone", PaneId = "demo-pane-5" }
+        }
+    };
+}
+
+<div class="page-head">
+    <div class="page-head__text">
+        <p class="metro-kicker" aria-hidden="true">shared component</p>
+        <h1 class="metro-title metro-title--compact">pivot demo</h1>
+    </div>
+</div>
+
+<p class="metro-hint">
+    One active pane, with the next one peeking. Click a tab, drag the tab row or a pane,
+    or use the arrow keys. Active: <strong id="demoPivotStatus">overview</strong>.
+</p>
+
+<div id="demoPivot">
+    <partial name="_PivotTabs" model="pivotTabs" />
+
+    <div class="tab-content editor-panes editor-pivot-viewport" id="demoPivotViewport">
+        <div class="editor-pivot-pages" id="demoPivotPages">
+            <div class="tab-pane fade show active editor-pane" id="demo-pane-1" role="tabpanel" aria-labelledby="demo-tab-1">
+                <section class="account-panel">
+                    <p class="account-panel__hint">Pane one of five. The active tab is its heading.</p>
+                    <p>Drag the tab row left to reach the other sections, or drag this pane. The next pane peeks in on the right, exactly like the station editor.</p>
+                    <p>The component owns the tab rules, the sliding track, the 88% pane width and the keyboard handling.</p>
+                </section>
+            </div>
+            <div class="tab-pane fade editor-pane" id="demo-pane-2" role="tabpanel" aria-labelledby="demo-tab-2">
+                <section class="account-panel">
+                    <p class="account-panel__hint">Pane two of five.</p>
+                    <p>Clicking a tab slides the panorama to it. The tab row scrolls so the active title is always in view.</p>
+                </section>
+            </div>
+            <div class="tab-pane fade editor-pane" id="demo-pane-3" role="tabpanel" aria-labelledby="demo-tab-3">
+                <section class="account-panel">
+                    <p class="account-panel__hint">Pane three of five.</p>
+                    <p>Releasing a drag snaps to the nearest section. A short drag does not move the panorama.</p>
+                </section>
+            </div>
+            <div class="tab-pane fade editor-pane" id="demo-pane-4" role="tabpanel" aria-labelledby="demo-tab-4">
+                <section class="account-panel">
+                    <p class="account-panel__hint">Pane four of five.</p>
+                    <p>With the focus on a tab, the left and right arrow keys move through the sections.</p>
+                </section>
+            </div>
+            <div class="tab-pane fade editor-pane" id="demo-pane-5" role="tabpanel" aria-labelledby="demo-tab-5">
+                <section class="account-panel">
+                    <p class="account-panel__hint">Pane five of five.</p>
+                    <p>The last pane still aligns to the left, like the editor.</p>
+                </section>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/pivot-demo.js" asp-append-version="true"></script>
+}
