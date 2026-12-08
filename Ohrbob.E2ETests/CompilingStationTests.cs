@@ -179,6 +179,38 @@ public class CompilingStationTests : E2EPageTest
     }
 
     [Test]
+    public async Task StationCard_UpdatesWithoutReload_WhenCompilingFinishes()
+    {
+        var feedUrl = "https://example.com/compiling-test-feed.xml";
+
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
+        await Page.ClickAsync("text=new station");
+        await Page.FillAsync("input[name='Name']", "Finishing Station");
+        await Page.FillAsync("input[name='Feeds']", feedUrl);
+
+        var submitBtn = Page.Locator("input[type='submit']");
+        await submitBtn.ClickAsync();
+
+        await Page.WaitForURLAsync("**/Stations");
+        await Page.GotoAsync(_factory.ServerAddress);
+
+        var stationCard = Page.Locator(".card-station", new PageLocatorOptions { HasTextString = "Finishing Station" }).First;
+        await Expect(stationCard.Locator(".status-label.is-compiling"))
+            .ToBeVisibleAsync(new() { Timeout = 10000 });
+
+        // Simulate the background worker finishing the feed parse. The page must notice
+        // on its own, without a reload or any user interaction.
+        var client = new MongoClient("mongodb://localhost:27019");
+        var feedsCollection = client.GetDatabase("OhrbobData").GetCollection<Feed>("FeedCollection");
+        await feedsCollection.UpdateOneAsync(
+            f => f.Url == feedUrl,
+            Builders<Feed>.Update.Set(f => f.LastUpdated, DateTime.UtcNow));
+
+        await Expect(stationCard.Locator(".status-label.is-compiling"))
+            .ToHaveCountAsync(0, new() { Timeout = 15000 });
+    }
+
+    [Test]
     public async Task Discover_ShowsRecommendationLanes_AndHidesThemWhileSearching()
     {
         var feed = new Feed

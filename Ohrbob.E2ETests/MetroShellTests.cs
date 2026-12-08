@@ -136,6 +136,14 @@ public class MetroShellTests : E2EPageTest
                 "el => [getComputedStyle(el).height, getComputedStyle(el).backgroundColor]");
             Assert.That(style[0], Is.EqualTo("6px"), "the changelog modal has the 6 px accent bar");
             Assert.That(style[1], Is.EqualTo("rgb(252, 93, 0)"), "the changelog accent is orange");
+
+            // Dismissing must persist LastSeenChangelog. The modal is rendered on pages
+            // without any POST form, so it has to carry its own antiforgery token.
+            var updateResponse = Page.WaitForResponseAsync(r =>
+                r.Url.Contains("/Account/UpdateLastSeenChangelog") && r.Request.Method == "POST");
+            await Page.ClickAsync("#changelogModal .btn-primary");
+            Assert.That((await updateResponse).Ok, Is.True,
+                "dismissing the changelog must not be rejected for a missing antiforgery token");
         }
         finally
         {

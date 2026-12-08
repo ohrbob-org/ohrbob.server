@@ -634,3 +634,70 @@ document.addEventListener('click', function (e) {
         syncDiscoverLanes(document.getElementById('discover-search'));
     });
 })();
+
+// Listen grid: while a station is still compiling, keep refreshing the grid until every
+// feed has been parsed. This is a plain fetch + outerHTML swap (not an htmx swap) so it
+// never re-initialises the audio player and never touches the htmx history.
+(function () {
+    var timer = null;
+    var inFlight = false;
+
+    function currentGrid() {
+        return document.getElementById('station-grid');
+    }
+
+    function stop() {
+        if (timer) {
+            clearInterval(timer);
+            timer = null;
+        }
+    }
+
+    function refresh(url) {
+        if (inFlight || document.hidden) return;
+        inFlight = true;
+
+        fetch(url, {
+            headers: { 'HX-Request': 'true' },
+            credentials: 'same-origin'
+        }).then(function (response) {
+            if (response.redirected || response.status === 401) {
+                // Session gone: drop the poll attribute so start() stops the interval.
+                var grid = currentGrid();
+                if (grid) grid.removeAttribute('data-station-grid-poll-url');
+                return null;
+            }
+            return response.ok ? response.text() : null;
+        }).then(function (html) {
+            if (!html) return;
+            var grid = currentGrid();
+            if (!grid) return;
+            grid.outerHTML = html;
+            var replacement = currentGrid();
+            if (replacement && window.htmx) window.htmx.process(replacement);
+        }).catch(function () {
+            // Transient network error: try again on the next tick.
+        }).finally(function () {
+            inFlight = false;
+            start();
+        });
+    }
+
+    function start() {
+        stop();
+        var grid = currentGrid();
+        var url = grid && grid.getAttribute('data-station-grid-poll-url');
+        if (!url) return;
+        var ms = parseInt(grid.getAttribute('data-station-grid-poll-ms'), 10) || 4000;
+        timer = setInterval(function () { refresh(url); }, ms);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start);
+    } else {
+        start();
+    }
+
+    // A boosted navigation renders a fresh grid; pick up its poll state.
+    document.body.addEventListener('htmx:afterSettle', start);
+})();
