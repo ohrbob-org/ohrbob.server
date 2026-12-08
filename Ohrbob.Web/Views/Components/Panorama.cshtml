@@ -19,19 +19,15 @@
     };
 }
 
-<div class="page-head">
-    <div class="page-head__text">
-        <p class="metro-kicker" aria-hidden="true">shared component</p>
-        <h1 class="metro-title metro-title--compact">pivot demo</h1>
-    </div>
-</div>
+<partial name="_DemoHeader" model="@("panorama")" />
 
-<p class="metro-hint">
-    One active pane, with the next one peeking. Click a tab, drag the tab row or a pane,
-    or use the arrow keys. Active: <strong id="demoPivotStatus">overview</strong>.
-</p>
+<div data-panorama>
+    <p class="metro-hint">
+        One active pane, with the next one peeking. Click a tab, drag the tab row or a pane,
+        or use the arrow keys. Active: <strong id="demoPivotStatus" data-panorama-status>overview</strong>.
+    </p>
 
-<div id="demoPivot">
+    <div id="demoPivot">
     <partial name="_Panorama" model="pivotTabs" />
 
     <div class="tab-content editor-panes panorama__viewport" id="demoPivotViewport">
@@ -70,7 +66,4 @@
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <script src="~/js/panorama-demo.js" asp-append-version="true"></script>
-}
+</div>

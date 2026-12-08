@@ -15,8 +15,14 @@ public class ComponentsTests : E2EPageTest
     {
         SignOut();
         await Page.SetViewportSizeAsync(1440, 900);
-        await Page.GotoAsync($"{_factory.ServerAddress}/Components/Panorama");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Components");
 
+        // The app boosts every link, so this exercises the component's
+        // initialisation after an htmx swap (the demo has no on-load script).
+        await Page.Locator(".account-link-card", new() { HasTextString = "panorama" })
+            .Locator("a").ClickAsync();
+
+        // htmx swaps #main-content and pushes the URL; wait for the demo content.
         await Expect(Page.Locator("#demoPivotNav .panorama__tab")).ToHaveCountAsync(5);
         await Expect(Page.Locator("#demo-pane-1")).ToBeVisibleAsync();
 
@@ -42,6 +48,20 @@ public class ComponentsTests : E2EPageTest
         await Expect(Page.Locator("#demo-tab-3"))
             .ToHaveClassAsync(new Regex("\\bis-active\\b"));
         await Expect(Page.Locator("#demo-pane-3")).ToBeVisibleAsync();
+
+        // Dragging the tab row advances one section (the desktop threshold is 18%).
+        var tabBox = await Page.Locator("#demo-tab-3").BoundingBoxAsync();
+        Assert.That(tabBox, Is.Not.Null);
+        var x = tabBox!.X + Math.Min(tabBox.Width / 2, 80);
+        var y = tabBox.Y + tabBox.Height / 2;
+        await Page.Mouse.MoveAsync(x, y);
+        await Page.Mouse.DownAsync();
+        await Page.Mouse.MoveAsync(x - 320, y, new() { Steps = 12 });
+        await Page.Mouse.UpAsync();
+        await Expect(Page.Locator("#demo-tab-4"))
+            .ToHaveClassAsync(new Regex("\\bis-active\\b"));
+        await Expect(Page.Locator("#demo-pane-4")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#demoPivotStatus")).ToHaveTextAsync("support");
     }
 
     [Test]

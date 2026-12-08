@@ -2,16 +2,6 @@
 // connection QR modal, clipboard actions, confirmation prompts and turning
 // server-side notices into toasts.
 (function () {
-    function initAccountPivot() {
-        if (!window.OhrbobPanorama) return;
-        window.OhrbobPanorama.init({
-            nav: document.getElementById('accountPivotNav'),
-            track: document.getElementById('accountPivotTrack'),
-            viewport: document.getElementById('accountTabsContent'),
-            pages: document.getElementById('accountPivotPages')
-        });
-    }
-
     function showToast(message, type) {
         if (!message) return;
         document.body.dispatchEvent(new CustomEvent('showToast', {
@@ -134,7 +124,6 @@
     }
 
     function init() {
-        initAccountPivot();
         showPendingToasts();
         openInitialQr();
     }

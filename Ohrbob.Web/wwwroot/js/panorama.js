@@ -170,5 +170,43 @@
         return api;
     }
 
+    // The component is self-initialising: any [data-panorama] wrapper that contains
+    // the standard nav/track/viewport/pages markup is wired up on load and after an
+    // htmx swap (boosted navigation replaces #main-content, outside the script tags).
+    function autoInit(scope) {
+        var roots = (scope || document).querySelectorAll('[data-panorama]');
+        Array.prototype.forEach.call(roots, function (root) {
+            var nav = root.querySelector('.panorama__nav');
+            var track = root.querySelector('.panorama__track');
+            var viewport = root.querySelector('.panorama__viewport');
+            var pages = root.querySelector('.panorama__pages');
+            if (!nav || !track || !viewport || !pages) return;
+
+            var config = { nav: nav, track: track, viewport: viewport, pages: pages };
+            var status = root.querySelector('[data-panorama-status]');
+            if (status) {
+                config.onActivate = function (index) {
+                    var tabs = nav.querySelectorAll('.panorama__tab');
+                    if (tabs[index]) status.textContent = tabs[index].textContent.trim();
+                };
+            }
+
+            init(config);
+        });
+    }
+
+    function startAutoInit() {
+        autoInit(document);
+        document.body.addEventListener('htmx:afterSettle', function () {
+            autoInit(document);
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startAutoInit);
+    } else {
+        startAutoInit();
+    }
+
     window.OhrbobPanorama = { init: init };
 })();

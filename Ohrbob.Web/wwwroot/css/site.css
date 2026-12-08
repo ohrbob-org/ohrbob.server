@@ -3628,6 +3628,11 @@ body.with-player .app-toast-container {
     }
 }
 
+.component-demo-head {
+    justify-content: flex-start;
+    gap: 10px;
+}
+
 /* --------------------------------------------------------------------------
    Account — uses the shared pivot tabs and panorama above
    -------------------------------------------------------------------------- */

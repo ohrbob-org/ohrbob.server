@@ -66,13 +66,7 @@
     };
 }
 
-<div class="page-head">
-    <div class="page-head__text">
-        <p class="metro-kicker" aria-hidden="true">components</p>
-        <h1 class="metro-title metro-title--compact">station feed</h1>
-    </div>
-    <a class="page-head__action" asp-controller="Components" asp-action="Index">all components</a>
-</div>
+<partial name="_DemoHeader" model="@("station feed")" />
 
 <p class="metro-hint">The rotation row: playback order, span and the feed actions menu, each in its own feed colour.</p>
 

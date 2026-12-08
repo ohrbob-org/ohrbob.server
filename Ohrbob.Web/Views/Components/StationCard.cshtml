@@ -36,13 +36,7 @@
     };
 }
 
-<div class="page-head">
-    <div class="page-head__text">
-        <p class="metro-kicker" aria-hidden="true">components</p>
-        <h1 class="metro-title metro-title--compact">station card</h1>
-    </div>
-    <a class="page-head__action" asp-controller="Components" asp-action="Index">all components</a>
-</div>
+<partial name="_DemoHeader" model="@("station card")" />
 
 <p class="metro-hint">The Listen card: active, compiling and subscribed.</p>
 
