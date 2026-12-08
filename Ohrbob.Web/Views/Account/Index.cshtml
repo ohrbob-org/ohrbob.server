@@ -27,18 +27,18 @@
 
     // Same pivot component and tab styling as the station editor; the panes are
     // a panorama with up to three sections visible at once on wide screens.
-    var pivotTabs = new PivotTabsViewModel
+    var pivotTabs = new PanoramaViewModel
     {
         NavId = "accountPivotNav",
         TrackId = "accountPivotTrack",
         AriaLabel = "Account sections",
         Tabs = new[]
         {
-            new PivotTab { Id = "account-tab", Label = "account & billing", PaneId = "account-pane", Active = true },
-            new PivotTab { Id = "appearance-tab", Label = "appearance", PaneId = "appearance-pane" },
-            new PivotTab { Id = "api-keys-tab", Label = "api keys", PaneId = "api-keys-pane" },
-            new PivotTab { Id = "report-tab", Label = "report a problem", PaneId = "report-pane" },
-            new PivotTab { Id = "delete-tab", Label = "delete account", PaneId = "delete-pane" }
+            new PanoramaTab { Id = "account-tab", Label = "account & billing", PaneId = "account-pane", Active = true },
+            new PanoramaTab { Id = "appearance-tab", Label = "appearance", PaneId = "appearance-pane" },
+            new PanoramaTab { Id = "api-keys-tab", Label = "api keys", PaneId = "api-keys-pane" },
+            new PanoramaTab { Id = "report-tab", Label = "report a problem", PaneId = "report-pane" },
+            new PanoramaTab { Id = "delete-tab", Label = "delete account", PaneId = "delete-pane" }
         }
     };
 }
@@ -60,11 +60,11 @@
 }
 
 <div id="accountTabs">
-    <partial name="_PivotTabs" model="pivotTabs" />
+    <partial name="_Panorama" model="pivotTabs" />
 
-    <div id="accountTabsContent" class="tab-content editor-panes editor-pivot-viewport">
-        <div class="editor-pivot-pages" id="accountPivotPages">
-            <div class="tab-pane fade show active editor-pane" id="account-pane" role="tabpanel" aria-labelledby="account-tab">
+    <div id="accountTabsContent" class="tab-content editor-panes panorama__viewport">
+        <div class="panorama__pages" id="accountPivotPages">
+            <div class="tab-pane fade show active panorama__pane" id="account-pane" role="tabpanel" aria-labelledby="account-tab">
                 <section class="account-panel" aria-labelledby="account-details-title">
                     <p class="account-panel__hint">Your plan, limits and billing at a glance.</p>
                     <table class="account-table">
@@ -164,7 +164,7 @@
                 }
             </div>
 
-            <div class="tab-pane fade editor-pane" id="appearance-pane" role="tabpanel" aria-labelledby="appearance-tab">
+            <div class="tab-pane fade panorama__pane" id="appearance-pane" role="tabpanel" aria-labelledby="appearance-tab">
                 <section class="account-panel" aria-labelledby="appearance-title">
                     <p class="account-panel__hint">Choose how ohrbob looks on this device. <strong>System</strong> follows your browser or operating system setting.</p>
                     <div class="theme-choices" role="group" aria-label="Theme">
@@ -196,7 +196,7 @@
                 </section>
             </div>
 
-            <div class="tab-pane fade editor-pane" id="api-keys-pane" role="tabpanel" aria-labelledby="api-keys-tab">
+            <div class="tab-pane fade panorama__pane" id="api-keys-pane" role="tabpanel" aria-labelledby="api-keys-tab">
                 <section class="account-panel" aria-labelledby="api-keys-title">
                     <p class="account-panel__hint">Generate API keys to connect external devices and players. Connect via the generated QR code.</p>
 
@@ -275,7 +275,7 @@
                 </section>
             </div>
 
-            <div class="tab-pane fade editor-pane" id="report-pane" role="tabpanel" aria-labelledby="report-tab">
+            <div class="tab-pane fade panorama__pane" id="report-pane" role="tabpanel" aria-labelledby="report-tab">
                 <section class="account-panel" aria-labelledby="report-title">
                     <p class="account-panel__hint">Billing help, bug reports and feature requests.</p>
                     <div class="account-links">
@@ -300,7 +300,7 @@
                 </section>
             </div>
 
-            <div class="tab-pane fade editor-pane" id="delete-pane" role="tabpanel" aria-labelledby="delete-tab">
+            <div class="tab-pane fade panorama__pane" id="delete-pane" role="tabpanel" aria-labelledby="delete-tab">
                 <section class="account-panel" aria-labelledby="delete-title">
                     <div class="account-danger">
                         <p>Permanently delete your account, profiles, stations and listening history.</p>

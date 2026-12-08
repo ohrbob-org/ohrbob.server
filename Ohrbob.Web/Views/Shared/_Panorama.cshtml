@@ -1,20 +1,20 @@
-@model Ohrbob.Web.Models.PivotTabsViewModel
+﻿@model Ohrbob.Web.Models.PanoramaViewModel
 @{
     // The tab header is the same component on the station editor and the
     // account page: large scrollable titles, an orange active rule, and
-    // pointer dragging handled by pivot-tabs.js.
+    // pointer dragging handled by panorama.js.
 }
-<nav class="editor-pivot-nav-wrap" aria-label="@Model.AriaLabel">
-    <div class="editor-pivot-nav" id="@Model.NavId" role="tablist">
-        <div class="editor-pivot-track" id="@Model.TrackId">
+<nav class="panorama__nav-wrap" aria-label="@Model.AriaLabel">
+    <div class="panorama__nav" id="@Model.NavId" role="tablist">
+        <div class="panorama__track" id="@Model.TrackId">
             @for (var i = 0; i < Model.Tabs.Count; i++)
             {
                 var tab = Model.Tabs[i];
-                <button class="editor-pivot-tab @(tab.Active ? "is-active" : "")" type="button" role="tab"
+                <button class="panorama__tab @(tab.Active ? "is-active" : "")" type="button" role="tab"
                         id="@tab.Id" aria-controls="@tab.PaneId"
                         aria-selected="@(tab.Active ? "true" : "false")"
                         tabindex="@(tab.Active ? "0" : "-1")"
-                        data-pivot-tab="@i">@tab.Label</button>
+                        data-panorama-tab="@i">@tab.Label</button>
             }
         </div>
     </div>

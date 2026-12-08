@@ -2345,7 +2345,7 @@ body.with-player .app-toast-container {
     color: var(--metro-ink);
 }
 
-.editor-pane {
+.panorama__pane {
     min-width: 0;
 }
 
@@ -2508,16 +2508,16 @@ body.with-player .app-toast-container {
 }
 
 /* Mobile pivot: the two editor sections behave like the feed-details tabs. */
-.editor-pivot-nav-wrap {
+.panorama__nav-wrap {
     margin: 10px 0 0;
 }
 
-.editor-pivot-nav {
+.panorama__nav {
     overflow: clip;
     touch-action: pan-y;
 }
 
-.editor-pivot-track {
+.panorama__track {
     touch-action: pan-y;
     position: relative;
     display: flex;
@@ -2528,7 +2528,7 @@ body.with-player .app-toast-container {
     will-change: transform;
 }
 
-.editor-pivot-tab {
+.panorama__tab {
     touch-action: pan-y;
     position: relative;
     flex: 0 0 auto;
@@ -2547,10 +2547,10 @@ body.with-player .app-toast-container {
     transition: opacity .18s ease;
 }
 
-.editor-pivot-tab:hover { opacity: .72; }
-.editor-pivot-tab.is-active { opacity: 1; }
+.panorama__tab:hover { opacity: .72; }
+.panorama__tab.is-active { opacity: 1; }
 
-.editor-pivot-tab.is-active::after {
+.panorama__tab.is-active::after {
     content: "";
     position: absolute;
     right: 0;
@@ -2560,12 +2560,12 @@ body.with-player .app-toast-container {
     background: var(--metro-orange);
 }
 
-.editor-pivot-tab:focus-visible {
+.panorama__tab:focus-visible {
     outline: 2px solid var(--metro-orange);
     outline-offset: 6px;
 }
 
-.editor-pivot-pages {
+.panorama__pages {
     touch-action: pan-y;
     position: relative;
     display: flex;
@@ -2577,7 +2577,7 @@ body.with-player .app-toast-container {
 
 /* The pivot panorama: one 88%-wide pane at a time, with the next pane
    peeking. Shared by every consumer of the tab component. */
-.editor-pivot-viewport {
+.panorama__viewport {
     display: block;
     /* Clip the off-screen page horizontally, but let menus inside the active
        pane escape downwards instead of being cut off by the viewport. */
@@ -2606,20 +2606,20 @@ body.with-player .app-toast-container {
     contain-intrinsic-size: auto 140px;
 }
 
-.editor-pivot-pages > .tab-pane {
+.panorama__pages > .tab-pane {
     display: block !important;
     flex: 0 0 88%;
     min-width: 0;
     opacity: 1 !important;
 }
 
-.editor-pivot-pages > .tab-pane.fade { transition: none; }
+.panorama__pages > .tab-pane.fade { transition: none; }
 
-.editor-pane {
+.panorama__pane {
     padding: 0 24px;
 }
 
-.editor-pane:first-child {
+.panorama__pane:first-child {
     padding-left: 0;
 }
 
@@ -4379,16 +4379,16 @@ body.is-pivot-dragging {
 }
 
 body.is-pivot-dragging .fd-pivot-pages,
-body.is-pivot-dragging .editor-pivot-pages,
+body.is-pivot-dragging .panorama__pages,
 body.is-pivot-dragging .fd-pivot-track,
-body.is-pivot-dragging .editor-pivot-track {
+body.is-pivot-dragging .panorama__track {
     cursor: grabbing;
 }
 
 /* Album/cover art would otherwise start a native image drag before the pivot
    gets the pointer. */
 .fd-pivot-pages img,
-.editor-pivot-pages img {
+.panorama__pages img {
     -webkit-user-drag: none;
     user-drag: none;
 }

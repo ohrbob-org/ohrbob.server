@@ -1,4 +1,4 @@
-// Shared Metro pivot tabs: the large, scrollable tab header used by the station
+﻿// Shared Metro pivot tabs: the large, scrollable tab header used by the station
 // editor and the account page. The consuming view owns the pane markup; this
 // module handles activation, the sliding panorama, the tab-row scroll, keyboard
 // arrows and pointer dragging (through pivot-drag.js).
@@ -19,7 +19,7 @@
             return nav.__pivotTabs;
         }
 
-        var tabs = Array.prototype.slice.call(nav.querySelectorAll('.editor-pivot-tab'));
+        var tabs = Array.prototype.slice.call(nav.querySelectorAll('.panorama__tab'));
         var panes = Array.prototype.slice.call(pages.querySelectorAll(':scope > .tab-pane'));
         if (!tabs.length || !panes.length) return null;
 
@@ -170,5 +170,5 @@
         return api;
     }
 
-    window.OhrbobPivotTabs = { init: init };
+    window.OhrbobPanorama = { init: init };
 })();

@@ -71,10 +71,10 @@ public class MetroAccountTests : E2EPageTest
     public async Task AccountTabsAndUpgradeCardAreMetro()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
-        await Expect(Page.Locator("#accountPivotNav .editor-pivot-tab")).ToHaveCountAsync(5);
+        await Expect(Page.Locator("#accountPivotNav .panorama__tab")).ToHaveCountAsync(5);
         await Expect(Page.Locator(".account-tile")).ToHaveCountAsync(0);
         var m = await Page.EvaluateAsync<double[]>(@"() => {
-            const tab = document.querySelector('#accountPivotNav .editor-pivot-tab');
+            const tab = document.querySelector('#accountPivotNav .panorama__tab');
             const panel = document.querySelector('.morebob-panel');
             return [parseFloat(getComputedStyle(tab).borderRadius),
                     panel ? 1 : 0,
@@ -172,7 +172,7 @@ public class MetroAccountTests : E2EPageTest
     public async Task AccountPanorama_ShowsOnePaneAndPeeksTheNext()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
-        await Expect(Page.Locator("#accountPivotNav .editor-pivot-tab")).ToHaveCountAsync(5);
+        await Expect(Page.Locator("#accountPivotNav .panorama__tab")).ToHaveCountAsync(5);
         await Expect(Page.Locator(".account-tile")).ToHaveCountAsync(0);
 
         // Exactly the station editor: one active pane with the next one peeking.
@@ -188,11 +188,11 @@ public class MetroAccountTests : E2EPageTest
         // The same tab component as the station editor: display face, capped
         // size, the 10 px row margin and a 4 px orange rule on the active tab.
         var tabStyle = await Page.EvaluateAsync<string[]>(@"() => {
-            const tab = document.querySelector('#accountPivotNav .editor-pivot-tab');
+            const tab = document.querySelector('#accountPivotNav .panorama__tab');
             const style = getComputedStyle(tab);
             const rule = getComputedStyle(tab, '::after');
             return [style.fontFamily, style.fontSize, rule.height, rule.backgroundColor,
-                    getComputedStyle(document.querySelector('#accountPivotNav').closest('.editor-pivot-nav-wrap')).marginTop,
+                    getComputedStyle(document.querySelector('#accountPivotNav').closest('.panorama__nav-wrap')).marginTop,
                     getComputedStyle(document.querySelector('#accountPivotPages > .tab-pane')).paddingLeft];
         }");
         Assert.That(tabStyle[0], Does.Contain("Sulphur"), "tabs use the editor display face");
@@ -216,7 +216,7 @@ public class MetroAccountTests : E2EPageTest
     }
 
     [Test]
-    public async Task AccountPivotTabs_ActivateAndSlideThePanorama()
+    public async Task AccountPanoramaTabs_ActivateAndSlideThePanorama()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
 
@@ -503,7 +503,7 @@ public class MetroAccountTests : E2EPageTest
     {
         await Page.SetViewportSizeAsync(390, 844);
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
-        await Expect(Page.Locator("#accountPivotNav .editor-pivot-tab").First).ToBeVisibleAsync();
+        await Expect(Page.Locator("#accountPivotNav .panorama__tab").First).ToBeVisibleAsync();
 
         var overview = await Page.EvaluateAsync<string[]>(@"() => {
             return [document.documentElement.scrollWidth.toString(), window.innerWidth.toString()];

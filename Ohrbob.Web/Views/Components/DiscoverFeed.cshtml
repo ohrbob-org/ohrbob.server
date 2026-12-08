@@ -1,0 +1,40 @@
+﻿@using Ohrbob.Web.Models
+@{
+    ViewData["Title"] = "Discover feed";
+    var feeds = new List<PodcastSearchResult>
+    {
+        new()
+        {
+            Title = "The Morning Commute",
+            Author = "Example Media",
+            Url = "https://example.com/morning.xml",
+            Image = "/apple-touch-icon.png",
+            Description = "A daily show about the small rituals of getting to work: the first coffee, the platform announcement, the people you only ever see at 7:40."
+        },
+        new()
+        {
+            Title = "Japan Morning Commute",
+            Author = "Example Travel",
+            Url = "https://example.com/japan.xml",
+            Image = "/apple-touch-icon.png",
+            Description = "Field recordings and conversations from the first trains of the day across Japan."
+        }
+    };
+}
+
+<div class="page-head">
+    <div class="page-head__text">
+        <p class="metro-kicker" aria-hidden="true">components</p>
+        <h1 class="metro-title metro-title--compact">discover feed</h1>
+    </div>
+    <a class="page-head__action" asp-controller="Components" asp-action="Index">all components</a>
+</div>
+
+<p class="metro-hint">The Discover result card. Hover the cover or the plus to open the feed details.</p>
+
+<div class="discover-results-grid">
+    @foreach (var feed in feeds)
+    {
+        <partial name="_PodcastCard" model="feed" />
+    }
+</div>

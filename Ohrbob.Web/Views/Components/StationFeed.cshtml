@@ -1,0 +1,84 @@
+﻿@using Ohrbob.Server.Shared.Data
+@using Ohrbob.Server.Shared.Requests
+@{
+    ViewData["Title"] = "Station feed";
+    var now = DateTime.UtcNow;
+
+    var cards = new List<StationFeedCardViewModel>
+    {
+        new()
+        {
+            Index = 0,
+            Schedule = new StationFeedSchedule
+            {
+                Url = "https://example.com/morning",
+                Color = "#FC5D00",
+                SortOrder = FeedSortOrder.OldestToNewest,
+                EpisodesToPlay = 2
+            },
+            Feed = new FeedStatsDto
+            {
+                Url = "https://example.com/morning",
+                Title = "The Morning Commute",
+                ImageUrl = "/apple-touch-icon.png",
+                EpisodeCount = 15,
+                LastUpdated = now
+            }
+        },
+        new()
+        {
+            Index = 1,
+            Schedule = new StationFeedSchedule
+            {
+                Url = "https://example.com/japan",
+                Color = "#1D3557",
+                SortOrder = FeedSortOrder.NewestToOldest,
+                EpisodesToPlay = 1
+            },
+            Feed = new FeedStatsDto
+            {
+                Url = "https://example.com/japan",
+                Title = "Japan Morning Commute",
+                ImageUrl = "/apple-touch-icon.png",
+                EpisodeCount = 80,
+                LastUpdated = now
+            }
+        },
+        new()
+        {
+            Index = 2,
+            Schedule = new StationFeedSchedule
+            {
+                Url = "https://example.com/radio",
+                Color = "#2A9D8F",
+                SortOrder = FeedSortOrder.Randomized,
+                EpisodesToPlay = 1
+            },
+            Feed = new FeedStatsDto
+            {
+                Url = "https://example.com/radio",
+                Title = "Public Radio Hour",
+                ImageUrl = "/apple-touch-icon.png",
+                EpisodeCount = 40,
+                LastUpdated = now
+            }
+        }
+    };
+}
+
+<div class="page-head">
+    <div class="page-head__text">
+        <p class="metro-kicker" aria-hidden="true">components</p>
+        <h1 class="metro-title metro-title--compact">station feed</h1>
+    </div>
+    <a class="page-head__action" asp-controller="Components" asp-action="Index">all components</a>
+</div>
+
+<p class="metro-hint">The rotation row: playback order, span and the feed actions menu, each in its own feed colour.</p>
+
+<div class="list-group" id="rotationContainer" style="max-width: 100%;">
+    @foreach (var card in cards)
+    {
+        <partial name="_StationFeedCard" model="card" />
+    }
+</div>

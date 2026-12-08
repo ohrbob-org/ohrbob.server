@@ -3,8 +3,8 @@
 // server-side notices into toasts.
 (function () {
     function initAccountPivot() {
-        if (!window.OhrbobPivotTabs) return;
-        window.OhrbobPivotTabs.init({
+        if (!window.OhrbobPanorama) return;
+        window.OhrbobPanorama.init({
             nav: document.getElementById('accountPivotNav'),
             track: document.getElementById('accountPivotTrack'),
             viewport: document.getElementById('accountTabsContent'),

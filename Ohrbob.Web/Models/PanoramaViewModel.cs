@@ -1,7 +1,7 @@
-namespace Ohrbob.Web.Models;
+﻿namespace Ohrbob.Web.Models;
 
-/// <summary>One tab in a <see cref="PivotTabsViewModel"/>.</summary>
-public class PivotTab
+/// <summary>One tab in a <see cref="PanoramaViewModel"/>.</summary>
+public class PanoramaTab
 {
     /// <summary>DOM id of the tab button, e.g. <c>account-tab</c>.</summary>
     public string Id { get; init; } = string.Empty;
@@ -18,9 +18,9 @@ public class PivotTab
 /// <summary>
 /// The Metro pivot tab row shared by the station editor and the account page.
 /// It renders the scrollable, draggable tab header; the panorama itself is the
-/// consumer's markup and is driven by <c>wwwroot/js/pivot-tabs.js</c>.
+/// consumer's markup and is driven by <c>wwwroot/js/panorama.js</c>.
 /// </summary>
-public class PivotTabsViewModel
+public class PanoramaViewModel
 {
     public string NavId { get; init; } = "pivotNav";
 
@@ -28,5 +28,5 @@ public class PivotTabsViewModel
 
     public string AriaLabel { get; init; } = "Sections";
 
-    public IReadOnlyList<PivotTab> Tabs { get; init; } = Array.Empty<PivotTab>();
+    public IReadOnlyList<PanoramaTab> Tabs { get; init; } = Array.Empty<PanoramaTab>();
 }

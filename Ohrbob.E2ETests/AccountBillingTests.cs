@@ -47,7 +47,7 @@ public class AccountBillingTests : E2EPageTest
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");
 
-        var tabs = Page.Locator("#accountPivotNav .editor-pivot-tab");
+        var tabs = Page.Locator("#accountPivotNav .panorama__tab");
         await Expect(tabs).ToHaveCountAsync(5);
         await Expect(tabs.Nth(0)).ToContainTextAsync("account & billing");
         await Expect(tabs.Nth(1)).ToContainTextAsync("appearance");
@@ -70,7 +70,7 @@ public class AccountBillingTests : E2EPageTest
     }
 
     [Test]
-    public async Task AccountTabs_OnNarrowScreen_ShowPivotTabsAndContent()
+    public async Task AccountTabs_OnNarrowScreen_ShowPanoramaTabsAndContent()
     {
         await Page.SetViewportSizeAsync(375, 800);
         await Page.GotoAsync($"{_factory.ServerAddress}/Account");

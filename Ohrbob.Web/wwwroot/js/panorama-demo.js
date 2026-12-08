@@ -1,15 +1,15 @@
-// Reference wiring for the shared pivot-tab component. Real pages call the
-// same OhrbobPivotTabs.init with their own element ids.
+﻿// Reference wiring for the shared pivot-tab component. Real pages call the
+// same OhrbobPanorama.init with their own element ids.
 (function () {
     'use strict';
 
     function init() {
-        if (!window.OhrbobPivotTabs) return;
+        if (!window.OhrbobPanorama) return;
 
         var labels = ['overview', 'appearance', 'devices', 'support', 'danger zone'];
         var status = document.getElementById('demoPivotStatus');
 
-        window.OhrbobPivotTabs.init({
+        window.OhrbobPanorama.init({
             nav: document.getElementById('demoPivotNav'),
             track: document.getElementById('demoPivotTrack'),
             viewport: document.getElementById('demoPivotViewport'),

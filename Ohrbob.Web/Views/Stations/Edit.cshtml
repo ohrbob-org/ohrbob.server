@@ -4,16 +4,16 @@
 @{
     ViewData["Title"] = "Edit Station";
 
-    var pivotTabs = new PivotTabsViewModel
+    var pivotTabs = new PanoramaViewModel
     {
         NavId = "editorPivotNav",
         TrackId = "editorPivotTrack",
         AriaLabel = "Station sections",
         Tabs = new[]
         {
-            new PivotTab { Id = "rotation-tab", Label = "podcasts", PaneId = "rotation", Active = true },
-            new PivotTab { Id = "resolved-tab", Label = "playlist", PaneId = "resolved" },
-            new PivotTab { Id = "markers-tab", Label = "markers", PaneId = "markers" }
+            new PanoramaTab { Id = "rotation-tab", Label = "podcasts", PaneId = "rotation", Active = true },
+            new PanoramaTab { Id = "resolved-tab", Label = "playlist", PaneId = "resolved" },
+            new PanoramaTab { Id = "markers-tab", Label = "markers", PaneId = "markers" }
         }
     };
 }
@@ -38,12 +38,12 @@
         </div>
     </div>
 
-    <partial name="_PivotTabs" model="pivotTabs" />
+    <partial name="_Panorama" model="pivotTabs" />
 </header>
 
-<div class="tab-content editor-panes editor-pivot-viewport" id="stationTabsContent">
-  <div class="editor-pivot-pages" id="editorPivotPages">
-  <div class="tab-pane fade show active editor-pane" id="rotation" role="tabpanel" aria-labelledby="rotation-tab">
+<div class="tab-content editor-panes panorama__viewport" id="stationTabsContent">
+  <div class="panorama__pages" id="editorPivotPages">
+  <div class="tab-pane fade show active editor-pane panorama__pane" id="rotation" role="tabpanel" aria-labelledby="rotation-tab">
     <div class="editor-pane__head">
         <h3 class="editor-pane__title d-none">Podcasts</h3>
         <div class="editor-pane__actions">
@@ -95,82 +95,7 @@
             var feedData = Model.Feeds.FirstOrDefault(f => f.Url == feedSchedule.Url);
             if (feedData != null)
             {
-                var currentFeedIndex = feedScheduleIndex++;
-                var activeValue = (int)feedSchedule.SortOrder;
-                var feedColorValue = feedSchedule.Color;
-                var feedAccent = string.IsNullOrEmpty(feedColorValue) ? "var(--metro-hairline)" : feedColorValue;
-                var feedInk = string.IsNullOrEmpty(feedColorValue) ? "var(--metro-ink)" : ProfileColorInk.For(feedColorValue);
-                <div class="list-group-item rotation-item card-station-feed mb-2" draggable="true" data-url="@feedSchedule.Url" data-feed-id="@feedData.Id" data-feed-color="@feedAccent" style="--station-feed-accent: @feedAccent; --station-feed-ink: @feedInk;">
-                    <i class="bi bi-soundwave card-station-feed-watermark" aria-hidden="true"></i>
-                    @if (!string.IsNullOrEmpty(feedData.ImageUrl))
-                    {
-                        <img src="@feedData.ImageUrl" class="card-station-feed-cover" alt="" />
-                    }
-                    else
-                    {
-                        <div class="card-station-feed-cover card-station-feed-cover-empty d-flex align-items-center justify-content-center" aria-hidden="true">@((feedData.Title.Length > 0 ? feedData.Title[0].ToString() : "?").ToUpper())</div>
-                    }
-                    <div class="card-station-feed-body">
-                        <!-- Row 1: Feed Title (Top) -->
-                        <div class="card-station-feed-title-row">
-                            <span class="card-station-feed-dot" aria-hidden="true"></span>
-                            <strong class="card-station-feed-title" title="@feedData.Title">@feedData.Title</strong>
-                        </div>
-
-                        <!-- Row 2: Playback order, span input, actions menu (Middle) -->
-                        <div class="card-station-feed-controls">
-                            <!-- 3-State Sliding Playback Order Toggle Control -->
-                            <div class="playback-order-toggle-container">
-                                <div class="playback-order-toggle" id="sliderTrack-@currentFeedIndex" role="slider"
-                                     aria-label="Playback order" aria-valuemin="0" aria-valuemax="2" aria-valuenow="@activeValue">
-                                    <span class="slider-thumb-container" aria-hidden="true">
-                                        <i class="bi @(activeValue == 1 ? "bi-sort-down" : (activeValue == 2 ? "bi-shuffle" : "bi-sort-up"))"></i>
-                                    </span>
-                                    <button type="button" onclick="window.setPlaybackOrder('@currentFeedIndex', 1)" class="playback-node-btn" title="Backwards: Newest to Oldest" data-bs-toggle="tooltip">
-                                        <i class="bi bi-sort-down"></i>
-                                    </button>
-                                    <button type="button" onclick="window.setPlaybackOrder('@currentFeedIndex', 2)" class="playback-node-btn" title="Random" data-bs-toggle="tooltip">
-                                        <i class="bi bi-shuffle"></i>
-                                    </button>
-                                    <button type="button" onclick="window.setPlaybackOrder('@currentFeedIndex', 0)" class="playback-node-btn" title="Forwards: Oldest to Newest" data-bs-toggle="tooltip">
-                                        <i class="bi bi-sort-up"></i>
-                                    </button>
-                                </div>
-
-                                <!-- Hidden value input -->
-                                <input type="hidden" class="playback-order-value" value="@activeValue" />
-                            </div>
-
-                            <div class="card-station-feed-controls-right">
-                                <!-- Span input group -->
-                                <label class="card-station-feed-span">
-                                    <span>
-                                        Span
-                                        <i class="bi bi-question-circle" data-bs-toggle="tooltip" data-bs-placement="top" title="How many unplayed episodes this feed contributes on its turn before rotating to the next."></i>:
-                                    </span>
-                                    <input type="number" class="form-control form-control-sm episodes-input" min="1" max="99" value="@(feedSchedule.EpisodesToPlay < 1 ? 1 : feedSchedule.EpisodesToPlay)" />
-                                </label>
-
-                                <!-- Three-dot feed actions menu -->
-                                <div class="dropdown">
-                                    <button type="button" class="btn btn-link card-station-feed-menu feed-actions-menu" data-bs-toggle="dropdown" aria-expanded="false" title="Feed options">
-                                        <i class="bi bi-three-dots-vertical"></i>
-                                    </button>
-                                    <ul class="dropdown-menu dropdown-menu-end">
-                                        <li><a class="dropdown-item feed-details-link" href="@Url.Action("Feed", "Discover", new { url = feedData.Url, title = feedData.Title, image = feedData.ImageUrl })"><i class="bi bi-info-circle me-2"></i>View details</a></li>
-                                        <li><button type="button" class="dropdown-item refresh-feed"><i class="bi bi-arrow-clockwise me-2"></i>Refresh</button></li>
-                                        <li><button type="button" class="dropdown-item move-feed"><i class="bi bi-arrow-left-right me-2"></i>Move to another station</button></li>
-                                        <li><hr class="dropdown-divider"></li>
-                                        <li><button type="button" class="dropdown-item feed-delete remove-feed"><i class="bi bi-trash3-fill me-2"></i>Delete feed</button></li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Row 3: Feed Details (Bottom) -->
-                        <div class="card-station-feed-meta">Episodes: @feedData.EpisodeCount | Last Updated: @feedData.LastUpdated</div>
-                    </div>
-                </div>
+                <partial name="_StationFeedCard" model="new StationFeedCardViewModel { Index = feedScheduleIndex++, Schedule = feedSchedule, Feed = feedData }" />
             }
         }
         
@@ -178,7 +103,7 @@
     </div>
     
   </div>
-  <div class="tab-pane fade editor-pane" id="resolved" role="tabpanel" aria-labelledby="resolved-tab">
+  <div class="tab-pane fade editor-pane panorama__pane" id="resolved" role="tabpanel" aria-labelledby="resolved-tab">
     @if (ViewBag.Playlist != null)
     {
         var playlist = (List<Ohrbob.Server.Shared.Requests.EpisodePlayStateDto>)ViewBag.Playlist;
@@ -204,7 +129,7 @@
         </div>
     }
   </div>
-  <div class="tab-pane fade editor-pane" id="markers" role="tabpanel" aria-labelledby="markers-tab">
+  <div class="tab-pane fade editor-pane panorama__pane" id="markers" role="tabpanel" aria-labelledby="markers-tab">
       <div id="markerEditorContainer">
           @if (ViewBag.MarkerEditor is Ohrbob.Web.Models.FeedMarkersViewModel markerEditor)
           {
@@ -782,23 +707,7 @@
                 updateSchedule();
             });
 
-            function handleEpisodesChange(e) {
-                if (e.target.classList.contains('episodes-input')) {
-                    let val = parseInt(e.target.value, 10);
-                    if (isNaN(val)) val = 1;
-                    if (val < 1) val = 1;
-                    if (val > 99) val = 99;
-                    e.target.value = val;
-                    updateSchedule();
-                }
-            }
-
             function bindRotationListeners() {
-                const container = document.getElementById('rotationContainer');
-                if (container) {
-                    container.removeEventListener('change', handleEpisodesChange);
-                    container.addEventListener('change', handleEpisodesChange);
-                }
                 initTooltips();
             }
 
@@ -841,6 +750,10 @@
                             targetItem.before(draggedItem);
                         }
                     }
+                });
+
+                rotationContainer.addEventListener('stationfeedchange', function () {
+                    updateSchedule();
                 });
             }
             
@@ -1006,32 +919,6 @@
                     }
                 });
             }
-            window.setPlaybackOrder = function (hashId, value) {
-                const track = document.getElementById(`sliderTrack-${hashId}`);
-                if (!track) return;
-
-                const container = track.closest('.playback-order-toggle-container');
-                const thumb = container.querySelector('.slider-thumb-container');
-                const input = container.querySelector('.playback-order-value');
-                const icon = thumb.querySelector('i');
-
-                // Update value
-                input.value = value;
-                track.setAttribute('aria-valuenow', value);
-
-                // Update thumb position and transform dynamically
-                const left = value === 1 ? '3px' : (value === 2 ? '50%' : 'calc(100% - 3px)');
-                const transform = value === 1 ? 'translateX(0)' : (value === 2 ? 'translateX(-50%)' : 'translateX(-100%)');
-                thumb.style.left = left;
-                thumb.style.transform = transform;
-
-                // Update icon
-                icon.className = `bi ${value === 1 ? 'bi-sort-down' : (value === 2 ? 'bi-shuffle' : 'bi-sort-up')} text-white`;
-
-                // Trigger saving the schedule change asynchronously
-                updateSchedule();
-            };
-
             // Track the active episode ID to prevent redundant reloads
             let currentActiveEpisodeId = null;
 
@@ -1051,7 +938,7 @@
             });
 
             function initEditorPivot() {
-                const pivot = window.OhrbobPivotTabs && window.OhrbobPivotTabs.init({
+                const pivot = window.OhrbobPanorama && window.OhrbobPanorama.init({
                     nav: document.getElementById('editorPivotNav'),
                     track: document.getElementById('editorPivotTrack'),
                     viewport: document.getElementById('stationTabsContent'),

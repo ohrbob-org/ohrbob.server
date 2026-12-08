@@ -1,4 +1,4 @@
-/* Feed marker editor: coarse browser-side waveform, draggable markers,
+﻿/* Feed marker editor: coarse browser-side waveform, draggable markers,
    preview playback, and immediate save. Loaded once by _Layout; initialised
    for every htmx swap or history restore. */
 (function () {
@@ -854,7 +854,7 @@
             var track = root.querySelector('#fmPivotTrack');
             var viewport = root.querySelector('#fmPivotViewport');
             var pages = root.querySelector('#fmPivotPages');
-            var tabs = Array.prototype.slice.call(root.querySelectorAll('.editor-pivot-tab'));
+            var tabs = Array.prototype.slice.call(root.querySelectorAll('.panorama__tab'));
             var panes = [
                 root.querySelector('#fmEpisodesPane'),
                 root.querySelector('#fmMarkersPane')

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication;
+﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -84,7 +84,9 @@ public class PlaywrightWebApplicationFactory : WebApplicationFactory<Program>
                 // only loads `{CWD}/.env` without traversing parent directories, so the test host
                 // would otherwise fall back to appsettings.json's `false` and render no terms checkbox.
                 { "Legal:Show", "true" },
-                { "Legal:Email", "support@example.test" }
+                { "Legal:Email", "support@example.test" },
+                // /Components/* reference pages are opt-in in production.
+                { "ComponentsControllerEnabled", "true" }
             });
         });
 
