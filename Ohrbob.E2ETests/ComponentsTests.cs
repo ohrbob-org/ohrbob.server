@@ -86,6 +86,19 @@ public class ComponentsTests : E2EPageTest
             await Page.GotoAsync($"{_factory.ServerAddress}{demo.Path}");
             await Expect(Page.Locator(demo.Selector).First)
                 .ToBeVisibleAsync(new() { Timeout = 15000 });
+
+            if (demo.Path == "/Components/StationCard")
+            {
+                await Expect(Page.Locator(".card-station--manage")).ToBeVisibleAsync();
+            }
+            else if (demo.Path == "/Components/PlaylistEntry")
+            {
+                await Expect(Page.Locator(".episode").First).ToBeVisibleAsync();
+            }
+            else if (demo.Path == "/Components/DiscoverFeed")
+            {
+                await Expect(Page.Locator(".share-feed")).ToBeVisibleAsync();
+            }
         }
     }
 }

@@ -1,4 +1,4 @@
-@model Ohrbob.Web.Models.FeedDetailsViewModel
+﻿@model Ohrbob.Web.Models.FeedDetailsViewModel
 @using System.Globalization
 @using Ohrbob.Server.Shared.Requests
 @using Ohrbob.Server.Shared.Text
@@ -55,6 +55,21 @@
         var icons = new[] { "bi-pen", "bi-cpu", "bi-building", "bi-people", "bi-globe2", "bi-tag" };
         return icons[index % icons.Length];
     }
+
+    var pivotTabs = new PanoramaViewModel
+    {
+        NavId = "fdPivotNav",
+        TrackId = "fdPivotNavTrack",
+        AriaLabel = "Feed sections",
+        Tabs = new[]
+        {
+            new PanoramaTab { Id = "fd-tab-latest", Label = "latest", PaneId = "fd-page-latest", Active = true },
+            new PanoramaTab { Id = "fd-tab-episodes", Label = "episodes", PaneId = "fd-page-episodes" },
+            new PanoramaTab { Id = "fd-tab-topics", Label = "topics", PaneId = "fd-page-topics" },
+            new PanoramaTab { Id = "fd-tab-about", Label = "about", PaneId = "fd-page-about" },
+            new PanoramaTab { Id = "fd-tab-add", Label = "add", PaneId = "fd-page-add" }
+        }
+    };
 }
 
 <div class="feed-details" style="--fd-feed:@Model.FeedColor">
@@ -62,28 +77,14 @@
         <i class="bi bi-arrow-left" aria-hidden="true"></i> discover
     </a>
 
-    <nav class="fd-pivot-nav-wrap" aria-label="Feed sections">
-        <div class="fd-pivot-nav" id="fdPivotNav" role="tablist">
-            <div class="fd-pivot-track" id="fdPivotNavTrack">
-                <button class="fd-pivot-tab is-active" type="button" role="tab" id="fd-tab-latest"
-                        aria-selected="true" aria-controls="fd-page-latest" data-fd-tab="0">latest</button>
-                <button class="fd-pivot-tab" type="button" role="tab" id="fd-tab-episodes"
-                        aria-selected="false" aria-controls="fd-page-episodes" data-fd-tab="1">episodes</button>
-                <button class="fd-pivot-tab" type="button" role="tab" id="fd-tab-topics"
-                        aria-selected="false" aria-controls="fd-page-topics" data-fd-tab="2">topics</button>
-                <button class="fd-pivot-tab" type="button" role="tab" id="fd-tab-about"
-                        aria-selected="false" aria-controls="fd-page-about" data-fd-tab="3">about</button>
-                <button class="fd-pivot-tab" type="button" role="tab" id="fd-tab-add"
-                        aria-selected="false" aria-controls="fd-page-add" data-fd-tab="4">add</button>
-            </div>
-        </div>
-    </nav>
+    <div class="feed-details__panorama" data-panorama data-panorama-fit="active">
+        <partial name="_Panorama" model="pivotTabs" />
 
-    <div class="fd-pivot-viewport" id="fdPivotViewport">
-        <div class="fd-pivot-pages" id="fdPivotPages">
+        <div class="fd-pivot-viewport panorama__viewport" id="fdPivotViewport">
+            <div class="fd-pivot-pages panorama__pages" id="fdPivotPages">
 
             <!-- ==================== LATEST ==================== -->
-            <section class="fd-pivot-page" id="fd-page-latest" role="tabpanel" aria-labelledby="fd-tab-latest">
+            <section class="tab-pane show active fd-pivot-page" id="fd-page-latest" role="tabpanel" aria-labelledby="fd-tab-latest">
                 <div class="fd-page-inner">
                     <div class="fd-feed-head">
                         <span class="fd-feed-cover">
@@ -119,7 +120,7 @@
                     </p>
 
                     <div class="fd-action-row">
-                        <button class="fd-btn fd-btn--accent" type="button" data-fd-goto="4">
+                        <button class="fd-btn fd-btn--accent" type="button" data-panorama-goto="4">
                             <i class="bi bi-plus-lg" aria-hidden="true"></i> Add to station
                         </button>
                         @if (!string.IsNullOrWhiteSpace(Model.Link))
@@ -314,7 +315,7 @@
             </section>
 
             <!-- ==================== EPISODES ==================== -->
-            <section class="fd-pivot-page" id="fd-page-episodes" role="tabpanel" aria-labelledby="fd-tab-episodes" aria-hidden="true">
+            <section class="tab-pane fd-pivot-page" id="fd-page-episodes" role="tabpanel" aria-labelledby="fd-tab-episodes" aria-hidden="true">
                 <div class="fd-page-inner">
                     <label class="visually-hidden" for="fd-episode-search">Search episodes</label>
                     <input class="form-control fd-search" id="fd-episode-search" type="search"
@@ -324,7 +325,7 @@
                     {
                         <p class="fd-note">
                             Add this feed to a station to listen to episodes in ohrbob.
-                            <button class="fd-note-link" type="button" data-fd-goto="4">Add to a station</button>
+                            <button class="fd-note-link" type="button" data-panorama-goto="4">Add to a station</button>
                         </p>
                     }
 
@@ -335,44 +336,7 @@
                         }
                         @foreach (var episode in Model.Episodes)
                         {
-                            <article class="episode" data-fd-episode>
-                                @if (!string.IsNullOrWhiteSpace(episode.EnclosureUrl))
-                                {
-                                    <a class="episode-play" href="@episode.EnclosureUrl" target="_blank" rel="noopener"
-                                       aria-label="Listen to @episode.Title">
-                                        <i class="bi bi-play-fill" aria-hidden="true"></i>
-                                    </a>
-                                }
-                                else
-                                {
-                                    <span class="episode-play is-disabled" aria-hidden="true">
-                                        <i class="bi bi-play-fill" aria-hidden="true"></i>
-                                    </span>
-                                }
-                                <div>
-                                    <h2 class="episode-title">
-                                        @if (!string.IsNullOrWhiteSpace(episode.Link))
-                                        {
-                                            <a href="@episode.Link" target="_blank" rel="noopener">@episode.Title</a>
-                                        }
-                                        else
-                                        {
-                                            @episode.Title
-                                        }
-                                    </h2>
-                                    <p class="episode-meta">
-                                        @EpisodeDate(episode)
-                                        @if (!string.IsNullOrWhiteSpace(FormatDuration(episode.Duration)))
-                                        {
-                                            <span class="fd-sep">/</span><span class="duration">@FormatDuration(episode.Duration)</span>
-                                        }
-                                    </p>
-                                    @if (!string.IsNullOrWhiteSpace(episode.Description))
-                                    {
-                                        <p class="episode-desc">@TrimText(HtmlText.ToDisplayText(episode.Description), 300)</p>
-                                    }
-                                </div>
-                            </article>
+                            <partial name="_EpisodeCard" model="new EpisodeCardViewModel { Variant = EpisodeCardVariant.Feed, FeedEpisode = episode }" />
                         }
                     </div>
 
@@ -388,7 +352,7 @@
             </section>
 
             <!-- ==================== TOPICS ==================== -->
-            <section class="fd-pivot-page" id="fd-page-topics" role="tabpanel" aria-labelledby="fd-tab-topics" aria-hidden="true">
+            <section class="tab-pane fd-pivot-page" id="fd-page-topics" role="tabpanel" aria-labelledby="fd-tab-topics" aria-hidden="true">
                 <div class="fd-page-inner">
                     <p class="fd-eyebrow">explore similar shows</p>
                     @if (Model.Topics.Count == 0)
@@ -425,7 +389,7 @@
             </section>
 
             <!-- ==================== ABOUT ==================== -->
-            <section class="fd-pivot-page" id="fd-page-about" role="tabpanel" aria-labelledby="fd-tab-about" aria-hidden="true">
+            <section class="tab-pane fd-pivot-page" id="fd-page-about" role="tabpanel" aria-labelledby="fd-tab-about" aria-hidden="true">
                 <div class="fd-page-inner">
                     <p class="fd-eyebrow">feed details</p>
                     <dl class="fd-facts">
@@ -472,7 +436,7 @@
                         </div>
                     </dl>
 
-                    <button class="fd-btn fd-btn--accent fd-about-add" type="button" data-fd-goto="4">
+                    <button class="fd-btn fd-btn--accent fd-about-add" type="button" data-panorama-goto="4">
                         <i class="bi bi-plus-lg" aria-hidden="true"></i> Add to station
                     </button>
 
@@ -487,7 +451,7 @@
             </section>
 
             <!-- ==================== ADD ==================== -->
-            <section class="fd-pivot-page" id="fd-page-add" role="tabpanel" aria-labelledby="fd-tab-add" aria-hidden="true">
+            <section class="tab-pane fd-pivot-page" id="fd-page-add" role="tabpanel" aria-labelledby="fd-tab-add" aria-hidden="true">
                 <div class="fd-page-inner">
                     <p class="fd-eyebrow">add to a station</p>
 
@@ -535,6 +499,7 @@
                 </div>
             </section>
 
+            </div>
         </div>
     </div>
 </div>

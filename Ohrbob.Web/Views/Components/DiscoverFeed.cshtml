@@ -20,6 +20,17 @@
             Description = "Field recordings and conversations from the first trains of the day across Japan."
         }
     };
+
+    var shareCard = new PodcastCardViewModel
+    {
+        Variant = PodcastCardVariant.Share,
+        Feed = feeds[0],
+        FeedColor = "#FC5D00",
+        EpisodeCount = 15,
+        EpisodesToPlay = 2,
+        LastUpdated = DateTime.UtcNow,
+        ShowAddButton = false
+    };
 }
 
 <partial name="_DemoHeader" model="@("discover feed")" />
@@ -29,6 +40,14 @@
 <div class="discover-results-grid">
     @foreach (var feed in feeds)
     {
-        <partial name="_PodcastCard" model="feed" />
+        <partial name="_PodcastCard" model="new PodcastCardViewModel { Feed = feed }" />
     }
+</div>
+
+<p class="metro-hint">The same card in its share-page variant.</p>
+
+<div class="share-feed-grid">
+    <div class="share-feed-grid__cell">
+        <partial name="_PodcastCard" model="shareCard" />
+    </div>
 </div>

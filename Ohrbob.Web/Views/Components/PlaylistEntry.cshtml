@@ -68,6 +68,21 @@
             }
         }
     };
+
+    var feedCard = new EpisodeCardViewModel
+    {
+        Variant = EpisodeCardVariant.Feed,
+        FeedEpisode = new PodcastEpisode
+        {
+            Title = "How the city wakes up (feed details)",
+            Link = "https://example.com/episode-1",
+            EnclosureUrl = "https://example.com/episode-1.mp3",
+            Description = "<p>A walk through the early streets before the shops open.</p>",
+            DatePublished = new DateTimeOffset(now.AddDays(-1)).ToUnixTimeSeconds(),
+            DatePublishedPretty = "Yesterday",
+            Duration = 1500
+        }
+    };
 }
 
 <partial name="_DemoHeader" model="@("playlist entry")" />
@@ -80,3 +95,9 @@
         <partial name="_EpisodeCard" model="new EpisodeCardViewModel { Station = station, Item = item }" />
     }
 </ul>
+
+<p class="metro-hint">The same card in its feed-details variant.</p>
+
+<div class="episode-list">
+    <partial name="_EpisodeCard" model="feedCard" />
+</div>

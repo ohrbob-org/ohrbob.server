@@ -67,6 +67,11 @@
                 pane.style.overflow = '';
             });
 
+            if (config.fitActive) {
+                viewport.style.height = panes[active].offsetHeight + 'px';
+                return;
+            }
+
             // The panorama is as tall as its tallest pane, so the page height
             // stays stable while sliding between sections.
             var tallest = panes.reduce(function (height, pane) {
@@ -166,6 +171,7 @@
             sync: syncHeight
         };
         nav.__pivotTabs = api;
+        if (config.root) config.root.__panorama = api;
         refresh();
         return api;
     }
@@ -182,7 +188,14 @@
             var pages = root.querySelector('.panorama__pages');
             if (!nav || !track || !viewport || !pages) return;
 
-            var config = { nav: nav, track: track, viewport: viewport, pages: pages };
+            var config = {
+                nav: nav,
+                track: track,
+                viewport: viewport,
+                pages: pages,
+                root: root,
+                fitActive: root.getAttribute('data-panorama-fit') === 'active'
+            };
             var status = root.querySelector('[data-panorama-status]');
             if (status) {
                 config.onActivate = function (index) {
@@ -207,6 +220,21 @@
     } else {
         startAutoInit();
     }
+
+    // Any control can jump the panorama to a tab: data-panorama-goto="<index>".
+    document.addEventListener('click', function (event) {
+        var trigger = event.target.closest('[data-panorama-goto]');
+        if (!trigger) return;
+
+        var root = trigger.closest('[data-panorama]');
+        if (!root || !root.__panorama) return;
+
+        event.preventDefault();
+        root.__panorama.activate(Number(trigger.getAttribute('data-panorama-goto')), true);
+
+        var nav = root.querySelector('.panorama__nav-wrap');
+        if (nav) nav.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
 
     window.OhrbobPanorama = { init: init };
 })();

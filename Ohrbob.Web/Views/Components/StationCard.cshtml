@@ -25,6 +25,20 @@
         }
     };
 
+    var managed = new StationWithFeedsDto
+    {
+        Station = new Station { Id = "demo-managed", Name = "Archive Station", IsPublic = true },
+        UnplayedEpisodeCount = 40,
+        Feeds = Enumerable.Range(1, 5).Select(i => new FeedStatsDto
+        {
+            Url = $"https://example.com/archive-{i}",
+            Title = $"Archive feed {i}",
+            ImageUrl = "/apple-touch-icon.png",
+            EpisodeCount = 10 * i,
+            LastUpdated = now
+        }).ToList()
+    };
+
     var subscribed = new StationWithFeedsDto
     {
         Station = new Station { Id = "demo-subscribed", Name = "Public Radio Hour" },
@@ -44,4 +58,5 @@
     <partial name="_StationCard" model="new StationCardViewModel { Station = active, IsActive = true }" />
     <partial name="_StationCard" model="new StationCardViewModel { Station = fresh }" />
     <partial name="_StationCard" model="new StationCardViewModel { Station = subscribed, IsSubscribed = true }" />
+    <partial name="_StationCard" model="new StationCardViewModel { Variant = StationCardVariant.Manage, Station = managed }" />
 </div>
