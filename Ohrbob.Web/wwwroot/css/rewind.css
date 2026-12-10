@@ -83,8 +83,6 @@
     position: relative;
     z-index: 1;
     min-height: clamp(540px, 72vh, 780px);
-    padding: clamp(30px, 6vw, 76px);
-    padding-bottom: clamp(96px, 12vw, 128px);
 }
 
 .rewind-slide {
@@ -463,7 +461,10 @@
         border-radius: 18px;
     }
 
-    .rewind-stage,
+    .rewind-stage {
+        min-height: clamp(480px, 78vh, 680px);
+    }
+
     .rewind-slide {
         min-height: clamp(480px, 78vh, 680px);
         padding: 26px 22px 94px;
