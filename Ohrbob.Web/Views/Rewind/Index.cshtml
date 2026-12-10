@@ -54,10 +54,10 @@
     var stationLede = current.StationCount == 0
         ? "Your own stations, and the ones you followed."
         : current.FollowedStationCount == 0
-            ? "All your own stations."
+            ? "You know exactly what you like to hear."
             : current.OwnedStationCount == 0
-                ? "Stations made by other people that you tuned into."
-                : "Your own stations, and the ones you followed.";
+                ? "You are a leaned back listener and valued part of the community."
+                : "You are a distinguished listener to both your own and community stations.";
 }
 
 <div class="rewind" data-rewind data-rewind-count="@(Model.IsEmpty ? 1 : 7)"
