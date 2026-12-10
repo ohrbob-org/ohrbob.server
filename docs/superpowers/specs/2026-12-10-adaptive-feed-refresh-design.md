@@ -261,7 +261,20 @@ does not overwrite an existing `FirstSeenAt`.
 
 No new API route, so no route test; no UI change, so no E2E test.
 
+## Known limitations
+
+Accepted deliberately; not part of this work.
+
+- **Crash between episode writes and feed-state write.** Episode sync is idempotent, so the
+  restart re-fetches. If the process dies after storing new episodes but before writing
+  `NextUpdateAt` / `PendingSince`, the next poll sees "nothing new" and opens a retry
+  window, costing one wasted cycle and at most one spurious miss. `FirstSeenAt` is already
+  correct, so learning still trends right.
+- **Multiple API instances.** There is no exclusive claim on a feed; two workers would poll
+  it concurrently. This predates the feature.
+
 ## Left to the builder
+
 
 - Exact clustering/threshold constants, backoff interpolation, and how the "expected slot"
   flag is threaded through (`FeedRefreshPlan` can carry a `IsExpectedSlot` boolean).

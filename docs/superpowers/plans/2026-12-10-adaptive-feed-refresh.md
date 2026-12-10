@@ -21,6 +21,11 @@
 - Step-down by consecutive misses: `0–2` normal, `3–6` at most daily, `7–13` at most every 3 days, `14+` at most weekly.
 - No new API route; no UI change.
 
+## Known Limitations
+
+- Crash between episode writes and feed-state writes can cost one wasted retry cycle / one spurious miss (no write transaction).
+- Multiple API instances would poll the same feed concurrently (pre-existing, no feed claim).
+
 ## Review Focus
 
 - An episode with no `PublishedAt` and no `FirstSeenAt` must be ignored, not crash the learner, and the feed must stay on the hourly fallback. Pinned in Task 2.
