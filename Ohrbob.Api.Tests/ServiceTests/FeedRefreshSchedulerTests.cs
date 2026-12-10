@@ -184,6 +184,45 @@ public class FeedRefreshSchedulerTests
     }
 
     [Test]
+    public void Compute_UsesTwentiethPercentile_WhenAppearancesJitterWithinTheSlot()
+    {
+        // Every appearance lands in the dominant 05:00 minute bucket, but the observed
+        // seconds drift: the slot must be the 20th percentile, not the first or the mean.
+        var days = Enumerable.Range(0, 10).Select(i => Utc(2026, 10, 20, 5).AddDays(i)).ToArray();
+        var observations = days
+            .Select((day, index) => new FeedEpisodeObservation(day, day.AddSeconds(index * 6)))
+            .ToList();
+        var expectedSlot = observations
+            .Select(o => o.FirstSeenAt!.Value.TimeOfDay)
+            .OrderBy(t => t)
+            .ElementAt((int)Math.Floor((observations.Count - 1) * 0.2));
+
+        var plan = FeedRefreshScheduler.Compute(
+            Utc(2026, 10, 29, 6), null, Utc(2026, 10, 29, 6), observations);
+
+        Assert.That(plan.PublishTimeOfDay, Is.EqualTo(expectedSlot));
+        Assert.That(plan.NextUpdateAt, Is.EqualTo(Utc(2026, 10, 30, 5).AddSeconds(6).Add(Grace)));
+    }
+
+    [Test]
+    public void Compute_ClampsSlotToFifteenMinutesBeforeEarliestPublishedTime()
+    {
+        // First seen three hours before the claimed publication (within the 6h tolerance, so
+        // the appearance is used) — but polling must never start more than 15 minutes before
+        // the earliest reliable publication time of day.
+        var days = Enumerable.Range(0, 10).Select(i => Utc(2026, 10, 20, 5).AddDays(i)).ToArray();
+        var observations = days
+            .Select(day => new FeedEpisodeObservation(day, day.AddHours(-2)))
+            .ToList();
+
+        var plan = FeedRefreshScheduler.Compute(
+            Utc(2026, 10, 29, 6), null, Utc(2026, 10, 29, 6), observations);
+
+        Assert.That(plan.PublishTimeOfDay, Is.EqualTo(TimeSpan.FromHours(4) + TimeSpan.FromMinutes(45)));
+        Assert.That(plan.NextUpdateAt, Is.EqualTo(Utc(2026, 10, 30, 4, 45).Add(Grace)));
+    }
+
+    [Test]
     public void Compute_MonthlyEpisodesAtSameTime_PollsNextMonthOneMinuteAfterSlot()
     {
         var published = new[]
