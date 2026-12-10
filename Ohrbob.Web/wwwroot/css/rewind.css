@@ -221,7 +221,7 @@
     border: 0;
     border-radius: 0;
     background: var(--rw-accent);
-    color: #111;
+    color: #fff;
     font-weight: 900;
     font-size: 15px;
     letter-spacing: .04em;
@@ -235,7 +235,7 @@
 .rewind-cta:focus-visible {
     transform: translateY(-2px);
     filter: brightness(1.06);
-    color: #111;
+    color: #fff;
 }
 
 .rewind-cta--quiet {
