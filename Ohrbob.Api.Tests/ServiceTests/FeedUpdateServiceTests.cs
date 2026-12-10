@@ -16,16 +16,19 @@ public class FeedUpdateServiceTests
     private FeedsService _feedsService = null!;
     private EpisodesService _episodesService = null!;
     private StubFeedReader _reader = null!;
+    private MutableTimeProvider _time = null!;
+    private readonly Dictionary<string, List<(string Guid, DateTime PublishedAt)>> _seededEpisodes = new();
 
     [SetUp]
     public void Setup()
     {
         _reader = new StubFeedReader();
+        _time = new MutableTimeProvider { UtcNow = Now };
         _app = new ApiTestApp<Program>(
             serviceOverride: services =>
             {
                 services.AddSingleton<IFeedReader>(_reader);
-                services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
+                services.AddSingleton<TimeProvider>(_time);
             },
             configurationOverride: configuration =>
             {
@@ -169,6 +172,225 @@ public class FeedUpdateServiceTests
         Assert.That(FeedUpdateService.IsDue(feed, Now), Is.True);
     }
 
+    [Test]
+    public async Task RefreshAsync_ExpectedSlotWithNoNewEpisode_RetriesInFiveMinutes()
+    {
+        // 20 days of daily episodes already stored ⇒ learned daily slot at 05:00 UTC.
+        var feed = await SeedDailyFeedAsync(days: 20);
+        _time.UtcNow = feed.NextUpdateAt!.Value; // due at the slot
+        _reader.Result = ParseStoredEpisodes(feed); // same items, nothing new
+
+        await _service.RefreshAsync(feed.Id);
+
+        var stored = await _feedsService.GetAsync(feed.Id);
+        Assert.That(stored!.PendingSince, Is.EqualTo(_time.UtcNow));
+        Assert.That(stored.NextUpdateAt, Is.EqualTo(_time.UtcNow.AddMinutes(5)));
+    }
+
+    [Test]
+    public async Task RefreshAsync_RetryFindsEpisode_ResetsMissState()
+    {
+        var feed = await SeedDailyFeedAsync(days: 20);
+        var slot = feed.NextUpdateAt!.Value;
+        _time.UtcNow = slot;
+        _reader.Result = ParseStoredEpisodes(feed);
+        await _service.RefreshAsync(feed.Id); // opens the window
+
+        _time.UtcNow = slot.AddMinutes(5);
+        feed = await _feedsService.GetAsync(feed.Id);
+        feed!.ConsecutiveMisses = 2;
+        await _feedsService.UpdateAsync(feed);
+        _reader.Result = ParseStoredEpisodes(feed, extraEpisodeAt: _time.UtcNow);
+
+        await _service.RefreshAsync(feed.Id);
+
+        var stored = await _feedsService.GetAsync(feed.Id);
+        Assert.That(stored!.PendingSince, Is.Null);
+        Assert.That(stored.ConsecutiveMisses, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task RefreshAsync_RetryWindowExhausted_CountsMissAndBacksOff()
+    {
+        var feed = await SeedDailyFeedAsync(days: 20);
+        var slot = feed.NextUpdateAt!.Value;
+        feed.PendingSince = slot;
+        feed.ConsecutiveMisses = 2;
+        feed.NextUpdateAt = slot.AddHours(2);
+        await _feedsService.UpdateAsync(feed);
+        _time.UtcNow = slot.AddHours(2);
+        _reader.Result = ParseStoredEpisodes(feed);
+
+        await _service.RefreshAsync(feed.Id);
+
+        var stored = await _feedsService.GetAsync(feed.Id);
+        Assert.That(stored!.PendingSince, Is.Null);
+        Assert.That(stored.ConsecutiveMisses, Is.EqualTo(3));
+        Assert.That(stored.NextUpdateAt, Is.EqualTo(_time.UtcNow.AddDays(1)));
+    }
+
+    [Test]
+    public async Task RefreshAsync_ManualRefreshWhilePending_KeepsTheRetryWindow()
+    {
+        var feed = await SeedDailyFeedAsync(days: 20);
+        var slot = feed.NextUpdateAt!.Value;
+        feed.PendingSince = slot;
+        feed.NextUpdateAt = slot.AddMinutes(5);
+        await _feedsService.UpdateAsync(feed);
+        _time.UtcNow = slot.AddMinutes(5);
+        _reader.Result = ParseStoredEpisodes(feed);
+
+        await _service.RefreshAsync(feed.Id, trigger: RefreshTrigger.Manual);
+
+        var stored = await _feedsService.GetAsync(feed.Id);
+        Assert.That(stored!.PendingSince, Is.EqualTo(slot));
+        Assert.That(stored.NextUpdateAt, Is.EqualTo(slot.AddMinutes(10)));
+        Assert.That(stored.ConsecutiveMisses, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task RefreshAsync_ManualRefreshWithoutPending_DoesNotOpenARetryWindow()
+    {
+        var feed = await SeedDailyFeedAsync(days: 20);
+        _time.UtcNow = feed.NextUpdateAt!.Value;
+        _reader.Result = ParseStoredEpisodes(feed);
+
+        await _service.RefreshAsync(feed.Id, trigger: RefreshTrigger.Manual);
+
+        var stored = await _feedsService.GetAsync(feed.Id);
+        Assert.That(stored!.PendingSince, Is.Null);
+    }
+
+    [Test]
+    public async Task RefreshAsync_CatchUpPollLongAfterSlot_DoesNotOpenARetryWindow()
+    {
+        var feed = await SeedDailyFeedAsync(days: 20);
+        _time.UtcNow = feed.NextUpdateAt!.Value.AddHours(5);
+        _reader.Result = ParseStoredEpisodes(feed);
+
+        await _service.RefreshAsync(feed.Id);
+
+        var stored = await _feedsService.GetAsync(feed.Id);
+        Assert.That(stored!.PendingSince, Is.Null);
+    }
+
+    [Test]
+    public async Task RefreshAsync_LearnedSlot_StopsAtMostDaily_AfterThreeMisses()
+    {
+        // An exhausted retry window on a learned weekly schedule: the next poll is at
+        // least a day out, never the (weeks away) normal slot while backing off.
+        var feed = await SeedWeeklyFeedAsync();
+        feed.ConsecutiveMisses = 2;
+        feed.PendingSince = _time.UtcNow.AddHours(-2);
+        feed.NextUpdateAt = _time.UtcNow;
+        await _feedsService.UpdateAsync(feed);
+        _reader.Result = ParseStoredEpisodes(feed);
+
+        await _service.RefreshAsync(feed.Id);
+
+        var stored = await _feedsService.GetAsync(feed.Id);
+        Assert.That(stored!.PendingSince, Is.Null);
+        Assert.That(stored.ConsecutiveMisses, Is.EqualTo(3));
+        Assert.That(stored.NextUpdateAt, Is.GreaterThanOrEqualTo(_time.UtcNow.AddDays(1)));
+    }
+
+    [Test]
+    public async Task RefreshAsync_NoLearnedSlot_GoesQuietAfterTwoWeeksWithoutEpisodes()
+    {
+        // A feed with < 4 dated episodes stays on the hourly fallback.
+        var feed = await SeedFeedWithEpisodesAsync(new[] { _time.UtcNow.AddDays(-15) });
+        _reader.Result = ParseStoredEpisodes(feed);
+
+        await _service.RefreshAsync(feed.Id);
+
+        var stored = await _feedsService.GetAsync(feed.Id);
+        Assert.That(stored!.NextUpdateAt, Is.GreaterThanOrEqualTo(_time.UtcNow.AddDays(1)));
+    }
+
+    private async Task<Feed> SeedDailyFeedAsync(int days)
+    {
+        var published = Enumerable.Range(0, days)
+            .Select(i => _time.UtcNow.Date.AddDays(-i).AddHours(5))
+            .ToArray();
+
+        return await SeedFeedWithEpisodesAsync(published, learnSchedule: true);
+    }
+
+    private async Task<Feed> SeedWeeklyFeedAsync()
+    {
+        var published = Enumerable.Range(0, 8)
+            .Select(i => _time.UtcNow.Date.AddDays(-7 * i).AddHours(6))
+            .ToArray();
+
+        return await SeedFeedWithEpisodesAsync(published, learnSchedule: true);
+    }
+
+    private async Task<Feed> SeedFeedWithEpisodesAsync(IReadOnlyList<DateTime> published, bool learnSchedule = false)
+    {
+        var feed = new Feed
+        {
+            Url = $"https://example.com/{Guid.NewGuid():N}.xml",
+            Title = "Seed",
+            LastUpdated = _time.UtcNow
+        };
+        await _feedsService.CreateAsync(feed);
+
+        var seeded = new List<(string Guid, DateTime PublishedAt)>();
+        foreach (var publishedAt in published)
+        {
+            var guid = Guid.NewGuid().ToString();
+            await _episodesService.CreateAsync(new Episode
+            {
+                Guid = guid,
+                FeedId = feed.Id,
+                FeedUrl = feed.Url,
+                Title = $"Episode {publishedAt:O}",
+                PublishedAt = publishedAt,
+                FirstSeenAt = publishedAt
+            });
+            seeded.Add((guid, publishedAt));
+        }
+
+        _seededEpisodes[feed.Id] = seeded;
+
+        if (learnSchedule)
+        {
+            var plan = FeedRefreshScheduler.Compute(
+                _time.UtcNow,
+                null,
+                feed.LastUpdated,
+                published.Select(d => new FeedEpisodeObservation(d, d)));
+            feed.NextUpdateAt = plan.NextUpdateAt;
+            await _feedsService.UpdateAsync(feed);
+        }
+
+        return feed;
+    }
+
+    private ParsedFeed ParseStoredEpisodes(Feed feed, DateTime? extraEpisodeAt = null)
+    {
+        var items = _seededEpisodes[feed.Id]
+            .Select(e => new FeedItem
+            {
+                Id = e.Guid,
+                Title = $"Episode {e.PublishedAt:O}",
+                PublishingDate = e.PublishedAt
+            })
+            .ToList();
+
+        if (extraEpisodeAt.HasValue)
+        {
+            items.Add(new FeedItem
+            {
+                Id = Guid.NewGuid().ToString(),
+                Title = "Extra",
+                PublishingDate = extraEpisodeAt.Value
+            });
+        }
+
+        return new ParsedFeed(feed.Title, feed.Description, feed.ImageUrl, null, items);
+    }
+
     private sealed class StubFeedReader : IFeedReader
     {
         public ParsedFeed? Result { get; set; }
@@ -181,10 +403,9 @@ public class FeedUpdateServiceTests
         }
     }
 
-    private sealed class FixedTimeProvider : TimeProvider
+    private sealed class MutableTimeProvider : TimeProvider
     {
-        private readonly DateTimeOffset _now;
-        public FixedTimeProvider(DateTime now) => _now = new DateTimeOffset(now);
-        public override DateTimeOffset GetUtcNow() => _now;
+        public DateTime UtcNow { get; set; }
+        public override DateTimeOffset GetUtcNow() => new(UtcNow);
     }
 }
