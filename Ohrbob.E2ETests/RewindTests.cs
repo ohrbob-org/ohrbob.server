@@ -62,19 +62,26 @@ public class RewindTests : E2EPageTest
             CreatedAt = DateTime.UtcNow
         });
 
+        const string favouriteFeedUrl = "https://example.test/rewind-favourite.xml";
+        const string runnerUpFeedUrl = "https://example.test/rewind-runner-up.xml";
+
         var feeds = mongo.GetDatabase("OhrbobData").GetCollection<Feed>("FeedCollection");
         await feeds.ReplaceOneAsync(f => f.Id == "rewind-feed-1", new Feed
         {
             Id = "rewind-feed-1",
+            Url = favouriteFeedUrl,
             Title = "Rewind Favourite",
             ImageUrl = "/images/portraits/arctic_fox_00001_.webp",
+            LastUpdated = DateTime.UtcNow,
             CreatedAt = DateTime.UtcNow
         }, new ReplaceOptions { IsUpsert = true });
         await feeds.ReplaceOneAsync(f => f.Id == "rewind-feed-2", new Feed
         {
             Id = "rewind-feed-2",
+            Url = runnerUpFeedUrl,
             Title = "Rewind Runner Up",
-            ImageUrl = "",
+            ImageUrl = "/images/portraits/snow_leopard_00001_.webp",
+            LastUpdated = DateTime.UtcNow,
             CreatedAt = DateTime.UtcNow
         }, new ReplaceOptions { IsUpsert = true });
 
@@ -87,7 +94,7 @@ public class RewindTests : E2EPageTest
                 Id = "rewind-station-1",
                 AccountId = _accountId,
                 Name = "Rewind Station",
-                Feeds = new[] { "rewind-feed-1", "rewind-feed-2" },
+                Feeds = new[] { favouriteFeedUrl, runnerUpFeedUrl },
                 CreatedAt = DateTime.UtcNow
             },
             new Station
@@ -95,7 +102,7 @@ public class RewindTests : E2EPageTest
                 Id = "rewind-station-2",
                 AccountId = "someone-else",
                 Name = "Community Station",
-                Feeds = new[] { "rewind-feed-2" },
+                Feeds = new[] { runnerUpFeedUrl },
                 CreatedAt = DateTime.UtcNow
             }
         });
@@ -180,7 +187,7 @@ public class RewindTests : E2EPageTest
         await Page.Keyboard.PressAsync("ArrowRight"); // stations
         await Page.Keyboard.PressAsync("ArrowRight"); // favorite station
         await Expect(Page.Locator("[data-rewind-announcer]")).ToContainTextAsync("Slide 8 of 9: favorite station");
-        await Expect(Page.Locator(".rewind-slide.is-active .rewind-favorite__title")).ToHaveTextAsync("Rewind Station");
+        await Expect(Page.Locator(".rewind-slide.is-active .card-station-title")).ToHaveTextAsync("Rewind Station");
 
         // Browser back restores the previous view without reloading the player.
         await Page.GoBackAsync();

@@ -314,7 +314,8 @@ never interrupts playback.
 7. **Stations** — count of distinct stations, with wording tailored to whether
    the account built them, followed them, or both.
 8. **Favorite station** — the station with the most listening time across all
-   profiles, showing its name, minutes, podcast count, and whether it is owned or
+   profiles, rendered with the standard Listen station card component (cover
+   collage, title, podcast count), plus minutes listened and whether it is owned or
    a community station.
 9. **Comparison / summary** — current vs same point last year for minutes, feeds,
    episodes, stations. If there is no previous data: "This is your first year —

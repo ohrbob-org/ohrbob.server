@@ -9,6 +9,7 @@ public class RewindViewModel
     public RewindProfileStatDto? TopProfile { get; set; }
     public string AccentColor { get; set; } = "#f97316";
     public int ActiveProfileHue { get; set; }
+    public StationCardViewModel? FavoriteStationCard { get; set; }
 
     public bool IsEmpty =>
         Stats.Current.ListenMinutes == 0 &&

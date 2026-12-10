@@ -19,6 +19,7 @@ public class RewindControllerTests
 
     private Mock<AccountApiService> _accounts = null!;
     private Mock<ProfilesApiService> _profiles = null!;
+    private Mock<StationsApiService> _stations = null!;
     private Mock<RewindApiService> _rewind = null!;
     private RewindController _controller = null!;
 
@@ -35,9 +36,11 @@ public class RewindControllerTests
 
         _accounts = new Mock<AccountApiService>(logger.Object, options, clientFactory.Object);
         _profiles = new Mock<ProfilesApiService>(logger.Object, options, clientFactory.Object);
+        _stations = new Mock<StationsApiService>(logger.Object, options, clientFactory.Object);
         _rewind = new Mock<RewindApiService>(logger.Object, options, clientFactory.Object);
 
-        _controller = new RewindController(_accounts.Object, _profiles.Object, _rewind.Object);
+        _controller = new RewindController(
+            _accounts.Object, _profiles.Object, _stations.Object, _rewind.Object);
         _controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext
@@ -148,6 +151,45 @@ public class RewindControllerTests
 
         var model = (result as ViewResult)?.Model as RewindViewModel;
         Assert.That(model!.AccentColor, Is.EqualTo("#3b82f6"));
+    }
+
+    [Test]
+    public async Task Index_UsesStandardStationCardForFavoriteStation()
+    {
+        _accounts.Setup(a => a.GetAccountAsync(TestAccountId))
+            .ReturnsAsync(new Account { Id = TestAccountId, Name = "Listener", LastUsedProfileId = "p1" });
+        _profiles.Setup(p => p.GetProfilesByAccountIdAsync(TestAccountId)).ReturnsAsync(new List<Profile>
+        {
+            new() { Id = "p1", AccountId = TestAccountId, Name = "Alice" }
+        });
+        _rewind.Setup(r => r.GetRewindAsync(TestAccountId)).ReturnsAsync(new RewindDto
+        {
+            Current = new RewindStatsDto { ListenMinutes = 30, StationCount = 1 },
+            FavoriteStation = new RewindStationStatDto
+            {
+                StationId = "station-1",
+                Name = "Rewind Station",
+                ListenMinutes = 30,
+                FeedCount = 2,
+                IsOwned = true
+            }
+        });
+        _stations.Setup(s => s.GetStationDetailsByIdAsync("station-1", "p1")).ReturnsAsync(new StationWithFeedsDto
+        {
+            Station = new Station { Id = "station-1", Name = "Rewind Station" },
+            Feeds = new List<FeedStatsDto>
+            {
+                new() { Id = "f1", Title = "One", ImageUrl = "https://example.test/1.jpg" }
+            }
+        });
+
+        var result = await _controller.Index();
+
+        var model = (result as ViewResult)?.Model as RewindViewModel;
+        Assert.That(model, Is.Not.Null);
+        Assert.That(model!.FavoriteStationCard, Is.Not.Null);
+        Assert.That(model.FavoriteStationCard!.Station.Station.Name, Is.EqualTo("Rewind Station"));
+        Assert.That(model.FavoriteStationCard.IsSubscribed, Is.False);
     }
 
     [Test]

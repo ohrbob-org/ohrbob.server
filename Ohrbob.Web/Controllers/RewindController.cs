@@ -11,12 +11,18 @@ public class RewindController : Controller
 {
     private readonly AccountApiService _accounts;
     private readonly ProfilesApiService _profiles;
+    private readonly StationsApiService _stations;
     private readonly RewindApiService _rewind;
 
-    public RewindController(AccountApiService accounts, ProfilesApiService profiles, RewindApiService rewind)
+    public RewindController(
+        AccountApiService accounts,
+        ProfilesApiService profiles,
+        StationsApiService stations,
+        RewindApiService rewind)
     {
         _accounts = accounts;
         _profiles = profiles;
+        _stations = stations;
         _rewind = rewind;
     }
 
@@ -38,6 +44,22 @@ public class RewindController : Controller
         var activeProfile = ResolveActiveProfile(account, profiles);
 
         var topProfile = stats.Profiles.FirstOrDefault();
+
+        StationCardViewModel? favoriteStationCard = null;
+        if (stats.FavoriteStation is { } favoriteStation)
+        {
+            var details = await _stations.GetStationDetailsByIdAsync(
+                favoriteStation.StationId, activeProfile?.Id);
+            if (details != null)
+            {
+                favoriteStationCard = new StationCardViewModel
+                {
+                    Station = details,
+                    IsSubscribed = !favoriteStation.IsOwned
+                };
+            }
+        }
+
         var model = new RewindViewModel
         {
             AccountName = account.Name,
@@ -46,7 +68,8 @@ public class RewindController : Controller
             // The Rewind wears the active profile's colour: the stored portrait
             // top-left pixel with that profile's hue shift applied.
             AccentColor = ProfileColors.Resolve(activeProfile),
-            ActiveProfileHue = activeProfile?.HueOffset ?? 0
+            ActiveProfileHue = activeProfile?.HueOffset ?? 0,
+            FavoriteStationCard = favoriteStationCard
         };
 
         return View(model);

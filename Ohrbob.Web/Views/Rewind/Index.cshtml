@@ -201,28 +201,25 @@
 
             @if (stats.FavoriteStation is { } favoriteStation)
             {
-                <section class="rewind-slide rewind-slide--favorite" data-rewind-slide data-title="favorite station" aria-hidden="true">
+                <section class="rewind-slide rewind-slide--station" data-rewind-slide data-title="favorite station" aria-hidden="true">
                     <p class="rewind-kicker"><i class="bi bi-broadcast" aria-hidden="true"></i> your favorite station</p>
-                    <div class="rewind-favorite">
-                        <span class="rewind-favorite__art" aria-hidden="true">
-                            <i class="bi bi-broadcast"></i>
-                        </span>
-                        <div>
-                            <h2 class="rewind-favorite__title">@favoriteStation.Name</h2>
-                            <p class="rewind-number rewind-number--small">@Number(favoriteStation.ListenMinutes)<span class="rewind-unit">@Unit(favoriteStation.ListenMinutes, "minute", "minutes")</span></p>
-                            <p class="rewind-lede">
-                                @if (favoriteStation.IsOwned)
-                                {
-                                    <text>One of your own stations.</text>
-                                }
-                                else
-                                {
-                                    <text>A community station you kept coming back to.</text>
-                                }
-                            </p>
-                            <p class="rewind-lede rewind-lede--small">@favoriteStation.FeedCount @Unit(favoriteStation.FeedCount, "podcast", "podcasts") in rotation.</p>
+                    @if (Model.FavoriteStationCard is { } favoriteStationCard)
+                    {
+                        <div class="rewind-station-card">
+                            <partial name="_StationCard" model="favoriteStationCard" />
                         </div>
-                    </div>
+                    }
+                    <p class="rewind-lede rewind-lede--small">
+                        @Number(favoriteStation.ListenMinutes) @Unit(favoriteStation.ListenMinutes, "minute", "minutes") of listening.
+                        @if (favoriteStation.IsOwned)
+                        {
+                            <text>One of your own stations.</text>
+                        }
+                        else
+                        {
+                            <text>A community station you kept coming back to.</text>
+                        }
+                    </p>
                 </section>
             }
 

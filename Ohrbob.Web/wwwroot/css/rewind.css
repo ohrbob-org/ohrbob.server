@@ -320,6 +320,11 @@
     letter-spacing: -.035em;
 }
 
+.rewind-station-card {
+    width: min(100%, 360px);
+    margin: 2px 0 4px;
+}
+
 .rewind-ear {
     display: flex;
     align-items: flex-end;
