@@ -1,0 +1,507 @@
+/* Rewind — account-year slideshow with a layered geometric backdrop. */
+
+.rewind {
+    --rw-accent: var(--metro-orange);
+    --rw-ink: var(--metro-ink);
+    --rw-muted: var(--metro-muted);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: clamp(540px, 72vh, 780px);
+    border-radius: 26px;
+    background:
+        radial-gradient(120% 120% at 12% 6%, color-mix(in srgb, var(--rw-accent) 24%, transparent) 0%, transparent 52%),
+        linear-gradient(145deg, var(--metro-canvas) 0%, var(--metro-tile) 100%);
+    border: 1px solid var(--metro-hairline);
+    box-shadow: 0 26px 70px -38px rgba(0, 0, 0, .55);
+    color: var(--rw-ink);
+}
+
+.rewind-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.rw-shape {
+    position: absolute;
+    display: block;
+    will-change: transform, opacity;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+}
+
+.rw-shape--ring {
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--rw-accent) 42%, transparent);
+}
+
+.rw-shape--disc {
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--rw-accent) 18%, transparent);
+}
+
+.rw-shape--tri {
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    background: color-mix(in srgb, var(--rw-accent) 28%, transparent);
+}
+
+.rw-shape--outline {
+    border: 2px solid color-mix(in srgb, var(--rw-accent) 30%, transparent);
+    border-radius: 18px;
+}
+
+.rw-shape--bar {
+    border-radius: 999px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--rw-accent) 55%, transparent), transparent);
+}
+
+.rw-shape--dot {
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--rw-accent) 60%, transparent);
+}
+
+.rw-shape--line {
+    height: 2px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rw-accent) 46%, transparent), transparent);
+    transform-origin: center;
+}
+
+.rw-shape--a { width: 340px; height: 340px; top: -120px; right: -70px; animation: rw-spin 26s linear infinite; }
+.rw-shape--b { width: 240px; height: 240px; bottom: -90px; left: -60px; animation: rw-float-b 14s ease-in-out infinite; }
+.rw-shape--c { width: 150px; height: 130px; top: 18%; left: 8%; opacity: .7; animation: rw-float-c 18s ease-in-out infinite; }
+.rw-shape--d { width: 120px; height: 120px; top: 24%; right: 14%; animation: rw-tumble 22s linear infinite; }
+.rw-shape--e { width: 10px; height: 190px; bottom: 8%; right: 26%; animation: rw-stretch 9s ease-in-out infinite; }
+.rw-shape--f { width: 8px; height: 130px; top: 10%; left: 34%; opacity: .75; animation: rw-stretch 11s ease-in-out infinite reverse; }
+.rw-shape--g { width: 26px; height: 26px; bottom: 26%; right: 8%; animation: rw-pulse 6s ease-in-out infinite; }
+.rw-shape--h { width: 420px; top: 52%; left: -80px; transform: rotate(-18deg); animation: rw-slide-line 16s ease-in-out infinite; }
+
+.rewind-stage {
+    position: relative;
+    z-index: 1;
+    min-height: clamp(540px, 72vh, 780px);
+    padding: clamp(30px, 6vw, 76px);
+    padding-bottom: clamp(96px, 12vw, 128px);
+}
+
+.rewind-slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 18px;
+    padding: clamp(30px, 6vw, 76px);
+    padding-bottom: clamp(96px, 12vw, 128px);
+    opacity: 0;
+    transform: translateX(100%);
+    transition:
+        transform .62s cubic-bezier(.22, .75, .2, 1),
+        opacity .5s ease;
+    pointer-events: none;
+    max-width: 980px;
+}
+
+.rewind-slide.is-before {
+    transform: translateX(-100%);
+    opacity: 0;
+}
+
+.rewind-slide.is-active {
+    position: relative;
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.rewind-kicker {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--rw-accent);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.rewind-title {
+    margin: 0;
+    font-family: var(--metro-display);
+    font-size: clamp(64px, 12vw, 132px);
+    line-height: .84;
+    letter-spacing: -.045em;
+    text-transform: lowercase;
+}
+
+.rewind-title span {
+    color: var(--rw-accent);
+}
+
+.rewind-number {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+    flex-wrap: wrap;
+    font-family: var(--metro-display);
+    font-size: clamp(72px, 16vw, 190px);
+    line-height: .82;
+    letter-spacing: -.055em;
+    font-variant-numeric: tabular-nums;
+}
+
+.rewind-number--small {
+    font-size: clamp(50px, 8vw, 86px);
+    gap: 12px;
+}
+
+.rewind-unit {
+    font-size: clamp(16px, 2.4vw, 26px);
+    font-weight: 800;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--rw-muted);
+}
+
+.rewind-heading {
+    margin: -4px 0 0;
+    font-family: var(--metro-display);
+    font-size: clamp(24px, 4vw, 42px);
+    line-height: 1;
+    letter-spacing: -.025em;
+    text-transform: lowercase;
+}
+
+.rewind-heading--top {
+    font-size: clamp(40px, 7vw, 78px);
+    margin: 0 0 10px;
+}
+
+.rewind-lede {
+    margin: 0;
+    max-width: 56ch;
+    font-size: clamp(16px, 1.7vw, 20px);
+    line-height: 1.45;
+    color: var(--rw-muted);
+}
+
+.rewind-compare {
+    margin: 4px 0 0;
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: .04em;
+    color: var(--rw-muted);
+}
+
+.rewind-compare.is-up {
+    color: #16a34a;
+}
+
+.rewind-compare.is-down {
+    color: #e11d48;
+}
+
+.rewind-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    align-self: flex-start;
+    margin-top: 10px;
+    padding: 14px 24px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--rw-accent);
+    color: #111;
+    font-weight: 900;
+    font-size: 15px;
+    letter-spacing: .04em;
+    text-decoration: none;
+    text-transform: lowercase;
+    cursor: pointer;
+    transition: transform .2s ease, filter .2s ease;
+}
+
+.rewind-cta:hover,
+.rewind-cta:focus-visible {
+    transform: translateY(-2px);
+    filter: brightness(1.06);
+    color: #111;
+}
+
+.rewind-cta--quiet {
+    background: transparent;
+    border: 1px solid color-mix(in srgb, var(--rw-ink) 24%, transparent);
+    color: var(--rw-ink);
+    margin-top: 22px;
+}
+
+.rewind-cta--quiet:hover,
+.rewind-cta--quiet:focus-visible {
+    color: var(--rw-ink);
+    border-color: var(--rw-accent);
+}
+
+/* Top-profile slide */
+.rewind-profile {
+    display: flex;
+    align-items: center;
+    gap: clamp(20px, 4vw, 44px);
+    flex-wrap: wrap;
+}
+
+.rewind-portrait {
+    position: relative;
+    width: clamp(120px, 18vw, 210px);
+    aspect-ratio: 1;
+    border-radius: 30px;
+    overflow: hidden;
+    background: var(--metro-avatar, var(--rw-accent));
+    box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .55);
+    animation: rw-portrait-bob 8s ease-in-out infinite;
+}
+
+.rewind-portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: hue-rotate(var(--avatar-hue, 0deg));
+}
+
+.rewind-profile-name {
+    margin: 0;
+    font-family: var(--metro-display);
+    font-size: clamp(42px, 8vw, 92px);
+    line-height: .88;
+    letter-spacing: -.045em;
+    text-transform: lowercase;
+}
+
+/* Comparison grid */
+.rewind-compare-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    max-width: 720px;
+}
+
+.rewind-compare-grid li {
+    display: grid;
+    gap: 2px;
+    padding: 16px 18px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--metro-canvas) 55%, transparent);
+    border: 1px solid var(--metro-hairline);
+}
+
+.rewind-compare-grid span {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--rw-muted);
+}
+
+.rewind-compare-grid strong {
+    font-family: var(--metro-display);
+    font-size: clamp(30px, 4vw, 44px);
+    line-height: 1;
+    letter-spacing: -.03em;
+    font-variant-numeric: tabular-nums;
+}
+
+.rewind-compare-grid em {
+    font-style: normal;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--rw-muted);
+}
+
+.rewind-compare-grid em.is-up { color: #16a34a; }
+.rewind-compare-grid em.is-down { color: #e11d48; }
+
+/* Controls */
+.rewind-controls {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    bottom: 26px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--metro-canvas) 72%, transparent);
+    border: 1px solid var(--metro-hairline);
+    backdrop-filter: blur(8px);
+}
+
+.rewind-nav {
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--rw-ink);
+    font-size: 18px;
+    cursor: pointer;
+    transition: background .2s ease, transform .2s ease, opacity .2s ease;
+}
+
+.rewind-nav:hover,
+.rewind-nav:focus-visible {
+    background: color-mix(in srgb, var(--rw-accent) 20%, transparent);
+    transform: scale(1.06);
+}
+
+.rewind-nav:disabled {
+    opacity: .3;
+    cursor: default;
+    transform: none;
+    background: transparent;
+}
+
+.rewind-dots {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.rewind-dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--rw-ink) 22%, transparent);
+    cursor: pointer;
+    transition: width .25s ease, background .25s ease;
+}
+
+.rewind-dot.is-active {
+    width: 24px;
+    border-radius: 999px;
+    background: var(--rw-accent);
+}
+
+.rewind-progress {
+    position: absolute;
+    z-index: 2;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: color-mix(in srgb, var(--rw-ink) 10%, transparent);
+}
+
+.rewind-progress span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--rw-accent);
+    transition: width .45s cubic-bezier(.22, .75, .2, 1);
+}
+
+/* One-shot pulse when the slide changes, nudging the geometry. */
+.rewind.is-shifting .rw-shape--a { animation-duration: 7s; }
+.rewind.is-shifting .rw-shape--d { animation-duration: 8s; }
+.rewind.is-shifting .rw-shape--g { animation-duration: 1.4s; }
+
+@keyframes rw-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes rw-tumble {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(-360deg); }
+}
+
+@keyframes rw-float-b {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(40px, -28px, 0) scale(1.08); }
+}
+
+@keyframes rw-float-c {
+    from { transform: translate3d(0, 0, 0) rotate(0deg); }
+    to { transform: translate3d(26px, 30px, 0) rotate(12deg); }
+}
+
+@keyframes rw-stretch {
+    from { transform: scaleY(.7); opacity: .45; }
+    to { transform: scaleY(1.2); opacity: .9; }
+}
+
+@keyframes rw-pulse {
+    from { transform: scale(.7); opacity: .35; }
+    to { transform: scale(1.4); opacity: .9; }
+}
+
+@keyframes rw-slide-line {
+    from { transform: translate3d(-40px, 0, 0) rotate(-18deg); opacity: .3; }
+    to { transform: translate3d(80px, 0, 0) rotate(-18deg); opacity: .9; }
+}
+
+@keyframes rw-portrait-bob {
+    0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+    50% { transform: translateY(-10px) rotate(1.5deg); }
+}
+
+@media (max-width: 767.98px) {
+    .rewind {
+        min-height: clamp(480px, 78vh, 680px);
+        border-radius: 18px;
+    }
+
+    .rewind-stage,
+    .rewind-slide {
+        min-height: clamp(480px, 78vh, 680px);
+        padding: 26px 22px 94px;
+    }
+
+    .rewind-compare-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .rewind-controls {
+        bottom: 18px;
+    }
+
+    .rewind-number {
+        gap: 10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rw-shape,
+    .rewind-portrait {
+        animation: none !important;
+    }
+
+    .rewind-slide {
+        transition: opacity .2s ease;
+    }
+
+    .rewind-slide,
+    .rewind-slide.is-before,
+    .rewind-slide.is-active {
+        transform: none;
+    }
+
+    .rewind-progress span,
+    .rewind-nav,
+    .rewind-dot,
+    .rewind-cta {
+        transition: none;
+    }
+}
