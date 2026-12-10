@@ -129,8 +129,9 @@ reason.
 Slots are learned in UTC, because that is what feeds and polls carry. When a publisher
 follows local wall-clock time, the UTC slot moves by an hour at DST changes. Slot and
 cadence are learned from the **most recent 10 usable appearances** within the one-year
-window, so the schedule follows a rhythm change or a DST shift within roughly a week or
-two instead of months, and the retry window (below) absorbs the transition.
+window, so the schedule follows a rhythm change or a DST shift within a handful of
+publishing cycles — roughly ten days for a daily feed, a couple of months for a weekly
+one — instead of most of a year, and the retry window (below) absorbs the transition.
 This is our call, not something the user specified.
 
 ## Polling, retries, and step-down
