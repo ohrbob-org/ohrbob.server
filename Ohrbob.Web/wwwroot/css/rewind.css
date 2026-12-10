@@ -342,7 +342,8 @@
     display: flex;
     align-items: center;
     gap: 18px;
-    padding: 8px 12px;
+    /* Equal breathing room on every side so the controls sit optically centred. */
+    padding: 9px;
     border-radius: 0;
     background: color-mix(in srgb, var(--metro-canvas) 72%, transparent);
     border: 1px solid var(--metro-hairline);
