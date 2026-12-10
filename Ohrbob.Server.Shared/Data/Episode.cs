@@ -19,4 +19,8 @@ public class Episode : DbEntry
     public string AudioUrl { get; set; } = string.Empty;
     public string ImageUrl { get; set; } = string.Empty;
     public DateTime? PublishedAt { get; set; }
+
+    /// <summary>When this episode was first observed in its feed. Seeded from
+    /// <see cref="PublishedAt"/> for episodes that predate observation tracking.</summary>
+    public DateTime? FirstSeenAt { get; set; }
 }

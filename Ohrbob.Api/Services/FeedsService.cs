@@ -29,7 +29,9 @@ public class FeedsService : MongoDbService<OhrbobFeed>
             .Set(f => f.Keywords, entryIn.Keywords)
             .Set(f => f.LastUpdated, entryIn.LastUpdated)
             .Set(f => f.UpdateFrequencyRrule, entryIn.UpdateFrequencyRrule)
-            .Set(f => f.NextUpdateAt, entryIn.NextUpdateAt);
+            .Set(f => f.NextUpdateAt, entryIn.NextUpdateAt)
+            .Set(f => f.PendingSince, entryIn.PendingSince)
+            .Set(f => f.ConsecutiveMisses, entryIn.ConsecutiveMisses);
     }
 
     public async Task<List<OhrbobFeed>> GetAllAsync()

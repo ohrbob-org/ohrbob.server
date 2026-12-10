@@ -21,7 +21,8 @@ public class EpisodesService : MongoDbService<Episode>
             .Set(e => e.PlainDescription, entryIn.PlainDescription)
             .Set(e => e.AudioUrl, entryIn.AudioUrl)
             .Set(e => e.ImageUrl, entryIn.ImageUrl)
-            .Set(e => e.PublishedAt, entryIn.PublishedAt);
+            .Set(e => e.PublishedAt, entryIn.PublishedAt)
+            .Set(e => e.FirstSeenAt, entryIn.FirstSeenAt);
     }
     
     public async Task<Episode?> FindByGuidAndFeedIdAsync(string guid, string feedId)
