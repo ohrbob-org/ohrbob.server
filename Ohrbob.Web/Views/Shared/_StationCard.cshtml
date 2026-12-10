@@ -67,6 +67,47 @@
         </div>
     </div>
 }
+else if (Model.Variant == Ohrbob.Web.Models.StationCardVariant.Select)
+{
+    var previewFeeds = dto.Feeds?.Take(4).ToList() ?? new List<FeedStatsDto>();
+    var stationInitial = (dto.Station.Name.Length > 0 ? dto.Station.Name[0].ToString() : "?").ToUpper();
+    var checkboxId = $"station_{dto.Station.Id}";
+
+    <div class="card-station card-station--listen card-station--select @(feedCount == 0 ? "is-empty" : "")">
+        <input type="checkbox" class="btn-check" name="@Model.CheckboxName" value="@dto.Station.Id"
+               id="@checkboxId" @(Model.IsSelected ? "checked" : null) autocomplete="off">
+        <label class="card-station-select__label" for="@checkboxId">
+            <span class="card-station-art">
+                @if (!previewFeeds.Any())
+                {
+                    <span class="card-station-cover card-station-cover-empty" aria-hidden="true">@stationInitial</span>
+                }
+                else
+                {
+                    foreach (var feed in previewFeeds)
+                    {
+                        var feedInitial = (feed.Title.Length > 0 ? feed.Title[0].ToString() : "?").ToUpper();
+                        if (!string.IsNullOrEmpty(feed.ImageUrl))
+                        {
+                            <img src="@feed.ImageUrl" class="card-station-cover" alt="" onerror="this.outerHTML='<span class=\'card-station-cover card-station-cover-empty\'>@feedInitial</span>'" />
+                        }
+                        else
+                        {
+                            <span class="card-station-cover card-station-cover-empty">@feedInitial</span>
+                        }
+                    }
+                }
+            </span>
+            <span class="station-check-overlay" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+            <span class="card-station-body">
+                <span class="card-station-title" title="@dto.Station.Name">@dto.Station.Name</span>
+                <span class="card-station-meta">
+                    <span class="card-station-count">@feedCount @(feedCount == 1 ? "podcast" : "podcasts")</span>
+                </span>
+            </span>
+        </label>
+    </div>
+}
 else
 {
     var displayFeeds = dto.Feeds?.Take(4).ToList() ?? new List<FeedStatsDto>();

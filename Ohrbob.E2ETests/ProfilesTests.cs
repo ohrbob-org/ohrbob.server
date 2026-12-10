@@ -74,7 +74,8 @@ public class ProfilesTests : E2EPageTest
 
         // Delete the second profile from its editor through the confirmation modal.
         await Page.Locator(".profile-card__cog").Last.ClickAsync();
-        await Page.Locator("#profile-delete-form button").ClickAsync();
+        await Page.Locator("#profile-advanced-tab").ClickAsync();
+        await Page.Locator(".profile-delete-trigger").ClickAsync();
         var confirmModal = Page.Locator("#confirmationModal");
         await Expect(confirmModal).ToBeVisibleAsync();
         await Page.ClickAsync("#confirmationModalConfirmBtn");
