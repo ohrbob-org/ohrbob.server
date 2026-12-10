@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using MongoDB.Driver;
 using Ohrbob.Player.Configuration;
@@ -106,6 +107,53 @@ public class ListeningStatsTests
         var result = ListeningStatsService.MeasureElapsedSeconds(previous, 30, now);
 
         Assert.That(result, Is.EqualTo(30));
+    }
+
+    [Test]
+    public async Task StreamStatus_RecordsElapsedListening()
+    {
+        await _db.GetCollection<Profile>("ProfileCollection").InsertOneAsync(new Profile
+        {
+            Id = "profile-status",
+            AccountId = "account-status",
+            Name = "Listener",
+            StreamToken = "stream-token"
+        });
+        await _db.GetCollection<Episode>("EpisodeCollection").InsertOneAsync(new Episode
+        {
+            Id = "episode-status",
+            FeedId = "feed-status",
+            Title = "Episode"
+        });
+        await _db.GetCollection<ListenState>("ListenStateCollection").InsertOneAsync(new ListenState
+        {
+            Id = "state-status",
+            UserId = "profile-status",
+            EpisodeId = "episode-status",
+            StationId = "station-status",
+            PositionSeconds = 100,
+            LastPlaybackReportAt = DateTime.UtcNow.AddSeconds(-6),
+            CreatedAt = DateTime.UtcNow.AddMinutes(-1)
+        });
+
+        var client = _app.DefaultClient!;
+        client.DefaultRequestHeaders.Add("X-Stream-Token", "stream-token");
+        var response = await client.PostAsJsonAsync("/stream/status", new
+        {
+            episodeId = "episode-status",
+            stationId = "station-status",
+            positionSeconds = 106
+        });
+        response.EnsureSuccessStatusCode();
+
+        var day = await _db.GetCollection<ListeningDay>("ListeningDayCollection")
+            .Find(d => d.AccountId == "account-status")
+            .SingleAsync();
+
+        Assert.That(day.ListenSeconds, Is.InRange(4, 7));
+        Assert.That(day.EpisodeSeconds["episode-status"], Is.InRange(4, 7));
+        Assert.That(day.EpisodeFeeds["episode-status"], Is.EqualTo("feed-status"));
+        Assert.That(day.EpisodeStations["episode-status"], Is.EqualTo("station-status"));
     }
 
     [Test]
