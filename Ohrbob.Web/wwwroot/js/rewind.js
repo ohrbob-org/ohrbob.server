@@ -3,7 +3,7 @@
 
     function initRewind() {
         var root = document.querySelector('[data-rewind]');
-        if (!root || root.dataset.rewindReady === 'true') return;
+        if (!root || root._rewindReady === true) return;
 
         var slides = Array.prototype.slice.call(root.querySelectorAll('[data-rewind-slide]'));
         if (slides.length === 0) return;
@@ -36,6 +36,7 @@
                 slide.classList.toggle('is-active', i === index);
                 slide.classList.toggle('is-before', i < index);
                 slide.setAttribute('aria-hidden', i === index ? 'false' : 'true');
+                slide.inert = i !== index;
             });
 
             dots.forEach(function (dot, i) {
@@ -74,6 +75,10 @@
         }
 
         function onKeyDown(event) {
+            if (!document.body.contains(root)) {
+                document.removeEventListener('keydown', onKeyDown);
+                return;
+            }
             if (event.altKey || event.ctrlKey || event.metaKey) return;
             if (event.key === 'ArrowRight' || event.key === 'PageDown') {
                 if (index < slides.length - 1) {
@@ -124,7 +129,7 @@
             stage.addEventListener('pointercancel', function () { pointerStart = null; });
         }
 
-        root.dataset.rewindReady = 'true';
+        root._rewindReady = true;
         root._rewindCleanup = function () {
             document.removeEventListener('keydown', onKeyDown);
             if (shiftTimer) clearTimeout(shiftTimer);
@@ -148,4 +153,5 @@
 
     document.body.addEventListener('htmx:beforeSwap', cleanupRewind);
     document.body.addEventListener('htmx:afterSettle', initRewind);
+    document.body.addEventListener('htmx:historyRestore', initRewind);
 })();
