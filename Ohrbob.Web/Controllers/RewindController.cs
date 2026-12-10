@@ -45,10 +45,33 @@ public class RewindController : Controller
             TopProfile = topProfile,
             // The Rewind wears the active profile's colour: the stored portrait
             // top-left pixel with that profile's hue shift applied.
-            AccentColor = ProfileColors.Resolve(activeProfile)
+            AccentColor = ProfileColors.Resolve(activeProfile),
+            ActiveProfileHue = activeProfile?.HueOffset ?? 0
         };
 
         return View(model);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> StoreAccent([FromBody] StoreRewindAccentRequest request)
+    {
+        var accountId = GetAccountId();
+        if (string.IsNullOrEmpty(accountId)) return Forbid();
+        if (string.IsNullOrWhiteSpace(request.Color) || !ProfileColors.IsValid(request.Color))
+            return BadRequest();
+
+        var account = await _accounts.GetAccountAsync(accountId);
+        if (account == null) return NotFound();
+
+        var profiles = await _profiles.GetProfilesByAccountIdAsync(accountId) ?? new List<Profile>();
+        var activeProfile = ResolveActiveProfile(account, profiles);
+        if (activeProfile == null) return Forbid();
+
+        // The portrait pixel is the source of truth; the Rewind heals profiles
+        // whose stored colour predates the current portrait.
+        activeProfile.Color = request.Color;
+        await _profiles.UpdateProfileAsync(activeProfile);
+        return NoContent();
     }
 
     /// <summary>
@@ -74,4 +97,9 @@ public class RewindController : Controller
 
         return profiles[0];
     }
+}
+
+public class StoreRewindAccentRequest
+{
+    public string Color { get; set; } = string.Empty;
 }

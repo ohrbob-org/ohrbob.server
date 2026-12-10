@@ -150,6 +150,33 @@ public class RewindControllerTests
         Assert.That(model!.AccentColor, Is.EqualTo("#3b82f6"));
     }
 
+    [Test]
+    public async Task StoreAccent_UpdatesTheActiveProfileColour()
+    {
+        _accounts.Setup(a => a.GetAccountAsync(TestAccountId))
+            .ReturnsAsync(new Account { Id = TestAccountId, LastUsedProfileId = "p2" });
+        _profiles.Setup(p => p.GetProfilesByAccountIdAsync(TestAccountId)).ReturnsAsync(new List<Profile>
+        {
+            new() { Id = "p1", AccountId = TestAccountId, Name = "Alice" },
+            new() { Id = "p2", AccountId = TestAccountId, Name = "Bob", Color = "#123456" }
+        });
+
+        var result = await _controller.StoreAccent(new StoreRewindAccentRequest { Color = "#3e57b8" });
+
+        Assert.That(result, Is.InstanceOf<NoContentResult>());
+        _profiles.Verify(p => p.UpdateProfileAsync(It.Is<Profile>(profile =>
+            profile.Id == "p2" && profile.Color == "#3e57b8")), Times.Once);
+    }
+
+    [Test]
+    public async Task StoreAccent_RejectsAnInvalidColour()
+    {
+        var result = await _controller.StoreAccent(new StoreRewindAccentRequest { Color = "red" });
+
+        Assert.That(result, Is.InstanceOf<BadRequestResult>());
+        _profiles.Verify(p => p.UpdateProfileAsync(It.IsAny<Profile>()), Times.Never);
+    }
+
     [TearDown]
     public void TearDown() => _controller?.Dispose();
 }

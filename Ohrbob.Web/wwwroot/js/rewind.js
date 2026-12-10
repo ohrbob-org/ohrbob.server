@@ -17,6 +17,36 @@
         var dots = [];
         var index = 0;
 
+        // The accent must match the active profile's portrait (top-left pixel
+        // plus the profile hue shift). If the stored colour is stale, recompute
+        // it from the portrait and persist it back to the profile.
+        function syncProfileAccent() {
+            var hueApi = window.ohrbobProfileHue;
+            if (!hueApi || typeof hueApi.colorFor !== 'function') return;
+
+            var portrait = document.querySelector('#profileDropdown .profile-avatar img');
+            if (!portrait || /\.svg($|\?)/i.test(portrait.src)) return;
+
+            var hue = Number(root.getAttribute('data-rewind-hue')) || 0;
+            hueApi.colorFor(portrait, hue).then(function (color) {
+                if (!color) return;
+                root.style.setProperty('--rw-accent', color);
+
+                var stored = (root.getAttribute('data-rewind-accent') || '').toLowerCase();
+                if (color.toLowerCase() === stored) return;
+
+                root.setAttribute('data-rewind-accent', color);
+                var url = root.getAttribute('data-rewind-store-url');
+                if (!url) return;
+                fetch(url, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ color: color })
+                }).catch(function () { });
+            });
+        }
+
         slides.forEach(function (slide, i) {
             slide.setAttribute('data-rewind-index', String(i));
             if (dotsHost) {
@@ -124,6 +154,7 @@
         };
 
         syncState();
+        syncProfileAccent();
     }
 
     function cleanupRewind() {

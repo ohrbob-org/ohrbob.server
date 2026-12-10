@@ -32,10 +32,11 @@ public class RewindTests : E2EPageTest
             await profileService.CreateProfileAsync(account.Id, new Profile
             {
                 Name = "Main Profile",
-                // The stored portrait top-left pixel colour, as produced by the
-                // hue picker. The Rewind must wear this colour.
+                // Stale colour on purpose: the Rewind must recompute the portrait
+                // top-left pixel with the hue shift and heal the stored value.
+                Portrait = "arctic_fox_00001_.webp",
                 Color = "#123456",
-                HueOffset = 40
+                HueOffset = 0
             });
             profiles = await profileService.GetProfilesByAccountIdAsync(account.Id);
         }
@@ -91,9 +92,27 @@ public class RewindTests : E2EPageTest
         // HTMX swapped the view: the window marker survives, so there was no full reload.
         Assert.That(await Page.EvaluateAsync<string?>("() => window.__rewindMarker"), Is.EqualTo("still-here"));
         await Expect(Page.Locator(".rewind-controls")).ToBeVisibleAsync();
+
+        // The stale stored colour is replaced by the portrait's top-left pixel
+        // (arctic fox background) and written back to the profile.
+        await Expect(Page.Locator("[data-rewind]"))
+            .ToHaveAttributeAsync("data-rewind-accent", "#3e57b8", new() { Timeout = 10000 });
         var accent = await Page.EvaluateAsync<string>(
             "() => getComputedStyle(document.querySelector('[data-rewind]')).getPropertyValue('--rw-accent').trim()");
-        Assert.That(accent, Is.EqualTo("#123456"), "the Rewind uses the active profile's stored colour");
+        Assert.That(accent, Is.EqualTo("#3e57b8"));
+
+        var mongo = new MongoClient("mongodb://localhost:27019");
+        var profiles = mongo.GetDatabase("OhrbobData").GetCollection<Profile>("ProfileCollection");
+        var storedColor = string.Empty;
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            var profile = await profiles.Find(p => p.Id == _profileId).FirstAsync();
+            storedColor = profile.Color ?? string.Empty;
+            if (storedColor == "#3e57b8") break;
+            await Task.Delay(100);
+        }
+        Assert.That(storedColor, Is.EqualTo("#3e57b8"),
+            "the healed profile colour is persisted for easy lookup");
 
         // Intro -> minutes.
         await Page.Locator(".rewind-slide.is-active [data-rewind-next]").ClickAsync();

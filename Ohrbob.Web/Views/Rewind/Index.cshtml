@@ -36,7 +36,11 @@
     string DeltaClass(int now, int before) => now >= before ? "is-up" : "is-down";
 }
 
-<div class="rewind" data-rewind data-rewind-count="@(Model.IsEmpty ? 1 : 7)" style="--rw-accent: @Model.AccentColor;">
+<div class="rewind" data-rewind data-rewind-count="@(Model.IsEmpty ? 1 : 7)"
+     data-rewind-accent="@Model.AccentColor"
+     data-rewind-hue="@Model.ActiveProfileHue"
+     data-rewind-store-url="@Url.Action("StoreAccent", "Rewind")"
+     style="--rw-accent: @Model.AccentColor;">
     <div class="rewind-bg" aria-hidden="true">
         <span class="rw-shape rw-shape--ring rw-shape--a"></span>
         <span class="rw-shape rw-shape--disc rw-shape--b"></span>

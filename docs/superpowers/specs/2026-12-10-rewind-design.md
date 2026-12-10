@@ -287,11 +287,14 @@ never interrupts playback.
   through a new `RewindApiService` calling the endpoint above.
 - View model carries: account name, period bounds and year number, current stats,
   optional previous stats, profile list, top profile (if any), and the accent color.
-- The accent is the **active profile's stored `Profile.Color`** — the portrait's
-  top-left pixel rotated by the profile's hue shift, computed and persisted by the
-  existing profile hue picker. The controller mirrors the profile switcher's active
-  profile resolution (cookie, then account's last used profile, then first profile)
-  and falls back to `ProfileColors.Resolve` only when no color is stored.
+- The accent is the **active profile's `Profile.Color`** — the portrait's top-left
+  pixel rotated by the profile's hue shift, computed and persisted by the existing
+  profile hue picker. The controller mirrors the profile switcher's active profile
+  resolution (cookie, then account's last used profile, then first profile).
+- Stored colours can be stale (for example after a portrait change raced the save).
+  On the Rewind page the client recomputes the portrait pixel with the profile's
+  hue shift, applies it immediately, and `POST /Rewind/StoreAccent` writes it back
+  to the active profile so later lookups are cheap and correct.
 - `Views/Rewind/Index.cshtml` + `wwwroot/js/rewind.js` +
   `wwwroot/css/rewind.css` (CSS linked from `_Layout`, JS via the `Scripts` section).
 

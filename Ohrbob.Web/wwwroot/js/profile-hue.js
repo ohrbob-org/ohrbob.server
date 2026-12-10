@@ -4,6 +4,9 @@
     // the slider. That keeps the profile colour in sync with the artwork on every
     // surface (tile background, nav, player API) without a server-side decoder.
     var pixels = {};
+    // Pending colour measurements per form. Submitting while the portrait is
+    // still being measured would save the stale colour, so the submit waits.
+    var pending = new WeakMap();
 
     function rgbToHsl(r, g, b) {
         var red = r / 255;
@@ -103,7 +106,7 @@
         var img = preview.querySelector('img');
         if (!img || preview.dataset.portraitFallback === 'true') return;
 
-        topLeftColor(img).then(function (pixel) {
+        var measurement = topLeftColor(img).then(function (pixel) {
             if (pixel === null) return;
 
             // Read the slider again: the measurement may finish after more drags.
@@ -113,6 +116,11 @@
 
             var hidden = picker.querySelector('[data-color-value]');
             if (hidden) hidden.value = color;
+        });
+
+        pending.set(picker, measurement);
+        measurement.finally(function () {
+            if (pending.get(picker) === measurement) pending.delete(picker);
         });
     }
 
@@ -125,6 +133,20 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('[data-profile-color]').forEach(apply);
+    });
+
+    // A portrait change starts an async measurement. If the form is submitted
+    // before it finishes, wait for the measured colour instead of saving a stale one.
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!(form instanceof HTMLFormElement)) return;
+        var picker = form.querySelector('[data-profile-color]');
+        if (!picker) return;
+        var measurement = pending.get(picker);
+        if (!measurement) return;
+
+        event.preventDefault();
+        measurement.finally(function () { form.requestSubmit(); });
     });
 
     // Double-click (mouse) or double-tap (touch) resets the shift to neutral.
@@ -167,7 +189,17 @@
     });
 
     // The portrait picker changes the image, and with it the profile colour.
-    window.ohrbobProfileHue = { apply: apply };
+    window.ohrbobProfileHue = {
+        apply: apply,
+        // Resolve a colour for an arbitrary portrait image plus hue offset.
+        // Used by the Rewind to heal a stale stored profile colour.
+        colorFor: function (img, offset) {
+            return topLeftColor(img).then(function (pixel) {
+                if (pixel === null) return null;
+                return hslToHex(pixel.h + offset, pixel.s, pixel.l);
+            });
+        }
+    };
 
     // The nav lives outside the HTMX-swapped content, so refresh its avatars from the cards.
     function syncNavColors() {
