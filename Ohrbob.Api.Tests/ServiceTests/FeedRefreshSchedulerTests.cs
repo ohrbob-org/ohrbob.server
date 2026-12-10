@@ -23,7 +23,7 @@ public class FeedRefreshSchedulerTests
             now ?? Now,
             rrule,
             lastUpdated,
-            published.Cast<DateTime?>().ToList());
+            published.Select(d => new FeedEpisodeObservation(d, d)).ToList());
     }
 
     [Test]
@@ -169,6 +169,18 @@ public class FeedRefreshSchedulerTests
 
         Assert.That(plan.FromRrule, Is.False);
         Assert.That(plan.NextUpdateAt, Is.EqualTo(Utc(2026, 11, 10, 6).Add(Grace)));
+    }
+
+    [Test]
+    public void Compute_UsesFirstSeenInsteadOfPublished_WhenTheyDiffer()
+    {
+        var days = Enumerable.Range(0, 8).Select(i => Utc(2026, 10, 20, 5).AddDays(i)).ToArray();
+        var observations = days.Select(d => new FeedEpisodeObservation(d, d.AddMinutes(7))).ToList();
+
+        var plan = FeedRefreshScheduler.Compute(Utc(2026, 10, 27, 6), null, Utc(2026, 10, 27, 6), observations);
+
+        Assert.That(plan.PublishTimeOfDay, Is.EqualTo(TimeSpan.FromHours(5) + TimeSpan.FromMinutes(7)));
+        Assert.That(plan.NextUpdateAt, Is.EqualTo(Utc(2026, 10, 28, 5).AddMinutes(8)));
     }
 
     [Test]

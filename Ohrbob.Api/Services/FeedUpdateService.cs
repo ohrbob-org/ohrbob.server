@@ -80,7 +80,7 @@ public class FeedUpdateService
                 now,
                 feed.UpdateFrequencyRrule,
                 feed.LastUpdated,
-                episodes.Select(e => e.PublishedAt));
+                episodes.Select(e => new FeedEpisodeObservation(e.PublishedAt, e.FirstSeenAt)));
 
             // A feed that has never produced an episode has no pattern to schedule from;
             // check back soon instead of making the user wait an hour for the first sync.
