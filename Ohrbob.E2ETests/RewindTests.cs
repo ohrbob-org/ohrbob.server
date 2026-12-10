@@ -83,6 +83,7 @@ public class RewindTests : E2EPageTest
 
         // HTMX swapped the view: the window marker survives, so there was no full reload.
         Assert.That(await Page.EvaluateAsync<string?>("() => window.__rewindMarker"), Is.EqualTo("still-here"));
+        await Expect(Page.Locator(".rewind-controls")).ToBeVisibleAsync();
 
         // Intro -> minutes.
         await Page.Locator(".rewind-slide.is-active [data-rewind-next]").ClickAsync();
