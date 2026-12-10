@@ -18,6 +18,7 @@ public class RewindControllerTests
     private const string TestAccountId = "test-account-id";
 
     private Mock<AccountApiService> _accounts = null!;
+    private Mock<ProfilesApiService> _profiles = null!;
     private Mock<RewindApiService> _rewind = null!;
     private RewindController _controller = null!;
 
@@ -33,9 +34,10 @@ public class RewindControllerTests
         var clientFactory = new Mock<IHttpClientFactory>();
 
         _accounts = new Mock<AccountApiService>(logger.Object, options, clientFactory.Object);
+        _profiles = new Mock<ProfilesApiService>(logger.Object, options, clientFactory.Object);
         _rewind = new Mock<RewindApiService>(logger.Object, options, clientFactory.Object);
 
-        _controller = new RewindController(_accounts.Object, _rewind.Object);
+        _controller = new RewindController(_accounts.Object, _profiles.Object, _rewind.Object);
         _controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext
@@ -80,10 +82,20 @@ public class RewindControllerTests
     }
 
     [Test]
-    public async Task Index_MapsStatsAndTopProfileAccent()
+    public async Task Index_UsesActiveProfileStoredColorForAccent()
     {
         _accounts.Setup(a => a.GetAccountAsync(TestAccountId))
-            .ReturnsAsync(new Account { Id = TestAccountId, Name = "Listener" });
+            .ReturnsAsync(new Account
+            {
+                Id = TestAccountId,
+                Name = "Listener",
+                LastUsedProfileId = "p2"
+            });
+        _profiles.Setup(p => p.GetProfilesByAccountIdAsync(TestAccountId)).ReturnsAsync(new List<Profile>
+        {
+            new() { Id = "p1", AccountId = TestAccountId, Name = "Alice", Color = "#3b82f6" },
+            new() { Id = "p2", AccountId = TestAccountId, Name = "Bob", Color = "#ec4899" }
+        });
         _rewind.Setup(r => r.GetRewindAsync(TestAccountId)).ReturnsAsync(new RewindDto
         {
             Current = new RewindStatsDto { ListenMinutes = 42, EpisodeCount = 3 },
@@ -109,8 +121,33 @@ public class RewindControllerTests
         Assert.That(model!.AccountName, Is.EqualTo("Listener"));
         Assert.That(model.Stats.Current.ListenMinutes, Is.EqualTo(42));
         Assert.That(model.TopProfile!.Name, Is.EqualTo("Alice"));
-        Assert.That(model.AccentColor, Is.EqualTo("#3b82f6"));
+        Assert.That(model.AccentColor, Is.EqualTo("#ec4899"),
+            "the accent follows the active profile, not the top listener");
         Assert.That(model.IsEmpty, Is.False);
+    }
+
+    [Test]
+    public async Task Index_ActiveProfileCookieWinsOverLastUsedProfile()
+    {
+        _accounts.Setup(a => a.GetAccountAsync(TestAccountId))
+            .ReturnsAsync(new Account
+            {
+                Id = TestAccountId,
+                Name = "Listener",
+                LastUsedProfileId = "p2"
+            });
+        _profiles.Setup(p => p.GetProfilesByAccountIdAsync(TestAccountId)).ReturnsAsync(new List<Profile>
+        {
+            new() { Id = "p1", AccountId = TestAccountId, Name = "Alice", Color = "#3b82f6" },
+            new() { Id = "p2", AccountId = TestAccountId, Name = "Bob", Color = "#ec4899" }
+        });
+        _rewind.Setup(r => r.GetRewindAsync(TestAccountId)).ReturnsAsync(new RewindDto());
+        _controller.ControllerContext.HttpContext.Request.Headers.Cookie = "Ohrbob_ActiveProfileId=p1";
+
+        var result = await _controller.Index();
+
+        var model = (result as ViewResult)?.Model as RewindViewModel;
+        Assert.That(model!.AccentColor, Is.EqualTo("#3b82f6"));
     }
 
     [TearDown]

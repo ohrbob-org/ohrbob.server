@@ -29,7 +29,14 @@ public class RewindTests : E2EPageTest
         var profiles = await profileService.GetProfilesByAccountIdAsync(account.Id);
         if (profiles == null || profiles.Count == 0)
         {
-            await profileService.CreateProfileAsync(account.Id, new Profile { Name = "Main Profile" });
+            await profileService.CreateProfileAsync(account.Id, new Profile
+            {
+                Name = "Main Profile",
+                // The stored portrait top-left pixel colour, as produced by the
+                // hue picker. The Rewind must wear this colour.
+                Color = "#123456",
+                HueOffset = 40
+            });
             profiles = await profileService.GetProfilesByAccountIdAsync(account.Id);
         }
 
@@ -84,6 +91,9 @@ public class RewindTests : E2EPageTest
         // HTMX swapped the view: the window marker survives, so there was no full reload.
         Assert.That(await Page.EvaluateAsync<string?>("() => window.__rewindMarker"), Is.EqualTo("still-here"));
         await Expect(Page.Locator(".rewind-controls")).ToBeVisibleAsync();
+        var accent = await Page.EvaluateAsync<string>(
+            "() => getComputedStyle(document.querySelector('[data-rewind]')).getPropertyValue('--rw-accent').trim()");
+        Assert.That(accent, Is.EqualTo("#123456"), "the Rewind uses the active profile's stored colour");
 
         // Intro -> minutes.
         await Page.Locator(".rewind-slide.is-active [data-rewind-next]").ClickAsync();
