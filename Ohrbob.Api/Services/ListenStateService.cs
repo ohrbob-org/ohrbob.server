@@ -17,7 +17,8 @@ public class ListenStateService : MongoDbService<ListenState>
     {
         return Builders<ListenState>.Update
             .Set(s => s.IsListened, entryIn.IsListened)
-            .Set(s => s.PositionSeconds, entryIn.PositionSeconds);
+            .Set(s => s.PositionSeconds, entryIn.PositionSeconds)
+            .Set(s => s.LastPlaybackReportAt, entryIn.LastPlaybackReportAt);
     }
 
     public async Task<List<ListenState>> GetStatesByUserIdAsync(string userId)

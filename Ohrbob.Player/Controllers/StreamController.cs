@@ -17,6 +17,7 @@ public class StreamController : ControllerBase
 {
     private readonly PlayerContextService _contextService;
     private readonly ListenStateService _listenStateService;
+    private readonly ListeningStatsService _listeningStats;
     private readonly PlaybackStrategyService _playbackStrategy;
     private readonly FeedMarkersService _feedMarkers;
     private readonly IMongoCollection<Station> _stations;
@@ -31,6 +32,7 @@ public class StreamController : ControllerBase
     public StreamController(
         PlayerContextService contextService, 
         ListenStateService listenStateService, 
+        ListeningStatsService listeningStats,
         PlaybackStrategyService playbackStrategy,
         FeedMarkersService feedMarkers,
         MongoDbContext dbContext,
@@ -40,6 +42,7 @@ public class StreamController : ControllerBase
     {
         _contextService = contextService;
         _listenStateService = listenStateService;
+        _listeningStats = listeningStats;
         _playbackStrategy = playbackStrategy;
         _feedMarkers = feedMarkers;
         _stations = dbContext.GetCollection<Station>("StationCollection");
@@ -373,7 +376,15 @@ public class StreamController : ControllerBase
         var profile = await GetProfile();
         if (profile == null) return Unauthorized();
 
-        await _listenStateService.UpsertStateAsync(profile.Id, req.StationId, req.EpisodeId, req.PositionSeconds, false);
+        var now = DateTime.UtcNow;
+        var previous = await _listenStateService.GetStateAsync(profile.Id, req.EpisodeId);
+        var elapsed = ListeningStatsService.MeasureElapsedSeconds(previous, req.PositionSeconds, now);
+
+        await _listenStateService.UpsertStateAsync(profile.Id, req.StationId, req.EpisodeId, req.PositionSeconds, false,
+            reportedAt: now);
+
+        if (elapsed > 0)
+            await _listeningStats.RecordAsync(profile.AccountId, profile.Id, req.StationId, req.EpisodeId, elapsed, now);
         
         if (profile.LastActiveStationId != req.StationId || profile.LastActiveEpisodeId != req.EpisodeId)
         {

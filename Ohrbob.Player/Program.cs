@@ -27,6 +27,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<PlayerContextService>();
 builder.Services.AddScoped<PlaybackStrategyService>();
 builder.Services.AddSingleton<ListenStateService>();
+builder.Services.AddSingleton<ListeningStatsService>();
 builder.Services.AddSingleton<FeedMarkersService>();
 builder.Services.AddSingleton<PortraitCatalogueService>();
 

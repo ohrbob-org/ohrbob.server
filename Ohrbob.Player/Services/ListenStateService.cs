@@ -14,7 +14,8 @@ public class ListenStateService : MongoDbService<ListenState>
     {
         return Builders<ListenState>.Update
             .Set(s => s.IsListened, entryIn.IsListened)
-            .Set(s => s.PositionSeconds, entryIn.PositionSeconds);
+            .Set(s => s.PositionSeconds, entryIn.PositionSeconds)
+            .Set(s => s.LastPlaybackReportAt, entryIn.LastPlaybackReportAt);
     }
 
     public async Task<ListenState?> GetStateAsync(string userId, string episodeId)
@@ -72,13 +73,16 @@ public class ListenStateService : MongoDbService<ListenState>
         return listened.ToHashSet();
     }
 
-    public async Task UpsertStateAsync(string userId, string stationId, string episodeId, int positionSeconds, bool isListened)
+    public async Task UpsertStateAsync(string userId, string stationId, string episodeId, int positionSeconds,
+        bool isListened, DateTime? reportedAt = null)
     {
         var existing = await GetStateAsync(userId, episodeId);
         if (existing != null)
         {
             existing.PositionSeconds = positionSeconds;
             existing.IsListened = isListened;
+            existing.StationId = stationId;
+            existing.LastPlaybackReportAt = reportedAt ?? existing.LastPlaybackReportAt;
             await UpdateAsync(existing);
         }
         else
@@ -89,7 +93,8 @@ public class ListenStateService : MongoDbService<ListenState>
                 StationId = stationId,
                 EpisodeId = episodeId,
                 PositionSeconds = positionSeconds,
-                IsListened = isListened
+                IsListened = isListened,
+                LastPlaybackReportAt = reportedAt
             });
         }
     }
