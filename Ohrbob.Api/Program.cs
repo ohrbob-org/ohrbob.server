@@ -97,6 +97,7 @@ builder.Services.AddSingleton<ApiKeysService>();
 builder.Services.AddSingleton<EpisodesService>();
 builder.Services.AddSingleton<ListenStateService>();
 builder.Services.AddSingleton<ListeningStatsService>();
+builder.Services.AddSingleton<RewindService>();
 builder.Services.AddSingleton<FeedsService>();
 builder.Services.AddSingleton<FeedMarkersService>();
 builder.Services.AddSingleton<IFeedReader, CodeHollowFeedReader>();

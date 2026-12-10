@@ -1,0 +1,180 @@
+using Ohrbob.Server.Shared.Data;
+using Ohrbob.Server.Shared.Requests;
+
+namespace Ohrbob.Api.Services;
+
+/// <summary>
+/// Aggregates the daily listening rollups into an account-year Rewind, including a
+/// fair same-elapsed-length comparison against the previous account year.
+/// </summary>
+public class RewindService
+{
+    public const int CountedEpisodeSeconds = 60;
+
+    private readonly ListeningStatsService _stats;
+    private readonly ProfilesService _profiles;
+
+    public RewindService(ListeningStatsService stats, ProfilesService profiles)
+    {
+        _stats = stats;
+        _profiles = profiles;
+    }
+
+    public async Task<RewindDto> GetForAccountAsync(Account account, DateTime now)
+    {
+        var createdAt = AsUtc(account.CreatedAt);
+        var currentNow = AsUtc(now);
+        var current = CurrentPeriod(createdAt, currentNow);
+        var previous = PreviousPeriod(createdAt, currentNow);
+
+        var currentDays = await _stats.GetForAccountAsync(account.Id, current.Start, current.End);
+        var currentAggregate = Aggregate(currentDays);
+
+        var dto = new RewindDto
+        {
+            PeriodStart = current.Start,
+            PeriodEnd = currentNow,
+            YearNumber = YearNumber(createdAt, currentNow),
+            Current = currentAggregate.Stats
+        };
+
+        if (previous is { } previousPeriod)
+        {
+            var earliest = await _stats.GetEarliestDayAsync(account.Id);
+            // Only compare when we have been collecting long enough to cover the whole
+            // previous window. Otherwise an older account would look like it suddenly
+            // had zero listening last year.
+            if (earliest.HasValue && earliest.Value.Date <= previousPeriod.Start.Date)
+            {
+                var previousDays = await _stats.GetForAccountAsync(
+                    account.Id, previousPeriod.Start, previousPeriod.End);
+                dto.Previous = Aggregate(previousDays).Stats;
+                dto.HasComparison = true;
+            }
+        }
+
+        var profiles = await _profiles.GetByAccountIdAsync(account.Id);
+        var byId = profiles.ToDictionary(p => p.Id);
+        dto.Profiles = currentAggregate.ProfileSeconds
+            .Where(kv => kv.Value > 0 && byId.ContainsKey(kv.Key))
+            .OrderByDescending(kv => kv.Value)
+            .Select(kv =>
+            {
+                var profile = byId[kv.Key];
+                return new RewindProfileStatDto
+                {
+                    ProfileId = profile.Id,
+                    Name = profile.Name,
+                    ListenMinutes = (int)(kv.Value / 60),
+                    Portrait = profile.Portrait,
+                    Color = profile.Color,
+                    HueOffset = profile.HueOffset
+                };
+            })
+            .ToList();
+
+        return dto;
+    }
+
+    public static (DateTime Start, DateTime End) CurrentPeriod(DateTime createdAt, DateTime now)
+    {
+        var created = AsUtc(createdAt);
+        var current = AsUtc(now);
+        if (current <= created)
+            return (created, created);
+
+        var start = created;
+        while (start.AddYears(1) <= current)
+            start = start.AddYears(1);
+
+        return (start, current);
+    }
+
+    public static (DateTime Start, DateTime End)? PreviousPeriod(DateTime createdAt, DateTime now)
+    {
+        var created = AsUtc(createdAt);
+        var current = CurrentPeriod(created, now);
+        if (current.Start <= created)
+            return null;
+
+        var start = current.Start.AddYears(-1);
+        var end = start + (current.End - current.Start);
+        if (end > current.Start)
+            end = current.Start;
+
+        return (start, end);
+    }
+
+    public static int YearNumber(DateTime createdAt, DateTime now)
+    {
+        var cursor = AsUtc(createdAt);
+        var current = AsUtc(now);
+        var year = 1;
+        while (cursor.AddYears(1) <= current)
+        {
+            cursor = cursor.AddYears(1);
+            year++;
+        }
+        return year;
+    }
+
+    private static AggregateResult Aggregate(IEnumerable<ListeningDay> days)
+    {
+        var result = new AggregateResult();
+        var episodeFeeds = new Dictionary<string, string>();
+        var episodeStations = new Dictionary<string, string>();
+        var countedEpisodes = new HashSet<string>();
+
+        foreach (var day in days)
+        {
+            result.TotalSeconds += day.ListenSeconds;
+            result.ProfileSeconds[day.ProfileId] =
+                result.ProfileSeconds.GetValueOrDefault(day.ProfileId) + day.ListenSeconds;
+
+            foreach (var (episodeId, seconds) in day.EpisodeSeconds ?? new Dictionary<string, int>())
+            {
+                var feedId = day.EpisodeFeeds?.GetValueOrDefault(episodeId);
+                var stationId = day.EpisodeStations?.GetValueOrDefault(episodeId);
+                if (!string.IsNullOrEmpty(feedId))
+                    episodeFeeds[episodeId] = feedId;
+                if (!string.IsNullOrEmpty(stationId))
+                    episodeStations[episodeId] = stationId;
+
+                if (seconds >= CountedEpisodeSeconds)
+                    countedEpisodes.Add(episodeId);
+            }
+        }
+
+        result.Stats = new RewindStatsDto
+        {
+            ListenMinutes = (int)(result.TotalSeconds / 60),
+            EpisodeCount = countedEpisodes.Count,
+            FeedCount = countedEpisodes
+                .Select(id => episodeFeeds.GetValueOrDefault(id))
+                .Where(id => !string.IsNullOrEmpty(id))
+                .Distinct()
+                .Count(),
+            StationCount = countedEpisodes
+                .Select(id => episodeStations.GetValueOrDefault(id))
+                .Where(id => !string.IsNullOrEmpty(id))
+                .Distinct()
+                .Count()
+        };
+
+        return result;
+    }
+
+    private static DateTime AsUtc(DateTime value) => value.Kind switch
+    {
+        DateTimeKind.Utc => value,
+        DateTimeKind.Local => value.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+    };
+
+    private sealed class AggregateResult
+    {
+        public long TotalSeconds { get; set; }
+        public Dictionary<string, long> ProfileSeconds { get; } = new();
+        public RewindStatsDto Stats { get; set; } = new();
+    }
+}
