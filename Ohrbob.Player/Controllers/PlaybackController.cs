@@ -13,6 +13,7 @@ public class PlaybackController : ControllerBase
 {
     private readonly PlayerContextService _contextService;
     private readonly ListenStateService _stateService;
+    private readonly ListeningStatsService _listeningStats;
     private readonly PlaybackStrategyService _playbackStrategy;
     private readonly IMongoCollection<Station> _stations;
     private readonly IMongoCollection<Episode> _episodes;
@@ -20,11 +21,13 @@ public class PlaybackController : ControllerBase
     public PlaybackController(
         PlayerContextService contextService,
         ListenStateService stateService,
+        ListeningStatsService listeningStats,
         PlaybackStrategyService playbackStrategy,
         MongoDbContext dbContext)
     {
         _contextService = contextService;
         _stateService = stateService;
+        _listeningStats = listeningStats;
         _playbackStrategy = playbackStrategy;
         _stations = dbContext.GetCollection<Station>("StationCollection");
         _episodes = dbContext.GetCollection<Episode>("EpisodeCollection");
@@ -68,7 +71,16 @@ public class PlaybackController : ControllerBase
                 return Forbid();
         }
 
-        await _stateService.UpsertStateAsync(profile.Id, request.StationId, episodeId, request.PositionSeconds, request.IsListened);
+        var now = DateTime.UtcNow;
+        var previous = await _stateService.GetStateAsync(profile.Id, episodeId);
+        var elapsed = ListeningStatsService.MeasureElapsedSeconds(previous, request.PositionSeconds, now);
+
+        await _stateService.UpsertStateAsync(profile.Id, request.StationId, episodeId, request.PositionSeconds,
+            request.IsListened, reportedAt: now);
+
+        if (elapsed > 0)
+            await _listeningStats.RecordAsync(profile.AccountId, profile.Id, request.StationId, episodeId, elapsed, now);
+
         return Ok();
     }
 }

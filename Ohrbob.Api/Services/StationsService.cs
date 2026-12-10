@@ -25,6 +25,17 @@ public class StationsService : MongoDbService<Station>
             .Set(s => s.HostProfileId, entryIn.HostProfileId);
     }
 
+    public async Task<List<Station>> GetByIdsAsync(IEnumerable<string> ids)
+    {
+        var stationIds = ids.Distinct().ToList();
+        if (stationIds.Count == 0) return new List<Station>();
+
+        var filter = Builders<Station>.Filter.And(
+            Builders<Station>.Filter.In(s => s.Id, stationIds),
+            Builders<Station>.Filter.Eq(s => s.DeletedAt, null));
+        return await Collection.Find(filter).ToListAsync();
+    }
+
     public async Task<List<Station>> GetByAccountIdAsync(string accountId)
     {
         var filter = Builders<Station>.Filter.Eq(s => s.AccountId, accountId);

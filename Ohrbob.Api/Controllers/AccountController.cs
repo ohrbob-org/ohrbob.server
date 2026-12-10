@@ -17,6 +17,7 @@ public class AccountController : ControllerBase
     private readonly ProfilesService _profilesService;
     private readonly StationsService _stationsService;
     private readonly ListenStateService _listenStateService;
+    private readonly ListeningStatsService _listeningStatsService;
     private readonly ApiKeysService _apiKeysService;
     private readonly FeedMarkersService _feedMarkersService;
     private readonly LinkGenerator _linkGenerator;
@@ -27,6 +28,7 @@ public class AccountController : ControllerBase
         ProfilesService profilesService,
         StationsService stationsService,
         ListenStateService listenStateService,
+        ListeningStatsService listeningStatsService,
         ApiKeysService apiKeysService,
         FeedMarkersService feedMarkersService,
         LinkGenerator linkGenerator)
@@ -36,6 +38,7 @@ public class AccountController : ControllerBase
         _profilesService = profilesService;
         _stationsService = stationsService;
         _listenStateService = listenStateService;
+        _listeningStatsService = listeningStatsService;
         _apiKeysService = apiKeysService;
         _feedMarkersService = feedMarkersService;
         _linkGenerator = linkGenerator;
@@ -154,6 +157,7 @@ References to the deleted stations are removed from other profiles. Shared feed 
 
         await _listenStateService.DeleteForProfilesAndStationsAsync(
             profiles.Select(p => p.Id), stations.Select(s => s.Id));
+        await _listeningStatsService.DeleteByAccountIdAsync(id);
         await _feedMarkersService.DeleteByAccountIdAsync(id);
         await _apiKeysService.DeleteByAccountIdAsync(id);
         await _stationsService.DeleteByAccountIdAsync(id);

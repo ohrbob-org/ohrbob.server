@@ -1,0 +1,284 @@
+@model Ohrbob.Web.Models.RewindViewModel
+@using System.Globalization
+@using Ohrbob.Server.Shared.Data
+@inject Ohrbob.Web.Services.PortraitCatalog Portraits
+@{
+    ViewData["Title"] = "Rewind";
+
+    var stats = Model.Stats;
+    var current = stats.Current;
+    var previous = stats.Previous;
+    var top = Model.TopProfile;
+    var topProfile = top == null ? null : new Profile
+    {
+        Id = top.ProfileId,
+        Name = top.Name,
+        Color = top.Color,
+        Portrait = top.Portrait,
+        HueOffset = top.HueOffset
+    };
+    var portraitUrl = Portraits.Url(topProfile);
+    var dateRange = $"{stats.PeriodStart.ToString("d MMM yyyy", CultureInfo.InvariantCulture)} – now";
+    var yearLabel = stats.YearNumber == 1 ? "your first year" : $"year {stats.YearNumber}";
+
+    string Number(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
+    string Unit(int value, string single, string plural) => value == 1 ? single : plural;
+
+    string CompareLine(int now, int before)
+    {
+        if (!stats.HasComparison || previous == null) return string.Empty;
+        if (before == 0) return now > 0 ? "new this year" : string.Empty;
+        var pct = (int)Math.Round((now - before) * 100.0 / before);
+        return pct >= 0
+            ? $"{pct}% more than this time last year"
+            : $"{Math.Abs(pct)}% less than this time last year";
+    }
+
+    string DeltaClass(int now, int before) => now >= before ? "is-up" : "is-down";
+
+    // The top profile earns its "ear size" from the share of the account's listening.
+    var topShare = top != null && current.ListenMinutes > 0
+        ? Math.Clamp((double)top.ListenMinutes / current.ListenMinutes, 0, 1)
+        : 0;
+    var earBars = (int)Math.Round(topShare * 5);
+    var earSize = earBars >= 5 ? "XXL" : earBars >= 4 ? "XL" : earBars >= 3 ? "L" : earBars >= 2 ? "M" : "S";
+    var topSharePercent = (int)Math.Round(topShare * 100);
+
+    var stationHeading = current.StationCount == 0
+        ? "you listened to"
+        : current.FollowedStationCount == 0
+            ? "you built"
+            : current.OwnedStationCount == 0
+                ? "you followed"
+                : "you listened to";
+    var stationLede = current.StationCount == 0
+        ? "Your own stations, and the ones you followed."
+        : current.FollowedStationCount == 0
+            ? "You know exactly what you like to hear."
+            : current.OwnedStationCount == 0
+                ? "You are a leaned back listener and valued part of the community."
+                : "You are a distinguished listener to both your own and community stations.";
+}
+
+<div class="rewind" data-rewind data-rewind-count="@(Model.IsEmpty ? 1 : 7)"
+     data-rewind-accent="@Model.AccentColor"
+     data-rewind-hue="@Model.ActiveProfileHue"
+     data-rewind-store-url="@Url.Action("StoreAccent", "Rewind")"
+     style="--rw-accent: @Model.AccentColor;">
+    <div class="rewind-bg" aria-hidden="true">
+        <span class="rw-shape rw-shape--ring rw-shape--a"></span>
+        <span class="rw-shape rw-shape--disc rw-shape--b"></span>
+        <span class="rw-shape rw-shape--tri rw-shape--c"></span>
+        <span class="rw-shape rw-shape--outline rw-shape--d"></span>
+        <span class="rw-shape rw-shape--bar rw-shape--e"></span>
+        <span class="rw-shape rw-shape--bar rw-shape--f"></span>
+        <span class="rw-shape rw-shape--dot rw-shape--g"></span>
+        <span class="rw-shape rw-shape--line rw-shape--h"></span>
+    </div>
+
+    <div class="rewind-stage" data-rewind-stage>
+        @if (Model.IsEmpty)
+        {
+            <section class="rewind-slide is-active rewind-slide--intro" data-rewind-slide data-title="welcome" aria-hidden="false">
+                <p class="rewind-kicker">@yearLabel</p>
+                <h1 class="rewind-title">your ears<br /><span>are warming up</span></h1>
+                <p class="rewind-lede">
+                    Play something and this page will fill up as you listen. You will see your
+                    minutes, profiles, podcasts, episodes and stations.
+                </p>
+                <a asp-controller="Home" asp-action="Index" class="rewind-cta">
+                    <i class="bi bi-play-fill" aria-hidden="true"></i> start listening
+                </a>
+            </section>
+        }
+        else
+        {
+            <section class="rewind-slide rewind-slide--intro is-active" data-rewind-slide data-title="welcome" aria-hidden="false">
+                <p class="rewind-kicker">@yearLabel · @dateRange</p>
+                <h1 class="rewind-title">your<br /><span>rewind</span></h1>
+                <p class="rewind-lede">@Model.ActiveProfileName, here is how your year sounded so far.</p>
+                <button type="button" class="rewind-cta" data-rewind-next>
+                    start <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </button>
+            </section>
+
+            <section class="rewind-slide rewind-slide--stat" data-rewind-slide data-title="minutes listened" aria-hidden="true">
+                <p class="rewind-kicker">time well spent</p>
+                <p class="rewind-number">@Number(current.ListenMinutes)<span class="rewind-unit">@Unit(current.ListenMinutes, "minute", "minutes")</span></p>
+                <h2 class="rewind-heading">in total</h2>
+                <p class="rewind-lede">@(current.ListenMinutes >= 60 ? $"That is about {Number(current.ListenMinutes / 60)} hours of stories, ideas and voices." : "A good start. Every minute counts.")</p>
+                @if (!string.IsNullOrEmpty(CompareLine(current.ListenMinutes, previous?.ListenMinutes ?? 0)))
+                {
+                    <p class="rewind-compare @DeltaClass(current.ListenMinutes, previous?.ListenMinutes ?? 0)">@CompareLine(current.ListenMinutes, previous!.ListenMinutes)</p>
+                }
+            </section>
+
+            @if (top != null)
+            {
+                <section class="rewind-slide rewind-slide--profile" data-rewind-slide data-title="top profile" aria-hidden="true">
+                    <p class="rewind-kicker">the biggest ears</p>
+                    <div class="rewind-profile">
+                        <span class="rewind-portrait" style="--avatar-hue: @(top.HueOffset)deg">
+                            <img src="@Url.Content("~" + portraitUrl)" alt="" />
+                        </span>
+                        <div>
+                            <h2 class="rewind-profile-name">@top.Name</h2>
+                            <p class="rewind-number rewind-number--small">@Number(top.ListenMinutes)<span class="rewind-unit">@Unit(top.ListenMinutes, "minute", "minutes")</span></p>
+                            <p class="rewind-lede">listened the most in your account.</p>
+                            <div class="rewind-ear">
+                                <span class="rewind-ear__label">ear size</span>
+                                <span class="rewind-ear__size">@earSize</span>
+                                <span class="rewind-ear__meter" role="img"
+                                      aria-label="Ear size @earSize, @topSharePercent percent of this account's listening">
+                                    @for (var i = 0; i < 5; i++)
+                                    {
+                                        <span class="rewind-ear__bar @(i < earBars ? "is-on" : "")"></span>
+                                    }
+                                </span>
+                            </div>
+                            <p class="rewind-lede rewind-lede--small">@topSharePercent% of your listening.</p>
+                        </div>
+                    </div>
+                </section>
+            }
+
+            <section class="rewind-slide rewind-slide--stat" data-rewind-slide data-title="feeds" aria-hidden="true">
+                <p class="rewind-kicker"><i class="bi bi-rss" aria-hidden="true"></i> the podcasts</p>
+                <p class="rewind-number">@Number(current.FeedCount)<span class="rewind-unit">@Unit(current.FeedCount, "podcast", "podcasts")</span></p>
+                <h2 class="rewind-heading">you kept up with</h2>
+                <p class="rewind-lede">Every podcast is a different world you visited.</p>
+                @if (!string.IsNullOrEmpty(CompareLine(current.FeedCount, previous?.FeedCount ?? 0)))
+                {
+                    <p class="rewind-compare @DeltaClass(current.FeedCount, previous?.FeedCount ?? 0)">@CompareLine(current.FeedCount, previous!.FeedCount)</p>
+                }
+            </section>
+
+            @if (stats.FavoritePodcast is { } favorite)
+            {
+                <section class="rewind-slide rewind-slide--favorite" data-rewind-slide data-title="favorite podcast" aria-hidden="true">
+                    <p class="rewind-kicker"><i class="bi bi-star" aria-hidden="true"></i> your favorite podcast</p>
+                    <div class="rewind-favorite">
+                        <span class="rewind-favorite__art" aria-hidden="true">
+                            @if (!string.IsNullOrEmpty(favorite.ImageUrl))
+                            {
+                                <img src="@favorite.ImageUrl" alt="" loading="lazy" referrerpolicy="no-referrer" />
+                            }
+                            else
+                            {
+                                <i class="bi bi-rss"></i>
+                            }
+                        </span>
+                        <div>
+                            <h2 class="rewind-favorite__title">@favorite.Title</h2>
+                            <p class="rewind-number rewind-number--small">@Number(favorite.ListenMinutes)<span class="rewind-unit">@Unit(favorite.ListenMinutes, "minute", "minutes")</span></p>
+                            <p class="rewind-lede">Your ears kept coming back to this one.</p>
+                        </div>
+                    </div>
+                </section>
+            }
+
+            <section class="rewind-slide rewind-slide--stat" data-rewind-slide data-title="episodes" aria-hidden="true">
+                <p class="rewind-kicker"><i class="bi bi-collection-play" aria-hidden="true"></i> the episodes</p>
+                <p class="rewind-number">@Number(current.EpisodeCount)<span class="rewind-unit">@Unit(current.EpisodeCount, "episode", "episodes")</span></p>
+                <h2 class="rewind-heading">have enriched your year</h2>
+                <p class="rewind-lede">Every episode a <span class="rewind-colorful">colorful</span> contribution to your mix.</p>
+                @if (!string.IsNullOrEmpty(CompareLine(current.EpisodeCount, previous?.EpisodeCount ?? 0)))
+                {
+                    <p class="rewind-compare @DeltaClass(current.EpisodeCount, previous?.EpisodeCount ?? 0)">@CompareLine(current.EpisodeCount, previous!.EpisodeCount)</p>
+                }
+            </section>
+
+            <section class="rewind-slide rewind-slide--stat" data-rewind-slide data-title="stations" aria-hidden="true">
+                <p class="rewind-kicker"><i class="bi bi-broadcast" aria-hidden="true"></i> the stations</p>
+                <p class="rewind-number">@Number(current.StationCount)<span class="rewind-unit">@Unit(current.StationCount, "station", "stations")</span></p>
+                <h2 class="rewind-heading">@stationHeading</h2>
+                <p class="rewind-lede">@stationLede</p>
+                @if (!string.IsNullOrEmpty(CompareLine(current.StationCount, previous?.StationCount ?? 0)))
+                {
+                    <p class="rewind-compare @DeltaClass(current.StationCount, previous?.StationCount ?? 0)">@CompareLine(current.StationCount, previous!.StationCount)</p>
+                }
+            </section>
+
+            @if (stats.FavoriteStation is { } favoriteStation)
+            {
+                <section class="rewind-slide rewind-slide--station" data-rewind-slide data-title="favorite station" aria-hidden="true">
+                    <p class="rewind-kicker"><i class="bi bi-broadcast" aria-hidden="true"></i> your favorite station</p>
+                    @if (Model.FavoriteStationCard is { } favoriteStationCard)
+                    {
+                        <div class="rewind-station-card">
+                            <partial name="_StationCard" model="favoriteStationCard" />
+                        </div>
+                    }
+                    <p class="rewind-lede rewind-lede--small">
+                        @Number(favoriteStation.ListenMinutes) @Unit(favoriteStation.ListenMinutes, "minute", "minutes") of listening.
+                        @if (favoriteStation.IsOwned)
+                        {
+                            <text>One of your own stations.</text>
+                        }
+                        else
+                        {
+                            <text>A community station you kept coming back to.</text>
+                        }
+                    </p>
+                </section>
+            }
+
+            <section class="rewind-slide rewind-slide--summary" data-rewind-slide data-title="how it compares" aria-hidden="true">
+                <p class="rewind-kicker">then and now</p>
+                @if (stats.HasComparison && previous != null)
+                {
+                    <h2 class="rewind-heading rewind-heading--top">this time<br />last year</h2>
+                    <ul class="rewind-compare-grid">
+                        <li>
+                            <span>minutes</span>
+                            <strong>@Number(current.ListenMinutes)</strong>
+                            <em class="@DeltaClass(current.ListenMinutes, previous.ListenMinutes)">@CompareLine(current.ListenMinutes, previous.ListenMinutes)</em>
+                        </li>
+                        <li>
+                            <span>episodes</span>
+                            <strong>@Number(current.EpisodeCount)</strong>
+                            <em class="@DeltaClass(current.EpisodeCount, previous.EpisodeCount)">@CompareLine(current.EpisodeCount, previous.EpisodeCount)</em>
+                        </li>
+                        <li>
+                            <span>podcasts</span>
+                            <strong>@Number(current.FeedCount)</strong>
+                            <em class="@DeltaClass(current.FeedCount, previous.FeedCount)">@CompareLine(current.FeedCount, previous.FeedCount)</em>
+                        </li>
+                        <li>
+                            <span>stations</span>
+                            <strong>@Number(current.StationCount)</strong>
+                            <em class="@DeltaClass(current.StationCount, previous.StationCount)">@CompareLine(current.StationCount, previous.StationCount)</em>
+                        </li>
+                    </ul>
+                }
+                else
+                {
+                    <h2 class="rewind-heading rewind-heading--top">just<br />getting started</h2>
+                    <p class="rewind-lede">
+                        @(stats.YearNumber == 1
+                            ? "This is your first ohrbob year. Next year you will have a full year to compare."
+                            : "We have not been collecting long enough to compare with this time last year yet. There will be more to look back on soon.")
+                    </p>
+                }
+                <a asp-controller="Home" asp-action="Index" class="rewind-cta rewind-cta--quiet">
+                    keep listening <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
+            </section>
+        }
+    </div>
+
+    @if (!Model.IsEmpty)
+    {
+        <div class="rewind-controls">
+            <button type="button" class="rewind-nav" data-rewind-prev aria-label="Previous slide">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            </button>
+            <div class="rewind-dots" data-rewind-dots aria-label="Rewind slides"></div>
+            <button type="button" class="rewind-nav" data-rewind-next aria-label="Next slide">
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="rewind-progress" aria-hidden="true"><span data-rewind-progress></span></div>
+        <p class="visually-hidden" aria-live="polite" data-rewind-announcer></p>
+    }
+</div>

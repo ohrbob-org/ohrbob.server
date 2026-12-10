@@ -34,6 +34,15 @@ public class FeedsService : MongoDbService<OhrbobFeed>
             .Set(f => f.ConsecutiveMisses, entryIn.ConsecutiveMisses);
     }
 
+    public async Task<List<OhrbobFeed>> GetByIdsAsync(IEnumerable<string> ids)
+    {
+        var feedIds = ids.Distinct().ToList();
+        if (feedIds.Count == 0) return new List<OhrbobFeed>();
+
+        var filter = Builders<OhrbobFeed>.Filter.In(f => f.Id, feedIds);
+        return await Collection.Find(filter).ToListAsync();
+    }
+
     public async Task<List<OhrbobFeed>> GetAllAsync()
     {
         var filter = Builders<OhrbobFeed>.Filter.Empty;
