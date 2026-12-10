@@ -342,6 +342,21 @@ public class FeedUpdateServiceTests
         Assert.That(stored!.NextUpdateAt, Is.GreaterThanOrEqualTo(_time.UtcNow.AddDays(1)));
     }
 
+    [Test]
+    public async Task RefreshAsync_QuietFeedSilentForOverAYear_StaysOnWeeklyQuietMode()
+    {
+        // The only episodes are two years old, so the learning window sees nothing and the
+        // cadence is hourly. Quiet mode must still notice the silence and stay weekly instead
+        // of falling back to hourly polling forever.
+        var feed = await SeedFeedWithEpisodesAsync(new[] { _time.UtcNow.AddYears(-2) });
+        _reader.Result = ParseStoredEpisodes(feed);
+
+        await _service.RefreshAsync(feed.Id);
+
+        var stored = await _feedsService.GetAsync(feed.Id);
+        Assert.That(stored!.NextUpdateAt, Is.GreaterThanOrEqualTo(_time.UtcNow.AddDays(7)));
+    }
+
     private async Task<Feed> SeedDailyFeedAsync(int days)
     {
         var published = Enumerable.Range(0, days)

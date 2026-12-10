@@ -17,6 +17,12 @@ public static class FeedRefreshLearner
     /// <summary>Older history stops describing today's rhythm, so it is ignored.</summary>
     public const int HistoryDays = 365;
 
+    /// <summary>
+    /// Only the newest appearances describe today's rhythm; keeping a decade of history would
+    /// let a stale pattern outvote a rhythm change or a DST shift for far too long.
+    /// </summary>
+    public const int MaxRecentObservations = 10;
+
     /// <summary>How far apart first sighting and publication date may be and still be the same event.</summary>
     public static readonly TimeSpan ReliabilityTolerance = TimeSpan.FromHours(6);
 
@@ -59,6 +65,24 @@ public static class FeedRefreshLearner
     }
 
     /// <summary>
+    /// Newest appearance across all episodes, ignoring the learning horizon. Quiet-mode
+    /// decisions care how long a feed has been silent, so a feed that has been quiet for over
+    /// a year must still see its last episode instead of looking like it never published.
+    /// </summary>
+    public static DateTime? NewestAppearance(DateTime now, IEnumerable<FeedEpisodeObservation> observations)
+    {
+        now = NormalizeUtc(now);
+
+        return (observations ?? Enumerable.Empty<FeedEpisodeObservation>())
+            .Select(Resolve)
+            .Where(resolved => resolved != null)
+            .Select(resolved => resolved!)
+            .Where(resolved => resolved.AppearanceAt <= now)
+            .Select(resolved => (DateTime?)resolved.AppearanceAt)
+            .Max();
+    }
+
+    /// <summary>
     /// The moments to retry while waiting for an episode that should have appeared: five-minute
     /// attempts for the first half hour, then every thirty minutes up to the dense window, and
     /// hourly to the end of the retry window.
@@ -67,7 +91,7 @@ public static class FeedRefreshLearner
     {
         var offsets = new List<TimeSpan>
         {
-            TimeSpan.FromMinutes(5),
+            FirstRetryDelay,
             TimeSpan.FromMinutes(10),
             TimeSpan.FromMinutes(20),
             TimeSpan.FromMinutes(30)

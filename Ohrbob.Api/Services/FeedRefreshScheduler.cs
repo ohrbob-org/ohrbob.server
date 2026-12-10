@@ -47,6 +47,12 @@ public static class FeedRefreshScheduler
         now = NormalizeUtc(now);
         var resolved = FeedRefreshLearner.ResolveObservations(now, observations);
 
+        // Only the newest appearances describe today's rhythm: a rhythm change or a DST shift
+        // then wins within roughly a week or two instead of being outvoted by months of history.
+        resolved = resolved
+            .Skip(Math.Max(0, resolved.Count - FeedRefreshLearner.MaxRecentObservations))
+            .ToList();
+
         if (!string.IsNullOrWhiteSpace(updateFrequencyRrule))
         {
             var anchor = resolved.Count > 0 ? resolved[^1].AppearanceAt : (lastUpdated.HasValue ? NormalizeUtc(lastUpdated.Value) : now);

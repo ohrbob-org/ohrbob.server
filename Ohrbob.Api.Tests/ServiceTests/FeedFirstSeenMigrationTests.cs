@@ -90,8 +90,11 @@ public class FeedFirstSeenMigrationTests
         Assert.That(freshFeed!["ConsecutiveMisses"].ToInt32(), Is.EqualTo(0));
         Assert.That(missedFeed!["ConsecutiveMisses"].ToInt32(), Is.EqualTo(5));
 
-        // A second run must leave everything as the first run wrote it.
-        await migrator.MigrateAsync();
+        // A second run must leave everything as the first run wrote it. The versioned
+        // migrator skips an already-applied version, so re-run the migration directly to
+        // exercise its idempotency against the same database.
+        await new Migration_0_0_19_FeedFirstSeen().ApplyAsync(
+            _dbContext.GetDatabase()!, CancellationToken.None);
 
         var withPubdateAgain = await RawEpisodes.Find(new BsonDocument("_id", "with-pubdate")).FirstOrDefaultAsync();
         var alreadySeenAgain = await RawEpisodes.Find(new BsonDocument("_id", "already-seen")).FirstOrDefaultAsync();

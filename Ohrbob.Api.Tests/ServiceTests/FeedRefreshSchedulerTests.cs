@@ -207,7 +207,7 @@ public class FeedRefreshSchedulerTests
     [Test]
     public void Compute_ClampsSlotToFifteenMinutesBeforeEarliestPublishedTime()
     {
-        // First seen three hours before the claimed publication (within the 6h tolerance, so
+        // First seen two hours before the claimed publication (within the 6h tolerance, so
         // the appearance is used) — but polling must never start more than 15 minutes before
         // the earliest reliable publication time of day.
         var days = Enumerable.Range(0, 10).Select(i => Utc(2026, 10, 20, 5).AddDays(i)).ToArray();
@@ -220,6 +220,42 @@ public class FeedRefreshSchedulerTests
 
         Assert.That(plan.PublishTimeOfDay, Is.EqualTo(TimeSpan.FromHours(4) + TimeSpan.FromMinutes(45)));
         Assert.That(plan.NextUpdateAt, Is.EqualTo(Utc(2026, 10, 30, 4, 45).Add(Grace)));
+    }
+
+    [Test]
+    public void Compute_ShowThatSwitchesDailyToWeekly_FollowsTheNewRhythm()
+    {
+        // 40 daily releases, then 20 weekly releases. Only the newest appearances matter, so
+        // the schedule must follow the new weekly rhythm instead of the old daily one.
+        var weeklyLast = Utc(2026, 11, 2, 6);
+        var dailyStart = weeklyLast.AddDays(-19 * 7 - 40);
+        var daily = Enumerable.Range(0, 40).Select(i => dailyStart.AddDays(i));
+        var weekly = Enumerable.Range(0, 20).Select(i => weeklyLast.AddDays(-7 * (19 - i)));
+        var published = daily.Concat(weekly).ToArray();
+
+        var plan = Compute(published, lastUpdated: weeklyLast.AddHours(1));
+
+        Assert.That(plan.Cadence, Is.EqualTo(FeedRefreshCadence.Weekly));
+        Assert.That(plan.PublishTimeOfDay, Is.EqualTo(TimeSpan.FromHours(6)));
+        Assert.That(plan.NextUpdateAt, Is.EqualTo(weeklyLast.AddDays(7).Add(Grace)));
+    }
+
+    [Test]
+    public void Compute_DstStyleSlotShift_AdaptsToTheRecentSlot()
+    {
+        // 20 daily appearances at 05:00, then 12 at 04:00 as after a DST shift. The newest
+        // appearances dominate the learning, so the slot moves to 04:00.
+        var last = Utc(2026, 11, 4, 4);
+        var oldSlot = Enumerable.Range(0, 20)
+            .Select(i => last.AddDays(-31 + i).AddHours(1));
+        var newSlot = Enumerable.Range(0, 12)
+            .Select(i => last.AddDays(-11 + i));
+        var published = oldSlot.Concat(newSlot).ToArray();
+
+        var plan = Compute(published, lastUpdated: last.AddHours(1));
+
+        Assert.That(plan.Cadence, Is.EqualTo(FeedRefreshCadence.Daily));
+        Assert.That(plan.PublishTimeOfDay, Is.EqualTo(TimeSpan.FromHours(4)));
     }
 
     [Test]

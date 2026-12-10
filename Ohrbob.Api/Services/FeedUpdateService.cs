@@ -214,10 +214,8 @@ public class FeedUpdateService
         }
         else
         {
-            var newest = FeedRefreshLearner
-                .ResolveObservations(now, episodes.Select(e => new FeedEpisodeObservation(e.PublishedAt, e.FirstSeenAt)))
-                .Select(o => (DateTime?)o.AppearanceAt)
-                .LastOrDefault();
+            var newest = FeedRefreshLearner.NewestAppearance(
+                now, episodes.Select(e => new FeedEpisodeObservation(e.PublishedAt, e.FirstSeenAt)));
 
             var quiet = FeedRefreshLearner.QuietIntervalWithoutSlot(newest, now);
             if (quiet.HasValue && now + quiet.Value > next) next = now + quiet.Value;
