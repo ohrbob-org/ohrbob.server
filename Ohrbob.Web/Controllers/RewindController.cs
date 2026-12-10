@@ -35,7 +35,7 @@ public class RewindController : Controller
         var topProfile = stats.Profiles.FirstOrDefault();
         var accent = !string.IsNullOrEmpty(topProfile?.Color) && ProfileColors.IsValid(topProfile.Color)
             ? topProfile.Color
-            : ProfileColors.Palette[Math.Abs(accountId.GetHashCode()) % ProfileColors.Palette.Length];
+            : ProfileColors.Palette[(accountId.GetHashCode() & int.MaxValue) % ProfileColors.Palette.Length];
 
         var model = new RewindViewModel
         {
