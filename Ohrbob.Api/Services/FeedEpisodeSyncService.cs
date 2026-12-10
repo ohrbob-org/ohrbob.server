@@ -13,7 +13,8 @@ namespace Ohrbob.Api.Services;
 /// </summary>
 public static class FeedEpisodeSyncService
 {
-    public static async Task SyncAsync(EpisodesService episodesService, OhrbobFeed feed, IEnumerable<FeedItem> items)
+    public static async Task SyncAsync(
+        EpisodesService episodesService, OhrbobFeed feed, IEnumerable<FeedItem> items, DateTime now, bool isInitialHydration)
     {
         foreach (var item in items)
         {
@@ -38,26 +39,36 @@ public static class FeedEpisodeSyncService
                     PlainDescription = plainDescription,
                     ImageUrl = episodeImageUrl,
                     PublishedAt = item.PublishingDate,
+                    FirstSeenAt = isInitialHydration ? item.PublishingDate : now,
                     AudioUrl = audioUrl
                 };
                 await episodesService.CreateAsync(newEpisode);
             }
-            else if (existingEpisode.Title != (item.Title ?? string.Empty)
-                || existingEpisode.Description != description
-                || existingEpisode.PlainDescription != plainDescription
-                || existingEpisode.AudioUrl != audioUrl
-                || existingEpisode.ImageUrl != episodeImageUrl
-                || existingEpisode.PublishedAt != item.PublishingDate
-                || existingEpisode.FeedUrl != feed.Url)
+            else
             {
-                existingEpisode.Title = item.Title ?? string.Empty;
-                existingEpisode.Description = description;
-                existingEpisode.PlainDescription = plainDescription;
-                existingEpisode.AudioUrl = audioUrl;
-                existingEpisode.ImageUrl = episodeImageUrl;
-                existingEpisode.PublishedAt = item.PublishingDate;
-                existingEpisode.FeedUrl = feed.Url;
-                await episodesService.UpdateAsync(existingEpisode);
+                // Stored before observation tracking existed: approximate the first
+                // observation with the publication date.
+                var firstSeenAt = existingEpisode.FirstSeenAt ?? item.PublishingDate;
+
+                if (existingEpisode.Title != (item.Title ?? string.Empty)
+                    || existingEpisode.Description != description
+                    || existingEpisode.PlainDescription != plainDescription
+                    || existingEpisode.AudioUrl != audioUrl
+                    || existingEpisode.ImageUrl != episodeImageUrl
+                    || existingEpisode.PublishedAt != item.PublishingDate
+                    || existingEpisode.FeedUrl != feed.Url
+                    || existingEpisode.FirstSeenAt != firstSeenAt)
+                {
+                    existingEpisode.Title = item.Title ?? string.Empty;
+                    existingEpisode.Description = description;
+                    existingEpisode.PlainDescription = plainDescription;
+                    existingEpisode.AudioUrl = audioUrl;
+                    existingEpisode.ImageUrl = episodeImageUrl;
+                    existingEpisode.PublishedAt = item.PublishingDate;
+                    existingEpisode.FeedUrl = feed.Url;
+                    existingEpisode.FirstSeenAt = firstSeenAt;
+                    await episodesService.UpdateAsync(existingEpisode);
+                }
             }
         }
     }

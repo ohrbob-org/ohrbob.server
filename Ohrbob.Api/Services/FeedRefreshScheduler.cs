@@ -22,7 +22,7 @@ public sealed record FeedRefreshPlan(
 /// publish on a rhythm, so the schedule is deduced instead of polling every feed hourly:
 /// <list type="number">
 /// <item>the Podcasting 2.0 <c>podcast:updateFrequency rrule</c>, when the feed declares one;</item>
-/// <item>otherwise the publish dates — a time of day shared by more than three episodes
+/// <item>otherwise the observed appearances — a time of day shared by more than three episodes
 /// is treated as the publishing slot, and the gap between episodes as the cadence;</item>
 /// <item>otherwise the historic hourly fallback.</item>
 /// </list>
@@ -42,44 +42,60 @@ public static class FeedRefreshScheduler
         DateTime now,
         string? updateFrequencyRrule,
         DateTime? lastUpdated,
-        IEnumerable<DateTime?> publishedDates)
+        IEnumerable<FeedEpisodeObservation> observations)
     {
         now = NormalizeUtc(now);
-        var published = (publishedDates ?? Enumerable.Empty<DateTime?>())
-            .Where(d => d.HasValue)
-            .Select(d => NormalizeUtc(d!.Value))
-            .OrderBy(d => d)
+        var resolved = FeedRefreshLearner.ResolveObservations(now, observations);
+
+        // Only the newest appearances describe today's rhythm: a rhythm change or a DST shift
+        // then wins within roughly a week or two instead of being outvoted by months of history.
+        resolved = resolved
+            .Skip(Math.Max(0, resolved.Count - FeedRefreshLearner.MaxRecentObservations))
             .ToList();
 
         if (!string.IsNullOrWhiteSpace(updateFrequencyRrule))
         {
-            var anchor = published.Count > 0 ? published[^1] : (lastUpdated.HasValue ? NormalizeUtc(lastUpdated.Value) : now);
+            var anchor = resolved.Count > 0 ? resolved[^1].AppearanceAt : (lastUpdated.HasValue ? NormalizeUtc(lastUpdated.Value) : now);
             var fromRrule = TryComputeFromRrule(updateFrequencyRrule, anchor, now);
             if (fromRrule != null) return fromRrule;
         }
 
-        return ComputeFromPublishDates(published, lastUpdated, now);
+        return ComputeFromPublishDates(resolved, lastUpdated, now);
     }
 
-    private static FeedRefreshPlan ComputeFromPublishDates(List<DateTime> published, DateTime? lastUpdated, DateTime now)
+    private static FeedRefreshPlan ComputeFromPublishDates(
+        IReadOnlyList<ResolvedFeedObservation> resolved, DateTime? lastUpdated, DateTime now)
     {
         var fallback = HourlyPlan(now, lastUpdated);
 
-        if (published.Count < 4)
+        if (resolved.Count < 4)
             return fallback;
 
         // "Same time of publishing": the minute of day shared by the most episodes.
-        var slot = published
-            .GroupBy(d => (int)d.TimeOfDay.TotalMinutes)
+        var slot = resolved
+            .GroupBy(o => (int)o.AppearanceAt.TimeOfDay.TotalMinutes)
             .OrderByDescending(g => g.Count())
-            .ThenByDescending(g => g.Max())
+            .ThenByDescending(g => g.Max(o => o.AppearanceAt))
             .First();
 
         if (slot.Count() <= 3)
             return fallback;
 
-        var slotDates = slot.OrderBy(d => d).ToList();
-        var timeOfDay = TimeSpan.FromMinutes(slot.Key);
+        // The 20th percentile is the moment the episode is reliably there, while the
+        // clamp never schedules before the earliest claimed publication — minus a
+        // quarter hour of grace for feeds that publish slightly early.
+        var slotTimes = slot.Select(o => o.AppearanceAt.TimeOfDay).OrderBy(t => t).ToList();
+        var timeOfDay = slotTimes[(int)Math.Floor((slotTimes.Count - 1) * 0.2)];
+
+        var publishedSlots = slot.Where(o => o.PublishedAt.HasValue)
+            .Select(o => o.PublishedAt!.Value.TimeOfDay);
+        if (publishedSlots.Any())
+        {
+            var floor = publishedSlots.Min() - TimeSpan.FromMinutes(15);
+            if (timeOfDay < floor) timeOfDay = floor;
+        }
+
+        var slotDates = slot.Select(o => o.AppearanceAt).OrderBy(d => d).ToList();
         var gaps = slotDates
             .Zip(slotDates.Skip(1), (previous, next) => (next - previous).TotalDays)
             .OrderBy(days => days)

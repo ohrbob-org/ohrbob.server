@@ -117,7 +117,7 @@ public class FeedsController : ControllerBase
     [HttpPost("{id}/refresh")]
     public async Task<ActionResult<FeedRefreshResultDto>> Refresh(string id)
     {
-        var outcome = await _feedUpdateService.RefreshAsync(id);
+        var outcome = await _feedUpdateService.RefreshAsync(id, trigger: RefreshTrigger.Manual);
         if (outcome == null) return NotFound();
 
         if (!outcome.Success)

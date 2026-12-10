@@ -87,6 +87,7 @@ builder.Services.AddSingleton(apiConfig);
 
 builder.Services.Configure<MongoDbSettings>(builder.Configuration.GetSection("MongoDbData"));
 builder.Services.Configure<SubscriptionTiersOptions>(builder.Configuration.GetSection(SubscriptionTiersOptions.ConfigSection));
+builder.Services.Configure<FeedRefreshOptions>(builder.Configuration.GetSection(FeedRefreshOptions.ConfigSection));
 builder.Services.AddSingleton<MongoDbContext>();
 builder.Services.AddSingleton<AccountService>();
 builder.Services.AddSingleton<StationsService>();
@@ -114,6 +115,7 @@ builder.Services.AddSingleton<IMigration, Migration_0_0_15_PlainFeedTitles>();
 builder.Services.AddSingleton<IMigration, Migration_0_0_16_FeedRefreshSchedules>();
 builder.Services.AddSingleton<IMigration, Migration_0_0_17_OrangeFeedColours>();
 builder.Services.AddSingleton<IMigration, Migration_0_0_18_FeedMarkers>();
+builder.Services.AddSingleton<IMigration, Migration_0_0_19_FeedFirstSeen>();
 builder.Services.AddSingleton<DatabaseMigrator>();
 builder.Services.AddHostedService<FeedUpdateWorker>();
 

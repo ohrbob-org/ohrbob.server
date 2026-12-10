@@ -24,4 +24,10 @@ public class Feed : DbEntry
     /// or the publish dates of its episodes. <c>null</c> means "use the hourly fallback".
     /// </summary>
     public DateTime? NextUpdateAt { get; set; }
+
+    /// <summary>Set when a poll at an expected slot found nothing; cleared on the next new episode.</summary>
+    public DateTime? PendingSince { get; set; }
+
+    /// <summary>Consecutive expected slots that produced no new episode; drives quiet mode.</summary>
+    public int ConsecutiveMisses { get; set; }
 }
