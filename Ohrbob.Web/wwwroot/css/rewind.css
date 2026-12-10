@@ -367,13 +367,11 @@
 .rewind-nav:hover,
 .rewind-nav:focus-visible {
     background: color-mix(in srgb, var(--rw-accent) 20%, transparent);
-    transform: scale(1.06);
 }
 
 .rewind-nav:disabled {
     opacity: .3;
     cursor: default;
-    transform: none;
     background: transparent;
 }
 
