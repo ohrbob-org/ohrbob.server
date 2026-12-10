@@ -16,7 +16,6 @@
         var stage = root.querySelector('[data-rewind-stage]');
         var dots = [];
         var index = 0;
-        var shiftTimer = null;
 
         slides.forEach(function (slide, i) {
             slide.setAttribute('data-rewind-index', String(i));
@@ -57,20 +56,10 @@
             }
         }
 
-        function pulse() {
-            root.classList.add('is-shifting');
-            if (shiftTimer) clearTimeout(shiftTimer);
-            shiftTimer = setTimeout(function () {
-                root.classList.remove('is-shifting');
-                shiftTimer = null;
-            }, 700);
-        }
-
         function go(next) {
             var clamped = Math.max(0, Math.min(slides.length - 1, next));
             if (clamped === index) return;
             index = clamped;
-            pulse();
             syncState();
         }
 
@@ -132,7 +121,6 @@
         root._rewindReady = true;
         root._rewindCleanup = function () {
             document.removeEventListener('keydown', onKeyDown);
-            if (shiftTimer) clearTimeout(shiftTimer);
         };
 
         syncState();
