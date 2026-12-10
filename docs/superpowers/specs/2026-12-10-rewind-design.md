@@ -286,8 +286,12 @@ never interrupts playback.
   fetches the account through `AccountApiService` (name + `CreatedAt`) and the stats
   through a new `RewindApiService` calling the endpoint above.
 - View model carries: account name, period bounds and year number, current stats,
-  optional previous stats, profile list, top profile (if any), and an accent color
-  resolved through `ProfileColors.Resolve` (fallback to the theme accent).
+  optional previous stats, profile list, top profile (if any), and the accent color.
+- The accent is the **active profile's stored `Profile.Color`** — the portrait's
+  top-left pixel rotated by the profile's hue shift, computed and persisted by the
+  existing profile hue picker. The controller mirrors the profile switcher's active
+  profile resolution (cookie, then account's last used profile, then first profile)
+  and falls back to `ProfileColors.Resolve` only when no color is stored.
 - `Views/Rewind/Index.cshtml` + `wwwroot/js/rewind.js` +
   `wwwroot/css/rewind.css` (CSS linked from `_Layout`, JS via the `Scripts` section).
 
@@ -320,10 +324,10 @@ they play, and a button back to Listen. No stat slides are shown.
 - Controls: previous/next buttons, dot indicators, Left/Right arrow keys, swipe,
   and tapping the left/right half of the slide area. Buttons use
   `<button type="button">` (never `href="#"`).
-- Background: layered abstract geometry (large translucent circles/rings, rotating
-  outlined polygons, vertical bars) rendered with CSS/SVG behind the slides. Layers
-  drift at different speeds and directions as slides change. Only `transform` and
-  `opacity` animate.
+- Background: layered abstract geometry (translucent squares, rotating outlined
+  polygons, vertical bars) rendered with CSS behind the slides. Layers oscillate in
+  place and never snap back at the end of a cycle. Only `transform` and `opacity`
+  animate. The Rewind UI is angular: no rounded borders.
 - `prefers-reduced-motion: reduce` disables background drift and uses instant or
   fade-only slide changes.
 - `aria-live="polite"` announces the active slide; controls have labels; the
