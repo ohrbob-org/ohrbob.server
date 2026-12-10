@@ -34,6 +34,14 @@
     }
 
     string DeltaClass(int now, int before) => now >= before ? "is-up" : "is-down";
+
+    // The top profile earns its "ear size" from the share of the account's listening.
+    var topShare = top != null && current.ListenMinutes > 0
+        ? Math.Clamp((double)top.ListenMinutes / current.ListenMinutes, 0, 1)
+        : 0;
+    var earBars = (int)Math.Round(topShare * 5);
+    var earSize = earBars >= 5 ? "XXL" : earBars >= 4 ? "XL" : earBars >= 3 ? "L" : earBars >= 2 ? "M" : "S";
+    var topSharePercent = (int)Math.Round(topShare * 100);
 }
 
 <div class="rewind" data-rewind data-rewind-count="@(Model.IsEmpty ? 1 : 7)"
@@ -101,6 +109,18 @@
                             <h2 class="rewind-profile-name">@top.Name</h2>
                             <p class="rewind-number rewind-number--small">@Number(top.ListenMinutes)<span class="rewind-unit">minutes</span></p>
                             <p class="rewind-lede">let their ears do the most listening in this account.</p>
+                            <div class="rewind-ear">
+                                <span class="rewind-ear__label">ear size</span>
+                                <span class="rewind-ear__size">@earSize</span>
+                                <span class="rewind-ear__meter" role="img"
+                                      aria-label="Ear size @earSize, @topSharePercent percent of this account's listening">
+                                    @for (var i = 0; i < 5; i++)
+                                    {
+                                        <span class="rewind-ear__bar @(i < earBars ? "is-on" : "")"></span>
+                                    }
+                                </span>
+                            </div>
+                            <p class="rewind-lede rewind-lede--small">@topSharePercent% of this account's listening.</p>
                         </div>
                     </div>
                 </section>

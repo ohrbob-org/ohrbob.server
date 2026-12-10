@@ -286,6 +286,56 @@
     text-transform: lowercase;
 }
 
+.rewind-ear {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.rewind-ear__label {
+    padding-bottom: 3px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--rw-muted);
+}
+
+.rewind-ear__size {
+    font-family: var(--metro-display);
+    font-size: clamp(24px, 3vw, 34px);
+    line-height: .9;
+    letter-spacing: -.02em;
+}
+
+.rewind-ear__meter {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 34px;
+    padding-bottom: 1px;
+}
+
+.rewind-ear__bar {
+    width: 12px;
+    background: color-mix(in srgb, var(--rw-ink) 14%, transparent);
+}
+
+.rewind-ear__bar:nth-child(1) { height: 8px; }
+.rewind-ear__bar:nth-child(2) { height: 14px; }
+.rewind-ear__bar:nth-child(3) { height: 20px; }
+.rewind-ear__bar:nth-child(4) { height: 26px; }
+.rewind-ear__bar:nth-child(5) { height: 32px; }
+
+.rewind-ear__bar.is-on {
+    background: var(--rw-accent);
+}
+
+.rewind-lede--small {
+    font-size: 14px;
+}
+
 /* Comparison grid */
 .rewind-compare-grid {
     display: grid;
