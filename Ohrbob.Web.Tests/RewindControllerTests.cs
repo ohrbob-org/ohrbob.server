@@ -1,0 +1,118 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using Moq;
+using Ohrbob.Server.Shared.Data;
+using Ohrbob.Server.Shared.Requests;
+using Ohrbob.Web;
+using Ohrbob.Web.Configuration;
+using Ohrbob.Web.Controllers;
+using Ohrbob.Web.Models;
+using Ohrbob.Web.Services;
+
+namespace Ohrbob.Web.Tests;
+
+public class RewindControllerTests
+{
+    private const string TestAccountId = "test-account-id";
+
+    private Mock<AccountApiService> _accounts = null!;
+    private Mock<RewindApiService> _rewind = null!;
+    private RewindController _controller = null!;
+
+    [SetUp]
+    public void Setup()
+    {
+        var logger = new Mock<Microsoft.Extensions.Logging.ILogger<OhrbobApiService>>();
+        var options = Microsoft.Extensions.Options.Options.Create(new OhrbobApiOptions
+        {
+            BaseUrl = "https://test.api/",
+            ApiKey = "test-api-key"
+        });
+        var clientFactory = new Mock<IHttpClientFactory>();
+
+        _accounts = new Mock<AccountApiService>(logger.Object, options, clientFactory.Object);
+        _rewind = new Mock<RewindApiService>(logger.Object, options, clientFactory.Object);
+
+        _controller = new RewindController(_accounts.Object, _rewind.Object);
+        _controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                {
+                    new Claim(Consts.OhrbobAccountIdClaim, TestAccountId)
+                }, "TestAuth"))
+            }
+        };
+    }
+
+    [Test]
+    public async Task Index_WithoutAccountClaim_ReturnsForbid()
+    {
+        _controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
+
+        var result = await _controller.Index();
+
+        Assert.That(result, Is.InstanceOf<ForbidResult>());
+    }
+
+    [Test]
+    public async Task Index_WhenAccountIsMissing_ReturnsNotFound()
+    {
+        _accounts.Setup(a => a.GetAccountAsync(TestAccountId)).ReturnsAsync((Account?)null);
+
+        var result = await _controller.Index();
+
+        Assert.That(result, Is.InstanceOf<NotFoundResult>());
+    }
+
+    [Test]
+    public async Task Index_WhenStatsAreMissing_ReturnsNotFound()
+    {
+        _accounts.Setup(a => a.GetAccountAsync(TestAccountId)).ReturnsAsync(new Account { Id = TestAccountId });
+        _rewind.Setup(r => r.GetRewindAsync(TestAccountId)).ReturnsAsync((RewindDto?)null);
+
+        var result = await _controller.Index();
+
+        Assert.That(result, Is.InstanceOf<NotFoundResult>());
+    }
+
+    [Test]
+    public async Task Index_MapsStatsAndTopProfileAccent()
+    {
+        _accounts.Setup(a => a.GetAccountAsync(TestAccountId))
+            .ReturnsAsync(new Account { Id = TestAccountId, Name = "Listener" });
+        _rewind.Setup(r => r.GetRewindAsync(TestAccountId)).ReturnsAsync(new RewindDto
+        {
+            Current = new RewindStatsDto { ListenMinutes = 42, EpisodeCount = 3 },
+            Profiles = new List<RewindProfileStatDto>
+            {
+                new()
+                {
+                    ProfileId = "p1",
+                    Name = "Alice",
+                    ListenMinutes = 40,
+                    Color = "#3b82f6",
+                    Portrait = "arctic_fox_00001_.webp",
+                    HueOffset = 12
+                },
+                new() { ProfileId = "p2", Name = "Bob", ListenMinutes = 2 }
+            }
+        });
+
+        var result = await _controller.Index();
+
+        var model = (result as ViewResult)?.Model as RewindViewModel;
+        Assert.That(model, Is.Not.Null);
+        Assert.That(model!.AccountName, Is.EqualTo("Listener"));
+        Assert.That(model.Stats.Current.ListenMinutes, Is.EqualTo(42));
+        Assert.That(model.TopProfile!.Name, Is.EqualTo("Alice"));
+        Assert.That(model.AccentColor, Is.EqualTo("#3b82f6"));
+        Assert.That(model.IsEmpty, Is.False);
+    }
+
+    [TearDown]
+    public void TearDown() => _controller?.Dispose();
+}
