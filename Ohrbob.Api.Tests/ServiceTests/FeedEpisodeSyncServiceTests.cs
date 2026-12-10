@@ -9,6 +9,8 @@ namespace Ohrbob.Api.Tests.ServiceTests;
 
 public class FeedEpisodeSyncServiceTests
 {
+    private static readonly DateTime Now = new(2026, 11, 4, 12, 0, 0, DateTimeKind.Utc);
+
     private ApiTestApp<Program> _app = null!;
     private EpisodesService _episodesService = null!;
     private FeedsService _feedsService = null!;
@@ -36,6 +38,56 @@ public class FeedEpisodeSyncServiceTests
         _app?.Dispose();
     }
 
+    private async Task<OhrbobFeed> CreateFeedAsync()
+    {
+        var feed = new OhrbobFeed { Url = $"https://example.com/{Guid.NewGuid()}.xml", Title = "Feed" };
+        await _feedsService.CreateAsync(feed);
+        return feed;
+    }
+
+    [Test]
+    public async Task SyncAsync_NewEpisodeDuringNormalPoll_RecordsFirstSeenAsNow()
+    {
+        var feed = await CreateFeedAsync();
+        var item = new FeedItem { Id = "ep-1", Title = "One", PublishingDate = Now.AddDays(-1) };
+
+        await FeedEpisodeSyncService.SyncAsync(_episodesService, feed, new[] { item }, Now, isInitialHydration: false);
+
+        var stored = await _episodesService.FindByGuidAndFeedIdAsync("ep-1", feed.Id);
+        Assert.That(stored!.FirstSeenAt, Is.EqualTo(Now));
+    }
+
+    [Test]
+    public async Task SyncAsync_InitialHydration_SeedsFirstSeenFromPublishedAt()
+    {
+        var feed = await CreateFeedAsync();
+        var published = Now.AddDays(-3);
+        var item = new FeedItem { Id = "ep-1", Title = "One", PublishingDate = published };
+
+        await FeedEpisodeSyncService.SyncAsync(_episodesService, feed, new[] { item }, Now, isInitialHydration: true);
+
+        var stored = await _episodesService.FindByGuidAndFeedIdAsync("ep-1", feed.Id);
+        Assert.That(stored!.FirstSeenAt, Is.EqualTo(published));
+    }
+
+    [Test]
+    public async Task SyncAsync_ReseenItemWithMissingFirstSeen_BackfillsFromPublishedAt()
+    {
+        var feed = await CreateFeedAsync();
+        // An episode stored before observation tracking existed: no FirstSeenAt, no PublishedAt.
+        await _episodesService.CreateAsync(new Episode
+        {
+            Guid = "ep-1", FeedId = feed.Id, FeedUrl = feed.Url, Title = "One"
+        });
+
+        var published = Now.AddDays(-2);
+        var item = new FeedItem { Id = "ep-1", Title = "One", PublishingDate = published };
+        await FeedEpisodeSyncService.SyncAsync(_episodesService, feed, new[] { item }, Now, false);
+
+        var stored = await _episodesService.FindByGuidAndFeedIdAsync("ep-1", feed.Id);
+        Assert.That(stored!.FirstSeenAt, Is.EqualTo(published));
+    }
+
     [Test]
     public async Task Sync_RetainsHistoric_AddsNew_RefreshesChanged()
     {
@@ -61,7 +113,7 @@ public class FeedEpisodeSyncServiceTests
             new FeedItem { Id = "ep-2", Link = "https://example.com/ep2.mp3", Title = "Brand New", Description = "Desc", PublishingDate = DateTime.UtcNow },
         };
 
-        await FeedEpisodeSyncService.SyncAsync(_episodesService, feed, items);
+        await FeedEpisodeSyncService.SyncAsync(_episodesService, feed, items, Now, isInitialHydration: false);
 
         var historic = await _episodesService.FindByGuidAndFeedIdAsync("historic-1", feed.Id);
         Assert.That(historic, Is.Not.Null, "Episodes that vanished from the feed must stay in the playlist");
@@ -95,7 +147,7 @@ public class FeedEpisodeSyncServiceTests
             },
         };
 
-        await FeedEpisodeSyncService.SyncAsync(_episodesService, feed, items);
+        await FeedEpisodeSyncService.SyncAsync(_episodesService, feed, items, Now, isInitialHydration: false);
 
         var episode = await _episodesService.FindByGuidAndFeedIdAsync("ep-entity", feed.Id);
         Assert.That(episode, Is.Not.Null);

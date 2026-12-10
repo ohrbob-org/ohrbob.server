@@ -73,7 +73,9 @@ public class FeedUpdateService
 
             // Append-only episode sync: historic episodes are retained, new items are added,
             // re-seen items get refreshed metadata.
-            await FeedEpisodeSyncService.SyncAsync(_episodesService, feed, parsed.Items);
+            var episodeCountBefore = await _episodesService.CountByFeedIdAsync(feed.Id);
+            await FeedEpisodeSyncService.SyncAsync(
+                _episodesService, feed, parsed.Items, now, isInitialHydration: episodeCountBefore == 0);
 
             var episodes = await _episodesService.FindByFeedIdAsync(feed.Id);
             var plan = FeedRefreshScheduler.Compute(
