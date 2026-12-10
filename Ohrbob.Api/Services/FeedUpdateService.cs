@@ -145,6 +145,13 @@ public class FeedUpdateService
                     feed.NextUpdateAt = ApplyQuietMode(plan, episodes, now, feed.ConsecutiveMisses);
                 }
             }
+            else if (wasRetry && now > feed.PendingSince!.Value + _retryWindow)
+            {
+                // Catch-up after downtime: the retry window already closed before this
+                // poll ran, so it is not a miss and must not be punished.
+                feed.PendingSince = null;
+                feed.NextUpdateAt = ApplyQuietMode(plan, episodes, now, feed.ConsecutiveMisses);
+            }
             else if (wasRetry || (plan.Cadence != FeedRefreshCadence.Hourly && nearSlot))
             {
                 // An expected release did not show up: retry densely for a while, then

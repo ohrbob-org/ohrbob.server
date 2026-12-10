@@ -275,10 +275,10 @@ public class FeedUpdateServiceTests
     }
 
     [Test]
-    public async Task RefreshAsync_LearnedSlot_StopsAtMostDaily_AfterThreeMisses()
+    public async Task RefreshAsync_WeeklyLearnedSlot_DoesNotShortenCadenceAtThreeMisses()
     {
-        // An exhausted retry window on a learned weekly schedule: the next poll is at
-        // least a day out, never the (weeks away) normal slot while backing off.
+        // The step-down floor is one day, but a healthy weekly slot is already slower than
+        // that: reaching three misses must leave the normal next weekly slot untouched.
         var feed = await SeedWeeklyFeedAsync();
         feed.ConsecutiveMisses = 2;
         feed.PendingSince = _time.UtcNow.AddHours(-2);
@@ -291,7 +291,42 @@ public class FeedUpdateServiceTests
         var stored = await _feedsService.GetAsync(feed.Id);
         Assert.That(stored!.PendingSince, Is.Null);
         Assert.That(stored.ConsecutiveMisses, Is.EqualTo(3));
-        Assert.That(stored.NextUpdateAt, Is.GreaterThanOrEqualTo(_time.UtcNow.AddDays(1)));
+        Assert.That(stored.NextUpdateAt, Is.EqualTo(_time.UtcNow.Date.AddDays(7).AddHours(6).AddMinutes(1)));
+    }
+
+    [Test]
+    public async Task RefreshAsync_ScheduledCatchUpWithExpiredWindow_DoesNotCountAMiss()
+    {
+        var feed = await SeedDailyFeedAsync(days: 20);
+        feed.PendingSince = _time.UtcNow.AddHours(-3);
+        feed.NextUpdateAt = _time.UtcNow.AddHours(-2);
+        feed.ConsecutiveMisses = 2;
+        await _feedsService.UpdateAsync(feed);
+        _reader.Result = ParseStoredEpisodes(feed);
+
+        await _service.RefreshAsync(feed.Id);
+
+        var stored = await _feedsService.GetAsync(feed.Id);
+        Assert.That(stored!.PendingSince, Is.Null);
+        Assert.That(stored.ConsecutiveMisses, Is.EqualTo(2));
+        Assert.That(stored.NextUpdateAt, Is.EqualTo(_time.UtcNow.Date.AddDays(1).AddHours(5).AddMinutes(1)));
+    }
+
+    [Test]
+    public async Task RefreshAsync_ManualRefreshWithExpiredWindow_ClearsPendingWithoutCountingAMiss()
+    {
+        var feed = await SeedDailyFeedAsync(days: 20);
+        feed.PendingSince = _time.UtcNow.AddHours(-3);
+        feed.NextUpdateAt = _time.UtcNow.AddHours(-2);
+        feed.ConsecutiveMisses = 1;
+        await _feedsService.UpdateAsync(feed);
+        _reader.Result = ParseStoredEpisodes(feed);
+
+        await _service.RefreshAsync(feed.Id, trigger: RefreshTrigger.Manual);
+
+        var stored = await _feedsService.GetAsync(feed.Id);
+        Assert.That(stored!.PendingSince, Is.Null);
+        Assert.That(stored.ConsecutiveMisses, Is.EqualTo(1));
     }
 
     [Test]
