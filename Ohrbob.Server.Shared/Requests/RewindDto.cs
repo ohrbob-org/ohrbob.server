@@ -23,6 +23,8 @@ public class RewindStatsDto
     public int EpisodeCount { get; set; }
     public int FeedCount { get; set; }
     public int StationCount { get; set; }
+    public int OwnedStationCount { get; set; }
+    public int FollowedStationCount { get; set; }
 }
 
 public class RewindProfileStatDto

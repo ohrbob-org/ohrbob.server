@@ -26,7 +26,8 @@ public class RewindServiceTests
         _dbContext.GetDatabase()!.RunCommand(new JsonCommand<BsonDocument>("{ dropDatabase: 1 }"));
         _stats = new ListeningStatsService(_dbContext, NullLogger<ListeningStatsService>.Instance);
         var profiles = new ProfilesService(_dbContext, NullLogger<MongoDbService<Profile>>.Instance);
-        _service = new RewindService(_stats, profiles);
+        var stations = new StationsService(_dbContext, NullLogger<MongoDbService<Station>>.Instance);
+        _service = new RewindService(_stats, profiles, stations);
         _days = _dbContext.GetCollection<ListeningDay>("ListeningDayCollection");
     }
 
@@ -92,6 +93,11 @@ public class RewindServiceTests
             new Profile { Id = "p1", AccountId = "account-1", Name = "Alice" },
             new Profile { Id = "p2", AccountId = "account-1", Name = "Bob" }
         });
+        await _dbContext.GetCollection<Station>("StationCollection").InsertManyAsync(new[]
+        {
+            new Station { Id = "s1", AccountId = "account-1", Name = "Mine" },
+            new Station { Id = "s3", AccountId = "account-2", Name = "Theirs" }
+        });
 
         // Earliest day anchors stats coverage at the previous window start.
         await _days.InsertOneAsync(Day("account-1", "p1", Utc(2025, 1, 1), 600,
@@ -116,12 +122,62 @@ public class RewindServiceTests
         Assert.That(rewind.Current.EpisodeCount, Is.EqualTo(2), "59 seconds is below the threshold");
         Assert.That(rewind.Current.FeedCount, Is.EqualTo(2));
         Assert.That(rewind.Current.StationCount, Is.EqualTo(2));
+        Assert.That(rewind.Current.OwnedStationCount, Is.EqualTo(1));
+        Assert.That(rewind.Current.FollowedStationCount, Is.EqualTo(1));
         Assert.That(rewind.Profiles.Select(p => p.ProfileId), Is.EqualTo(new[] { "p2", "p1" }));
         Assert.That(rewind.Profiles[0].ListenMinutes, Is.EqualTo(60));
         Assert.That(rewind.Profiles[1].ListenMinutes, Is.EqualTo(1));
         Assert.That(rewind.HasComparison, Is.True);
         Assert.That(rewind.Previous!.ListenMinutes, Is.EqualTo(10));
         Assert.That(rewind.Previous.EpisodeCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task GetForAccount_SeparatesOwnedAndFollowedStations()
+    {
+        var created = Utc(2026, 11, 1);
+        var now = Utc(2026, 12, 10);
+        var account = new Account { Id = "account-1", Name = "Listener", CreatedAt = created };
+        await _dbContext.GetCollection<Profile>("ProfileCollection").InsertOneAsync(
+            new Profile { Id = "p1", AccountId = "account-1", Name = "Alice" });
+        await _dbContext.GetCollection<Station>("StationCollection").InsertManyAsync(new[]
+        {
+            new Station { Id = "owned", AccountId = "account-1", Name = "Mine" },
+            new Station { Id = "followed", AccountId = "account-2", Name = "Theirs" }
+        });
+
+        await _days.InsertOneAsync(Day("account-1", "p1", Utc(2026, 12, 1), 600,
+            new() { ["e1"] = 300, ["e2"] = 300 },
+            new() { ["e1"] = "f1", ["e2"] = "f2" },
+            new() { ["e1"] = "owned", ["e2"] = "followed" }));
+
+        var rewind = await _service.GetForAccountAsync(account, now);
+
+        Assert.That(rewind.Current.StationCount, Is.EqualTo(2));
+        Assert.That(rewind.Current.OwnedStationCount, Is.EqualTo(1));
+        Assert.That(rewind.Current.FollowedStationCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task GetForAccount_AllStationsFollowed()
+    {
+        var created = Utc(2026, 11, 1);
+        var now = Utc(2026, 12, 10);
+        var account = new Account { Id = "account-1", Name = "Listener", CreatedAt = created };
+        await _dbContext.GetCollection<Profile>("ProfileCollection").InsertOneAsync(
+            new Profile { Id = "p1", AccountId = "account-1", Name = "Alice" });
+        await _dbContext.GetCollection<Station>("StationCollection").InsertOneAsync(
+            new Station { Id = "followed", AccountId = "account-2", Name = "Theirs" });
+
+        await _days.InsertOneAsync(Day("account-1", "p1", Utc(2026, 12, 1), 600,
+            new() { ["e1"] = 600 },
+            new() { ["e1"] = "f1" },
+            new() { ["e1"] = "followed" }));
+
+        var rewind = await _service.GetForAccountAsync(account, now);
+
+        Assert.That(rewind.Current.OwnedStationCount, Is.Zero);
+        Assert.That(rewind.Current.FollowedStationCount, Is.EqualTo(1));
     }
 
     [Test]

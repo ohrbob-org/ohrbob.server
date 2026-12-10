@@ -22,6 +22,7 @@
     var yearLabel = stats.YearNumber == 1 ? "your first year" : $"year {stats.YearNumber}";
 
     string Number(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
+    string Unit(int value, string single, string plural) => value == 1 ? single : plural;
 
     string CompareLine(int now, int before)
     {
@@ -42,6 +43,21 @@
     var earBars = (int)Math.Round(topShare * 5);
     var earSize = earBars >= 5 ? "XXL" : earBars >= 4 ? "XL" : earBars >= 3 ? "L" : earBars >= 2 ? "M" : "S";
     var topSharePercent = (int)Math.Round(topShare * 100);
+
+    var stationHeading = current.StationCount == 0
+        ? "you listened to"
+        : current.FollowedStationCount == 0
+            ? "you built"
+            : current.OwnedStationCount == 0
+                ? "you followed"
+                : "you listened to";
+    var stationLede = current.StationCount == 0
+        ? "Your own stations, and the ones you followed."
+        : current.FollowedStationCount == 0
+            ? "All your own stations."
+            : current.OwnedStationCount == 0
+                ? "Stations made by other people that you tuned into."
+                : "Your own stations, and the ones you followed.";
 }
 
 <div class="rewind" data-rewind data-rewind-count="@(Model.IsEmpty ? 1 : 7)"
@@ -88,7 +104,7 @@
 
             <section class="rewind-slide rewind-slide--stat" data-rewind-slide data-title="minutes listened" aria-hidden="true">
                 <p class="rewind-kicker">time well spent</p>
-                <p class="rewind-number">@Number(current.ListenMinutes)<span class="rewind-unit">minutes</span></p>
+                <p class="rewind-number">@Number(current.ListenMinutes)<span class="rewind-unit">@Unit(current.ListenMinutes, "minute", "minutes")</span></p>
                 <h2 class="rewind-heading">in total</h2>
                 <p class="rewind-lede">@(current.ListenMinutes >= 60 ? $"That is about {Number(current.ListenMinutes / 60)} hours of stories, ideas and voices." : "A good start. Every minute counts.")</p>
                 @if (!string.IsNullOrEmpty(CompareLine(current.ListenMinutes, previous?.ListenMinutes ?? 0)))
@@ -107,7 +123,7 @@
                         </span>
                         <div>
                             <h2 class="rewind-profile-name">@top.Name</h2>
-                            <p class="rewind-number rewind-number--small">@Number(top.ListenMinutes)<span class="rewind-unit">minutes</span></p>
+                            <p class="rewind-number rewind-number--small">@Number(top.ListenMinutes)<span class="rewind-unit">@Unit(top.ListenMinutes, "minute", "minutes")</span></p>
                             <p class="rewind-lede">listened the most in your account.</p>
                             <div class="rewind-ear">
                                 <span class="rewind-ear__label">ear size</span>
@@ -128,7 +144,7 @@
 
             <section class="rewind-slide rewind-slide--stat" data-rewind-slide data-title="feeds" aria-hidden="true">
                 <p class="rewind-kicker"><i class="bi bi-rss" aria-hidden="true"></i> the shows</p>
-                <p class="rewind-number">@Number(current.FeedCount)<span class="rewind-unit">shows</span></p>
+                <p class="rewind-number">@Number(current.FeedCount)<span class="rewind-unit">@Unit(current.FeedCount, "show", "shows")</span></p>
                 <h2 class="rewind-heading">you kept up with</h2>
                 <p class="rewind-lede">Every show is a different world you visited.</p>
                 @if (!string.IsNullOrEmpty(CompareLine(current.FeedCount, previous?.FeedCount ?? 0)))
@@ -139,7 +155,7 @@
 
             <section class="rewind-slide rewind-slide--stat" data-rewind-slide data-title="episodes" aria-hidden="true">
                 <p class="rewind-kicker"><i class="bi bi-collection-play" aria-hidden="true"></i> the stories</p>
-                <p class="rewind-number">@Number(current.EpisodeCount)<span class="rewind-unit">episodes</span></p>
+                <p class="rewind-number">@Number(current.EpisodeCount)<span class="rewind-unit">@Unit(current.EpisodeCount, "episode", "episodes")</span></p>
                 <h2 class="rewind-heading">you spent time with</h2>
                 <p class="rewind-lede">Every episode you played for at least a minute counts.</p>
                 @if (!string.IsNullOrEmpty(CompareLine(current.EpisodeCount, previous?.EpisodeCount ?? 0)))
@@ -150,9 +166,9 @@
 
             <section class="rewind-slide rewind-slide--stat" data-rewind-slide data-title="stations" aria-hidden="true">
                 <p class="rewind-kicker"><i class="bi bi-broadcast" aria-hidden="true"></i> the places</p>
-                <p class="rewind-number">@Number(current.StationCount)<span class="rewind-unit">stations</span></p>
-                <h2 class="rewind-heading">you listened to</h2>
-                <p class="rewind-lede">Your own stations, and the ones you tuned into.</p>
+                <p class="rewind-number">@Number(current.StationCount)<span class="rewind-unit">@Unit(current.StationCount, "station", "stations")</span></p>
+                <h2 class="rewind-heading">@stationHeading</h2>
+                <p class="rewind-lede">@stationLede</p>
                 @if (!string.IsNullOrEmpty(CompareLine(current.StationCount, previous?.StationCount ?? 0)))
                 {
                     <p class="rewind-compare @DeltaClass(current.StationCount, previous?.StationCount ?? 0)">@CompareLine(current.StationCount, previous!.StationCount)</p>

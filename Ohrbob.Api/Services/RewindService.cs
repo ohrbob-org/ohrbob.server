@@ -13,11 +13,13 @@ public class RewindService
 
     private readonly ListeningStatsService _stats;
     private readonly ProfilesService _profiles;
+    private readonly StationsService _stations;
 
-    public RewindService(ListeningStatsService stats, ProfilesService profiles)
+    public RewindService(ListeningStatsService stats, ProfilesService profiles, StationsService stations)
     {
         _stats = stats;
         _profiles = profiles;
+        _stations = stations;
     }
 
     public async Task<RewindDto> GetForAccountAsync(Account account, DateTime now)
@@ -29,6 +31,7 @@ public class RewindService
 
         var currentDays = await _stats.GetForAccountAsync(account.Id, current.Start, current.End);
         var currentAggregate = Aggregate(currentDays);
+        await ApplyStationOwnershipAsync(currentAggregate, account.Id);
 
         var dto = new RewindDto
         {
@@ -48,7 +51,9 @@ public class RewindService
             {
                 var previousDays = await _stats.GetForAccountAsync(
                     account.Id, previousPeriod.Start, previousPeriod.End);
-                dto.Previous = Aggregate(previousDays).Stats;
+                var previousAggregate = Aggregate(previousDays);
+                await ApplyStationOwnershipAsync(previousAggregate, account.Id);
+                dto.Previous = previousAggregate.Stats;
                 dto.HasComparison = true;
             }
         }
@@ -145,6 +150,11 @@ public class RewindService
             }
         }
 
+        result.StationIds = countedEpisodes
+            .Select(id => episodeStations.GetValueOrDefault(id))
+            .Where(id => !string.IsNullOrEmpty(id))
+            .ToHashSet();
+
         result.Stats = new RewindStatsDto
         {
             ListenMinutes = (int)(result.TotalSeconds / 60),
@@ -154,14 +164,25 @@ public class RewindService
                 .Where(id => !string.IsNullOrEmpty(id))
                 .Distinct()
                 .Count(),
-            StationCount = countedEpisodes
-                .Select(id => episodeStations.GetValueOrDefault(id))
-                .Where(id => !string.IsNullOrEmpty(id))
-                .Distinct()
-                .Count()
+            StationCount = result.StationIds.Count
         };
 
         return result;
+    }
+
+    private async Task ApplyStationOwnershipAsync(AggregateResult aggregate, string accountId)
+    {
+        if (aggregate.StationIds.Count == 0)
+        {
+            aggregate.Stats.OwnedStationCount = 0;
+            aggregate.Stats.FollowedStationCount = 0;
+            return;
+        }
+
+        var stations = await _stations.GetByIdsAsync(aggregate.StationIds);
+        var owned = stations.Count(s => s.AccountId == accountId);
+        aggregate.Stats.OwnedStationCount = owned;
+        aggregate.Stats.FollowedStationCount = Math.Max(0, aggregate.StationIds.Count - owned);
     }
 
     private static DateTime AsUtc(DateTime value) => value.Kind switch
@@ -175,6 +196,7 @@ public class RewindService
     {
         public long TotalSeconds { get; set; }
         public Dictionary<string, long> ProfileSeconds { get; } = new();
+        public HashSet<string> StationIds { get; set; } = new();
         public RewindStatsDto Stats { get; set; } = new();
     }
 }
