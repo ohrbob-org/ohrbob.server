@@ -214,6 +214,7 @@ public class RewindDto
     public RewindStatsDto Current { get; set; }
     public RewindStatsDto? Previous { get; set; }  // same elapsed window, previous year
     public List<RewindProfileStatDto> Profiles { get; set; } // current period, > 0 only
+    public RewindPodcastStatDto? FavoritePodcast { get; set; }
 }
 
 public class RewindStatsDto
@@ -305,10 +306,13 @@ never interrupts playback.
    "+X% vs same point last year" line.
 3. **Top profile** — portrait, profile name, its minutes. Hidden/skipped when no
    profile has listening time.
-4. **Feeds** — count of distinct feeds.
-5. **Episodes** — count of distinct episodes.
-6. **Stations** — count of distinct stations.
-7. **Comparison / summary** — current vs same point last year for minutes, feeds,
+4. **Podcasts** — count of distinct feeds.
+5. **Favorite podcast** — the feed with the most listening time across all
+   profiles in the account, with its artwork, title and minutes.
+6. **Episodes** — count of distinct episodes.
+7. **Stations** — count of distinct stations, with wording tailored to whether
+   the account built them, followed them, or both.
+8. **Comparison / summary** — current vs same point last year for minutes, feeds,
    episodes, stations. If there is no previous data: "This is your first year —
    nothing to compare yet."
 

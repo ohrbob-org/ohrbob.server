@@ -14,12 +14,18 @@ public class RewindService
     private readonly ListeningStatsService _stats;
     private readonly ProfilesService _profiles;
     private readonly StationsService _stations;
+    private readonly FeedsService _feeds;
 
-    public RewindService(ListeningStatsService stats, ProfilesService profiles, StationsService stations)
+    public RewindService(
+        ListeningStatsService stats,
+        ProfilesService profiles,
+        StationsService stations,
+        FeedsService feeds)
     {
         _stats = stats;
         _profiles = profiles;
         _stations = stations;
+        _feeds = feeds;
     }
 
     public async Task<RewindDto> GetForAccountAsync(Account account, DateTime now)
@@ -40,6 +46,24 @@ public class RewindService
             YearNumber = YearNumber(createdAt, currentNow),
             Current = currentAggregate.Stats
         };
+
+        var favoriteFeed = currentAggregate.FeedSeconds
+            .OrderByDescending(kv => kv.Value)
+            .FirstOrDefault();
+        if (!string.IsNullOrEmpty(favoriteFeed.Key))
+        {
+            var feed = (await _feeds.GetByIdsAsync(new[] { favoriteFeed.Key })).FirstOrDefault();
+            if (feed != null)
+            {
+                dto.FavoritePodcast = new RewindPodcastStatDto
+                {
+                    FeedId = feed.Id,
+                    Title = feed.Title,
+                    ImageUrl = feed.ImageUrl,
+                    ListenMinutes = (int)(favoriteFeed.Value / 60)
+                };
+            }
+        }
 
         if (previous is { } previousPeriod)
         {
@@ -141,7 +165,10 @@ public class RewindService
                 var feedId = day.EpisodeFeeds?.GetValueOrDefault(episodeId);
                 var stationId = day.EpisodeStations?.GetValueOrDefault(episodeId);
                 if (!string.IsNullOrEmpty(feedId))
+                {
                     episodeFeeds[episodeId] = feedId;
+                    result.FeedSeconds[feedId] = result.FeedSeconds.GetValueOrDefault(feedId) + seconds;
+                }
                 if (!string.IsNullOrEmpty(stationId))
                     episodeStations[episodeId] = stationId;
 
@@ -196,6 +223,7 @@ public class RewindService
     {
         public long TotalSeconds { get; set; }
         public Dictionary<string, long> ProfileSeconds { get; } = new();
+        public Dictionary<string, long> FeedSeconds { get; } = new();
         public HashSet<string> StationIds { get; set; } = new();
         public RewindStatsDto Stats { get; set; } = new();
     }

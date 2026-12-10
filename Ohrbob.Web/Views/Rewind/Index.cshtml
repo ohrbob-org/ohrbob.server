@@ -153,6 +153,30 @@
                 }
             </section>
 
+            @if (stats.FavoritePodcast is { } favorite)
+            {
+                <section class="rewind-slide rewind-slide--favorite" data-rewind-slide data-title="favorite podcast" aria-hidden="true">
+                    <p class="rewind-kicker"><i class="bi bi-star" aria-hidden="true"></i> your favorite podcast</p>
+                    <div class="rewind-favorite">
+                        <span class="rewind-favorite__art" aria-hidden="true">
+                            @if (!string.IsNullOrEmpty(favorite.ImageUrl))
+                            {
+                                <img src="@favorite.ImageUrl" alt="" loading="lazy" referrerpolicy="no-referrer" />
+                            }
+                            else
+                            {
+                                <i class="bi bi-rss"></i>
+                            }
+                        </span>
+                        <div>
+                            <h2 class="rewind-favorite__title">@favorite.Title</h2>
+                            <p class="rewind-number rewind-number--small">@Number(favorite.ListenMinutes)<span class="rewind-unit">@Unit(favorite.ListenMinutes, "minute", "minutes")</span></p>
+                            <p class="rewind-lede">Your ears kept coming back to this one.</p>
+                        </div>
+                    </div>
+                </section>
+            }
+
             <section class="rewind-slide rewind-slide--stat" data-rewind-slide data-title="episodes" aria-hidden="true">
                 <p class="rewind-kicker"><i class="bi bi-collection-play" aria-hidden="true"></i> the episodes</p>
                 <p class="rewind-number">@Number(current.EpisodeCount)<span class="rewind-unit">@Unit(current.EpisodeCount, "episode", "episodes")</span></p>

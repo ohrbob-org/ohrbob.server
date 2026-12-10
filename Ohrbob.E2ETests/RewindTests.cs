@@ -61,6 +61,22 @@ public class RewindTests : E2EPageTest
             EpisodeStations = new() { ["rewind-ep-1"] = "rewind-station-1", ["rewind-ep-2"] = "rewind-station-2" },
             CreatedAt = DateTime.UtcNow
         });
+
+        var feeds = mongo.GetDatabase("OhrbobData").GetCollection<Feed>("FeedCollection");
+        await feeds.ReplaceOneAsync(f => f.Id == "rewind-feed-1", new Feed
+        {
+            Id = "rewind-feed-1",
+            Title = "Rewind Favourite",
+            ImageUrl = "",
+            CreatedAt = DateTime.UtcNow
+        }, new ReplaceOptions { IsUpsert = true });
+        await feeds.ReplaceOneAsync(f => f.Id == "rewind-feed-2", new Feed
+        {
+            Id = "rewind-feed-2",
+            Title = "Rewind Runner Up",
+            ImageUrl = "",
+            CreatedAt = DateTime.UtcNow
+        }, new ReplaceOptions { IsUpsert = true });
     }
 
     [TearDown]
@@ -126,8 +142,13 @@ public class RewindTests : E2EPageTest
 
         // Keyboard navigation works and keeps the URL.
         await Page.Keyboard.PressAsync("ArrowRight");
-        await Expect(Page.Locator("[data-rewind-announcer]")).ToContainTextAsync("Slide 4 of 7: feeds");
+        await Expect(Page.Locator("[data-rewind-announcer]")).ToContainTextAsync("Slide 4 of 8: feeds");
         Assert.That(Page.Url, Does.EndWith("/Rewind"));
+
+        // The favorite podcast is the feed with the most listening time.
+        await Page.Keyboard.PressAsync("ArrowRight");
+        await Expect(Page.Locator("[data-rewind-announcer]")).ToContainTextAsync("Slide 5 of 8: favorite podcast");
+        await Expect(Page.Locator(".rewind-favorite__title")).ToHaveTextAsync("Rewind Favourite");
 
         // Browser back restores the previous view without reloading the player.
         await Page.GoBackAsync();

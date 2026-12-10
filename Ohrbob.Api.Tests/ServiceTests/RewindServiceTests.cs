@@ -27,7 +27,8 @@ public class RewindServiceTests
         _stats = new ListeningStatsService(_dbContext, NullLogger<ListeningStatsService>.Instance);
         var profiles = new ProfilesService(_dbContext, NullLogger<MongoDbService<Profile>>.Instance);
         var stations = new StationsService(_dbContext, NullLogger<MongoDbService<Station>>.Instance);
-        _service = new RewindService(_stats, profiles, stations);
+        var feeds = new FeedsService(_dbContext, NullLogger<MongoDbService<Feed>>.Instance, null!);
+        _service = new RewindService(_stats, profiles, stations, feeds);
         _days = _dbContext.GetCollection<ListeningDay>("ListeningDayCollection");
     }
 
@@ -98,6 +99,11 @@ public class RewindServiceTests
             new Station { Id = "s1", AccountId = "account-1", Name = "Mine" },
             new Station { Id = "s3", AccountId = "account-2", Name = "Theirs" }
         });
+        await _dbContext.GetCollection<Feed>("FeedCollection").InsertManyAsync(new[]
+        {
+            new Feed { Id = "f1", Title = "Quiet Podcast", ImageUrl = "https://example.test/f1.jpg" },
+            new Feed { Id = "f3", Title = "Big Podcast", ImageUrl = "https://example.test/f3.jpg" }
+        });
 
         // Earliest day anchors stats coverage at the previous window start.
         await _days.InsertOneAsync(Day("account-1", "p1", Utc(2025, 1, 1), 600,
@@ -127,6 +133,9 @@ public class RewindServiceTests
         Assert.That(rewind.Profiles.Select(p => p.ProfileId), Is.EqualTo(new[] { "p2", "p1" }));
         Assert.That(rewind.Profiles[0].ListenMinutes, Is.EqualTo(60));
         Assert.That(rewind.Profiles[1].ListenMinutes, Is.EqualTo(1));
+        Assert.That(rewind.FavoritePodcast, Is.Not.Null);
+        Assert.That(rewind.FavoritePodcast!.Title, Is.EqualTo("Big Podcast"));
+        Assert.That(rewind.FavoritePodcast.ListenMinutes, Is.EqualTo(60));
         Assert.That(rewind.HasComparison, Is.True);
         Assert.That(rewind.Previous!.ListenMinutes, Is.EqualTo(10));
         Assert.That(rewind.Previous.EpisodeCount, Is.EqualTo(1));
