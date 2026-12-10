@@ -12,10 +12,26 @@ Ohrbob can be self hosted and is completely open source.
 ## Download Clients
 
 
-Google Play and iOS coming soon.
+iOS coming soon.
 
 <p align="center">
 
+  <a href="https://play.google.com/store/apps/details?id=org.ohrbob.App">
+    <img src="https://img.shields.io/badge/Google_Play-414141?style=for-the-badge&logo=googleplay&logoColor=white" alt="Google Play">
+  </a>
+  &nbsp;
+  <a href="https://github.com/ohrbob-org/ohrbob.app/releases/latest">
+    <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows">
+  </a>
+  &nbsp;
+  <a href="https://github.com/ohrbob-org/ohrbob.app/releases/latest">
+    <img src="https://img.shields.io/badge/macOS-000000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS">
+  </a>
+  &nbsp;
+  <a href="https://github.com/ohrbob-org/ohrbob.app/releases/latest">
+    <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux">
+  </a>
+  &nbsp;
   <a href="https://www.amazon.de/gp/product/B0HQXV564X/">
     <img src="https://img.shields.io/badge/Amazon_Appstore-FF9900?style=for-the-badge&logo=amazon&logoColor=black" alt="Amazon Appstore">
   </a>
