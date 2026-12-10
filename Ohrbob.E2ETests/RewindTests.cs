@@ -140,6 +140,10 @@ public class RewindTests : E2EPageTest
         Assert.That(await Page.EvaluateAsync<string?>("() => window.__rewindMarker"), Is.EqualTo("still-here"));
         await Expect(Page.Locator(".rewind-controls")).ToBeVisibleAsync();
 
+        // The active dot pauses autoplay and turns into a progress bar.
+        await Page.Locator(".rewind-dot.is-active").ClickAsync();
+        await Expect(Page.Locator(".rewind-dot.is-active")).ToHaveAttributeAsync("aria-label", "Resume slideshow");
+
         // The stale stored colour is replaced by the portrait's top-left pixel
         // (arctic fox background) and written back to the profile.
         await Expect(Page.Locator("[data-rewind]"))
@@ -188,6 +192,11 @@ public class RewindTests : E2EPageTest
         await Page.Keyboard.PressAsync("ArrowRight"); // favorite station
         await Expect(Page.Locator("[data-rewind-announcer]")).ToContainTextAsync("Slide 8 of 9: favorite station");
         await Expect(Page.Locator(".rewind-slide.is-active .card-station-title")).ToHaveTextAsync("Rewind Station");
+
+        // Resuming autoplay carries the slideshow to the summary after 5 seconds.
+        await Page.Locator(".rewind-dot.is-active").ClickAsync();
+        await Expect(Page.Locator("[data-rewind-announcer]"))
+            .ToContainTextAsync("Slide 9 of 9", new() { Timeout = 8000 });
 
         // Browser back restores the previous view without reloading the player.
         await Page.GoBackAsync();

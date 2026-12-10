@@ -336,6 +336,10 @@ they play, and a button back to Listen. No stat slides are shown.
 - Controls: previous/next buttons, dot indicators, Left/Right arrow keys, swipe,
   and tapping the left/right half of the slide area. Buttons use
   `<button type="button">` (never `href="#"`).
+- Slides advance automatically every 5 seconds. The active dot doubles as a
+  countdown progress bar, and clicking the active dot pauses or resumes autoplay.
+  Reaching the summary stops autoplay; manual navigation restarts the 5 second
+  countdown and keeps the pause state.
 - Background: layered abstract geometry (translucent squares, rotating outlined
   polygons, vertical bars) rendered with CSS behind the slides. Layers oscillate in
   place and never snap back at the end of a cycle. Only `transform` and `opacity`

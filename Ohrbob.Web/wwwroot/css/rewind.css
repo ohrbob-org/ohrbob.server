@@ -489,20 +489,35 @@
 }
 
 .rewind-dot {
+    position: relative;
     width: 8px;
     height: 8px;
     padding: 0;
     border: 0;
     border-radius: 0;
+    overflow: hidden;
     background: color-mix(in srgb, var(--rw-ink) 22%, transparent);
     cursor: pointer;
     transition: width .25s ease, background .25s ease;
 }
 
 .rewind-dot.is-active {
-    width: 24px;
-    border-radius: 0;
+    width: 72px;
+    background: color-mix(in srgb, var(--rw-ink) 18%, transparent);
+}
+
+/* The active dot doubles as a 5 second progress bar. */
+.rewind-dot.is-active::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: var(--rw-dot-progress, 0%);
     background: var(--rw-accent);
+    transition: width .08s linear;
+}
+
+.rewind-dot.is-active.is-paused::before {
+    background: color-mix(in srgb, var(--rw-accent) 55%, var(--rw-ink));
 }
 
 .rewind-progress {
@@ -649,6 +664,7 @@
     .rewind-progress span,
     .rewind-nav,
     .rewind-dot,
+    .rewind-dot.is-active::before,
     .rewind-cta {
         transition: none;
     }

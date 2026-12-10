@@ -16,6 +16,8 @@
         var stage = root.querySelector('[data-rewind-stage]');
         var dots = [];
         var index = 0;
+        var SLIDE_MS = 5000;
+        var auto = { paused: false, elapsed: 0, last: null, frame: null };
 
         // The accent must match the active profile's portrait (top-left pixel
         // plus the profile hue shift). If the stored colour is stale, recompute
@@ -54,7 +56,10 @@
                 dot.type = 'button';
                 dot.className = 'rewind-dot';
                 dot.setAttribute('aria-label', 'Go to slide ' + (i + 1) + ' of ' + slides.length);
-                dot.addEventListener('click', function () { go(i); });
+                dot.addEventListener('click', function () {
+                    if (i === index) togglePause();
+                    else go(i);
+                });
                 dotsHost.appendChild(dot);
                 dots.push(dot);
             }
@@ -72,6 +77,7 @@
                 dot.classList.toggle('is-active', i === index);
                 dot.setAttribute('aria-current', i === index ? 'true' : 'false');
             });
+            updatePauseUi();
 
             prevButtons.forEach(function (button) { button.disabled = index === 0; });
             nextButtons.forEach(function (button) { button.disabled = index === slides.length - 1; });
@@ -86,11 +92,75 @@
             }
         }
 
+        function setActiveDotProgress(ratio) {
+            var dot = dots[index];
+            if (!dot) return;
+            var clamped = Math.max(0, Math.min(1, ratio));
+            dot.style.setProperty('--rw-dot-progress', (clamped * 100).toFixed(2) + '%');
+        }
+
+        function updatePauseUi() {
+            dots.forEach(function (dot, i) {
+                if (i === index) {
+                    dot.classList.toggle('is-paused', auto.paused);
+                    dot.setAttribute('aria-label', auto.paused ? 'Resume slideshow' : 'Pause slideshow');
+                    dot.setAttribute('aria-pressed', auto.paused ? 'true' : 'false');
+                } else {
+                    dot.classList.remove('is-paused');
+                    dot.setAttribute('aria-pressed', 'false');
+                    dot.setAttribute('aria-label', 'Go to slide ' + (i + 1) + ' of ' + dots.length);
+                }
+            });
+            root.classList.toggle('is-paused', auto.paused);
+        }
+
+        function startAutoLoop() {
+            if (auto.paused || index >= slides.length - 1 || auto.frame !== null) return;
+            auto.last = null;
+            auto.frame = requestAnimationFrame(tick);
+        }
+
+        function stopAutoLoop() {
+            if (auto.frame !== null) cancelAnimationFrame(auto.frame);
+            auto.frame = null;
+        }
+
+        function togglePause() {
+            if (index >= slides.length - 1) return;
+            auto.paused = !auto.paused;
+            if (auto.paused) stopAutoLoop();
+            else startAutoLoop();
+            updatePauseUi();
+        }
+
         function go(next) {
             var clamped = Math.max(0, Math.min(slides.length - 1, next));
             if (clamped === index) return;
             index = clamped;
+            auto.elapsed = 0;
+            auto.last = null;
             syncState();
+            setActiveDotProgress(index === slides.length - 1 ? 1 : 0);
+            startAutoLoop();
+        }
+
+        function tick(now) {
+            auto.frame = null;
+            if (auto.paused || index >= slides.length - 1) return;
+
+            if (auto.last === null) auto.last = now;
+            var delta = Math.min(now - auto.last, 250);
+            auto.last = now;
+            auto.elapsed += delta;
+
+            var ratio = auto.elapsed / SLIDE_MS;
+            setActiveDotProgress(ratio);
+            if (ratio >= 1) {
+                go(index + 1);
+                return;
+            }
+
+            auto.frame = requestAnimationFrame(tick);
         }
 
         function onKeyDown(event) {
@@ -151,9 +221,12 @@
         root._rewindReady = true;
         root._rewindCleanup = function () {
             document.removeEventListener('keydown', onKeyDown);
+            stopAutoLoop();
         };
 
         syncState();
+        setActiveDotProgress(0);
+        startAutoLoop();
         syncProfileAccent();
     }
 
