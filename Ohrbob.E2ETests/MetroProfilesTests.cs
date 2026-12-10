@@ -234,23 +234,51 @@ public class MetroProfilesTests : E2EPageTest
     }
 
     [Test]
-    public async Task Edit_UsesTwoColumnLayoutAndStationTiles()
+    public async Task Edit_UsesPanoramaTabsAndStationTiles()
     {
         await Page.GotoAsync($"{_factory.ServerAddress}/Profiles/Edit/{_profileId}");
 
-        var form = Page.Locator(".profile-form--wide");
+        var form = Page.Locator(".profile-panorama");
         await Expect(form).ToBeVisibleAsync();
 
-        var tile = Page.Locator($".profile-station-tile:has(#station_{_stationId})");
+        // The editor is split into the shared panorama tabs: picture, stations, advanced.
+        await Expect(Page.Locator(".panorama__tab")).ToHaveCountAsync(3);
+        await Expect(Page.Locator("#profile-picture-tab")).ToHaveClassAsync(
+            new System.Text.RegularExpressions.Regex("\\bis-active\\b"));
+        await Expect(Page.Locator("#profile-advanced-pane input[name='Name']")).ToHaveCountAsync(1);
+
+        // The picture pane uses the extra panorama width instead of tiny thumbnails.
+        var portrait = await Page.EvaluateAsync<double[]>(@"() => {
+            const option = document.querySelector('.profile-portrait-option');
+            const preview = document.querySelector('.profile-portrait-preview');
+            return [option.getBoundingClientRect().width, preview.getBoundingClientRect().width];
+        }");
+        Assert.That(portrait[0], Is.GreaterThanOrEqualTo(64d),
+            "portrait choices are at least 64 px on desktop");
+        Assert.That(portrait[1], Is.GreaterThanOrEqualTo(140d),
+            "the selected portrait preview is at least 140 px on desktop");
+
+        // Stations live in their own tab; open it before inspecting the tiles.
+        await Page.Locator("#profile-stations-tab").ClickAsync();
+        await Expect(Page.Locator("#profile-stations-tab")).ToHaveClassAsync(
+            new System.Text.RegularExpressions.Regex("\\bis-active\\b"));
+
+        var tile = Page.Locator($".card-station--select:has(#station_{_stationId})");
         await Expect(tile).ToBeVisibleAsync();
+        await Expect(tile).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bcard-station\\b"));
         var checkbox = tile.Locator("input.btn-check");
         await Expect(checkbox).ToBeCheckedAsync();
-        var label = tile.Locator("label");
+        var label = tile.Locator("label.card-station-select__label");
         await Expect(label).ToHaveCountAsync(1);
+
+        var stationColumns = await Page.EvaluateAsync<string>(
+            "() => getComputedStyle(document.querySelector('.profile-station-grid')).gridTemplateColumns");
+        Assert.That(stationColumns.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, Is.EqualTo(2),
+            "allowed station cards are two per row on desktop so they are wide enough to read");
 
         // btn-check + label hook: the checkbox id must match the label's for attribute.
         var hooks = await Page.EvaluateAsync<string[]>(@"() => {
-            const tile = document.querySelector('.profile-station-tile');
+            const tile = document.querySelector('.card-station--select');
             const input = tile.querySelector('input.btn-check');
             const label = tile.querySelector('label');
             return [input.id, label.getAttribute('for')];
@@ -259,15 +287,12 @@ public class MetroProfilesTests : E2EPageTest
         Assert.That(hooks[1], Is.EqualTo(hooks[0]));
 
         var m = await Page.EvaluateAsync<string[]>(@"() => {
-            const form = document.querySelector('.profile-form--wide');
-            const tile = document.querySelector('.profile-station-tile');
+            const tile = document.querySelector('.card-station--select');
             const label = tile.querySelector('label');
-            const mosaic = tile.querySelector('.collage-container');
+            const mosaic = tile.querySelector('.card-station-art');
             const check = tile.querySelector('.station-check-overlay');
-            const name = tile.querySelector('.profile-station-tile__name');
-            return [getComputedStyle(form).display,
-                    getComputedStyle(form).gridTemplateColumns,
-                    getComputedStyle(mosaic).display,
+            const name = tile.querySelector('.card-station-title');
+            return [getComputedStyle(mosaic).display,
                     getComputedStyle(label, '::after').boxShadow,
                     getComputedStyle(check).width, getComputedStyle(check).height,
                     getComputedStyle(check).borderTopLeftRadius,
@@ -275,20 +300,16 @@ public class MetroProfilesTests : E2EPageTest
                     getComputedStyle(check).opacity,
                     getComputedStyle(name).fontFamily, getComputedStyle(name).fontSize];
         }");
-        Assert.That(m[0], Is.EqualTo("grid"), "the edit form is a grid");
-        Assert.That(m[1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, Is.GreaterThanOrEqualTo(2),
-            "the edit form has two columns on desktop");
-        Assert.That(m[2], Is.EqualTo("grid"), "the station tile reuses the mosaic");
-        Assert.That(m[3], Does.Contain("inset"), "a checked station gets an overlay ring");
-        Assert.That(m[3], Does.Contain("rgb(252, 93, 0)"), "the station ring is orange");
-        Assert.That(m[3], Does.Contain("rgb(252, 93, 0)"), "the checked ring is orange");
-        Assert.That(m[4], Is.EqualTo("24px"), "the check square is 24 px wide");
-        Assert.That(m[5], Is.EqualTo("24px"), "the check square is 24 px tall");
-        Assert.That(m[6], Is.EqualTo("0px"), "the check square is square");
-        Assert.That(m[7], Is.EqualTo("rgb(252, 93, 0)"), "the check square is orange");
-        Assert.That(m[8], Is.EqualTo("1"), "the check is visible for a checked station");
-        Assert.That(m[9], Does.Contain("Sulphur"), "the tile title uses the display face");
-        Assert.That(double.Parse(m[10].Replace("px", string.Empty)), Is.GreaterThanOrEqualTo(18),
+        Assert.That(m[0], Is.EqualTo("grid"), "the station tile reuses the mosaic");
+        Assert.That(m[1], Does.Contain("inset"), "a checked station gets an overlay ring");
+        Assert.That(m[1], Does.Contain("rgb(252, 93, 0)"), "the station ring is orange");
+        Assert.That(m[2], Is.EqualTo("24px"), "the check square is 24 px wide");
+        Assert.That(m[3], Is.EqualTo("24px"), "the check square is 24 px tall");
+        Assert.That(m[4], Is.EqualTo("0px"), "the check square is square");
+        Assert.That(m[5], Is.EqualTo("rgb(252, 93, 0)"), "the check square is orange");
+        Assert.That(m[6], Is.EqualTo("1"), "the check is visible for a checked station");
+        Assert.That(m[7], Does.Contain("Sulphur"), "the tile title uses the display face");
+        Assert.That(double.Parse(m[8].Replace("px", string.Empty)), Is.GreaterThanOrEqualTo(18),
             "the tile title is at least 18 px");
     }
 
@@ -316,17 +337,16 @@ public class MetroProfilesTests : E2EPageTest
             "the profile card stays inside the viewport");
 
         await Page.GotoAsync($"{_factory.ServerAddress}/Profiles/Edit/{_profileId}");
-        await Expect(Page.Locator(".profile-form--wide")).ToBeVisibleAsync();
+        await Expect(Page.Locator(".profile-panorama")).ToBeVisibleAsync();
 
         var editPage = await Page.EvaluateAsync<string[]>(@"() => {
-            const form = document.querySelector('.profile-form--wide');
             return [document.documentElement.scrollWidth.toString(),
                     window.innerWidth.toString(),
-                    getComputedStyle(form).gridTemplateColumns];
+                    document.querySelectorAll('.panorama__tab').length.toString()];
         }");
         Assert.That(int.Parse(editPage[0]), Is.LessThanOrEqualTo(int.Parse(editPage[1]) + 1),
             "the edit page does not scroll sideways at 390 px");
-        Assert.That(editPage[2].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, Is.EqualTo(1),
-            "the edit form collapses to one column at 390 px");
+        Assert.That(int.Parse(editPage[2]), Is.EqualTo(3),
+            "the edit page exposes the three panorama sections at 390 px");
     }
 }

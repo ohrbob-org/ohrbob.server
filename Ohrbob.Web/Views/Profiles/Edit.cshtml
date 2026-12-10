@@ -1,7 +1,24 @@
 @model Ohrbob.Server.Shared.Data.Profile
+@using Ohrbob.Web.Models
 
 @{
     ViewData["Title"] = "Edit Profile";
+
+    var stationsList = ViewBag.Stations as IEnumerable<Ohrbob.Server.Shared.Requests.StationWithFeedsDto>;
+    var profileCount = ViewBag.ProfileCount as int? ?? 1;
+
+    var pivotTabs = new PanoramaViewModel
+    {
+        NavId = "profilePivotNav",
+        TrackId = "profilePivotTrack",
+        AriaLabel = "Profile sections",
+        Tabs = new[]
+        {
+            new PanoramaTab { Id = "profile-picture-tab", Label = "picture", PaneId = "profile-picture-pane", Active = true },
+            new PanoramaTab { Id = "profile-stations-tab", Label = "stations", PaneId = "profile-stations-pane" },
+            new PanoramaTab { Id = "profile-advanced-tab", Label = "more", PaneId = "profile-advanced-pane" }
+        }
+    };
 }
 
 <div class="page-head">
@@ -11,89 +28,82 @@
     </div>
 </div>
 
-<form asp-action="Edit" class="profile-form profile-form--wide">
-    <div class="profile-form__col">
-        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-        <input type="hidden" asp-for="Id" />
-        <input type="hidden" asp-for="AccountId" />
+<form asp-action="Edit" class="profile-form profile-panorama">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="AccountId" />
 
-        <div class="form-group">
-            <label asp-for="Name" class="form-label"></label>
-            <input asp-for="Name" class="form-control" required />
-            <span asp-validation-for="Name" class="text-danger"></span>
-        </div>
+    <div id="profileTabs" data-panorama>
+        <partial name="_Panorama" model="pivotTabs" />
 
-        @await Html.PartialAsync("_PortraitPicker", Model)
-        @await Html.PartialAsync("_HueSlider", Model)
-
-        <div class="form-group">
-            <label class="form-label">Stream Token</label>
-            <input type="text" class="form-control profile-token" value="@Model.StreamToken" readonly />
-            <p class="metro-hint">Stream tokens are generated automatically and cannot be changed.</p>
-        </div>
-    </div>
-
-    <div class="profile-form__col profile-form__col--stations">
-        @{ var stationsList = ViewBag.Stations as IEnumerable<Ohrbob.Server.Shared.Requests.StationWithFeedsDto>; }
-        <fieldset class="profile-stations">
-            <legend class="form-label">Allowed Stations</legend>
-            @if (stationsList != null && stationsList.Any())
-            {
-                var allowed = Model.AllowedStationIds?.ToList() ?? new List<string>();
-                <div class="profile-station-grid">
-                    @foreach (var station in stationsList)
-                    {
-                        var isChecked = allowed.Contains(station.Station.Id) ? "checked" : "";
-                        var feedCount = station.Feeds?.Count ?? 0;
-                        string gridClass = "collage-grid-1";
-                        if (feedCount > 1 && feedCount <= 4) gridClass = "collage-grid-2";
-                        else if (feedCount > 4 && feedCount <= 9) gridClass = "collage-grid-3";
-                        else if (feedCount > 9) gridClass = "collage-grid-4";
-
-                        var displayFeeds = station.Feeds?.Take(16).ToList() ?? new List<Ohrbob.Server.Shared.Requests.FeedStatsDto>();
-
-                        <div class="profile-station-tile">
-                            <input type="checkbox" class="btn-check" name="selectedStations" value="@station.Station.Id" id="station_@station.Station.Id" @isChecked autocomplete="off">
-                            <label class="profile-station-tile__label" for="station_@station.Station.Id">
-                                <span class="profile-station-tile__art collage-container @gridClass">
-                                    @if (!displayFeeds.Any())
-                                    {
-                                        <span class="collage-fallback">?</span>
-                                    }
-                                    else
-                                    {
-                                        @foreach (var feed in displayFeeds)
-                                        {
-                                            var feedInitial = (feed.Title.Length > 0 ? feed.Title[0].ToString() : "?").ToUpper();
-                                            if (!string.IsNullOrEmpty(feed.ImageUrl))
-                                            {
-                                                <img src="@feed.ImageUrl" class="collage-item" alt="@feed.Title" onerror="this.outerHTML='<span class=\'collage-fallback\'>@feedInitial</span>'" />
-                                            }
-                                            else
-                                            {
-                                                <span class="collage-fallback">@feedInitial</span>
-                                            }
-                                        }
-                                    }
-                                </span>
-                                <span class="station-check-overlay" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
-                                <span class="profile-station-tile__body">
-                                    <span class="profile-station-tile__name" title="@station.Station.Name">@station.Station.Name</span>
-                                    <span class="profile-station-tile__meta">@feedCount @(feedCount == 1 ? "feed" : "feeds")</span>
-                                </span>
-                            </label>
-                        </div>
-                    }
+        <div id="profileTabsContent" class="tab-content editor-panes panorama__viewport">
+            <div class="panorama__pages" id="profilePivotPages">
+                <div class="tab-pane fade show active panorama__pane" id="profile-picture-pane" role="tabpanel" aria-labelledby="profile-picture-tab">
+                    <div class="profile-pane profile-pane--wide">
+                        @await Html.PartialAsync("_PortraitPicker", Model)
+                        @await Html.PartialAsync("_HueSlider", Model)
+                    </div>
                 </div>
-            }
-            else
-            {
-                <p class="profile-stations__empty">
-                    You don't have any stations assigned to this profile yet.
-                    Go to <a asp-controller="Stations" asp-action="Index">Stations</a> to create some, or use the Discover tab.
-                </p>
-            }
-        </fieldset>
+
+                <div class="tab-pane fade panorama__pane" id="profile-stations-pane" role="tabpanel" aria-labelledby="profile-stations-tab">
+                    <div class="profile-pane profile-pane--wide">
+                        <fieldset class="profile-stations">
+                            <legend class="form-label">Allowed Stations</legend>
+                            @if (stationsList != null && stationsList.Any())
+                            {
+                                var allowed = Model.AllowedStationIds?.ToList() ?? new List<string>();
+                                <div class="profile-station-grid">
+                                    @foreach (var station in stationsList)
+                                    {
+                                        <partial name="_StationCard" model="new StationCardViewModel
+                                        {
+                                            Variant = StationCardVariant.Select,
+                                            Station = station,
+                                            IsSelected = allowed.Contains(station.Station.Id)
+                                        }" />
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="profile-stations__empty">
+                                    You don't have any stations assigned to this profile yet.
+                                    Go to <a asp-controller="Stations" asp-action="Index">Stations</a> to create some, or use the Discover tab.
+                                </p>
+                            }
+                        </fieldset>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade panorama__pane" id="profile-advanced-pane" role="tabpanel" aria-labelledby="profile-advanced-tab">
+                    <div class="profile-pane profile-pane--narrow">
+                        <div class="form-group">
+                            <label asp-for="Name" class="form-label"></label>
+                            <input asp-for="Name" class="form-control" required />
+                            <span asp-validation-for="Name" class="text-danger"></span>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Stream Token</label>
+                            <input type="text" class="form-control profile-token" value="@Model.StreamToken" readonly />
+                            <p class="metro-hint">Stream tokens are generated automatically and cannot be changed.</p>
+                        </div>
+
+                        @if (profileCount > 1)
+                        {
+                            <button type="button" class="profile-card__action is-danger profile-delete-trigger"
+                                    onclick="window.showConfirmationModal('Are you sure you want to delete this profile?', () => document.getElementById('profile-delete-form').requestSubmit());">
+                                Delete profile
+                            </button>
+                        }
+                        else
+                        {
+                            <p class="metro-hint">This is your only profile, so it can't be deleted.</p>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="profile-form__actions form-actions">
@@ -102,16 +112,9 @@
     </div>
 </form>
 
-@{
-    var profileCount = ViewBag.ProfileCount as int? ?? 1;
-}
 @if (profileCount > 1)
 {
-    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" hx-boost="false" id="profile-delete-form" class="profile-delete">
-        <button type="button" class="profile-card__action is-danger"
-                onclick="window.showConfirmationModal('Are you sure you want to delete this profile?', () => document.getElementById('profile-delete-form').requestSubmit());">
-            Delete profile
-        </button>    </form>
+    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" hx-boost="false" id="profile-delete-form" class="profile-delete" hidden></form>
 }
 
 @section Scripts {

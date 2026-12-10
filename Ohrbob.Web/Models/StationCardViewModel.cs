@@ -6,7 +6,8 @@ namespace Ohrbob.Web.Models;
 public enum StationCardVariant
 {
     Listen,
-    Manage
+    Manage,
+    Select
 }
 
 public class StationCardViewModel
@@ -18,4 +19,10 @@ public class StationCardViewModel
     public bool IsActive { get; init; }
 
     public bool IsSubscribed { get; init; }
+
+    /// <summary>Whether the station is selected. Only used by <see cref="StationCardVariant.Select"/>.</summary>
+    public bool IsSelected { get; init; }
+
+    /// <summary>Form field name posted by the Select checkbox. Defaults to the profile edit contract.</summary>
+    public string CheckboxName { get; init; } = "selectedStations";
 }
