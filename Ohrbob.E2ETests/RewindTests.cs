@@ -67,7 +67,7 @@ public class RewindTests : E2EPageTest
         {
             Id = "rewind-feed-1",
             Title = "Rewind Favourite",
-            ImageUrl = "",
+            ImageUrl = "/images/portraits/arctic_fox_00001_.webp",
             CreatedAt = DateTime.UtcNow
         }, new ReplaceOptions { IsUpsert = true });
         await feeds.ReplaceOneAsync(f => f.Id == "rewind-feed-2", new Feed
@@ -77,15 +77,39 @@ public class RewindTests : E2EPageTest
             ImageUrl = "",
             CreatedAt = DateTime.UtcNow
         }, new ReplaceOptions { IsUpsert = true });
+
+        var stations = mongo.GetDatabase("OhrbobData").GetCollection<Station>("StationCollection");
+        await stations.DeleteManyAsync(s => s.Id == "rewind-station-1" || s.Id == "rewind-station-2");
+        await stations.InsertManyAsync(new[]
+        {
+            new Station
+            {
+                Id = "rewind-station-1",
+                AccountId = _accountId,
+                Name = "Rewind Station",
+                Feeds = new[] { "rewind-feed-1", "rewind-feed-2" },
+                CreatedAt = DateTime.UtcNow
+            },
+            new Station
+            {
+                Id = "rewind-station-2",
+                AccountId = "someone-else",
+                Name = "Community Station",
+                Feeds = new[] { "rewind-feed-2" },
+                CreatedAt = DateTime.UtcNow
+            }
+        });
     }
 
     [TearDown]
     public async Task TearDown()
     {
         var mongo = new MongoClient("mongodb://localhost:27019");
-        await mongo.GetDatabase("OhrbobData")
-            .GetCollection<ListeningDay>("ListeningDayCollection")
+        var database = mongo.GetDatabase("OhrbobData");
+        await database.GetCollection<ListeningDay>("ListeningDayCollection")
             .DeleteManyAsync(d => d.AccountId == _accountId);
+        await database.GetCollection<Station>("StationCollection")
+            .DeleteManyAsync(s => s.Id == "rewind-station-1" || s.Id == "rewind-station-2");
         await Context.CloseAsync();
         SetAccount(string.Empty);
     }
@@ -142,13 +166,21 @@ public class RewindTests : E2EPageTest
 
         // Keyboard navigation works and keeps the URL.
         await Page.Keyboard.PressAsync("ArrowRight");
-        await Expect(Page.Locator("[data-rewind-announcer]")).ToContainTextAsync("Slide 4 of 8: feeds");
+        await Expect(Page.Locator("[data-rewind-announcer]")).ToContainTextAsync("Slide 4 of 9: feeds");
         Assert.That(Page.Url, Does.EndWith("/Rewind"));
 
-        // The favorite podcast is the feed with the most listening time.
+        // The favorite podcast is the feed with the most listening time, with cover art.
         await Page.Keyboard.PressAsync("ArrowRight");
-        await Expect(Page.Locator("[data-rewind-announcer]")).ToContainTextAsync("Slide 5 of 8: favorite podcast");
-        await Expect(Page.Locator(".rewind-favorite__title")).ToHaveTextAsync("Rewind Favourite");
+        await Expect(Page.Locator("[data-rewind-announcer]")).ToContainTextAsync("Slide 5 of 9: favorite podcast");
+        await Expect(Page.Locator(".rewind-slide.is-active .rewind-favorite__title")).ToHaveTextAsync("Rewind Favourite");
+        await Expect(Page.Locator(".rewind-slide.is-active .rewind-favorite__art img")).ToBeVisibleAsync();
+
+        // The favorite station is the one with the most listening time.
+        await Page.Keyboard.PressAsync("ArrowRight"); // episodes
+        await Page.Keyboard.PressAsync("ArrowRight"); // stations
+        await Page.Keyboard.PressAsync("ArrowRight"); // favorite station
+        await Expect(Page.Locator("[data-rewind-announcer]")).ToContainTextAsync("Slide 8 of 9: favorite station");
+        await Expect(Page.Locator(".rewind-slide.is-active .rewind-favorite__title")).ToHaveTextAsync("Rewind Station");
 
         // Browser back restores the previous view without reloading the player.
         await Page.GoBackAsync();

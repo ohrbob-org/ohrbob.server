@@ -308,11 +308,15 @@ never interrupts playback.
    profile has listening time.
 4. **Podcasts** — count of distinct feeds.
 5. **Favorite podcast** — the feed with the most listening time across all
-   profiles in the account, with its artwork, title and minutes.
+   profiles in the account, with its cover art (feed image, falling back to an
+   episode image), title and minutes.
 6. **Episodes** — count of distinct episodes.
 7. **Stations** — count of distinct stations, with wording tailored to whether
    the account built them, followed them, or both.
-8. **Comparison / summary** — current vs same point last year for minutes, feeds,
+8. **Favorite station** — the station with the most listening time across all
+   profiles, showing its name, minutes, podcast count, and whether it is owned or
+   a community station.
+9. **Comparison / summary** — current vs same point last year for minutes, feeds,
    episodes, stations. If there is no previous data: "This is your first year —
    nothing to compare yet."
 

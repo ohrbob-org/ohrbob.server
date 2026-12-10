@@ -28,7 +28,8 @@ public class RewindServiceTests
         var profiles = new ProfilesService(_dbContext, NullLogger<MongoDbService<Profile>>.Instance);
         var stations = new StationsService(_dbContext, NullLogger<MongoDbService<Station>>.Instance);
         var feeds = new FeedsService(_dbContext, NullLogger<MongoDbService<Feed>>.Instance, null!);
-        _service = new RewindService(_stats, profiles, stations, feeds);
+        var episodes = new EpisodesService(_dbContext, NullLogger<MongoDbService<Episode>>.Instance);
+        _service = new RewindService(_stats, profiles, stations, feeds, episodes);
         _days = _dbContext.GetCollection<ListeningDay>("ListeningDayCollection");
     }
 
@@ -96,13 +97,21 @@ public class RewindServiceTests
         });
         await _dbContext.GetCollection<Station>("StationCollection").InsertManyAsync(new[]
         {
-            new Station { Id = "s1", AccountId = "account-1", Name = "Mine" },
-            new Station { Id = "s3", AccountId = "account-2", Name = "Theirs" }
+            new Station { Id = "s1", AccountId = "account-1", Name = "Mine", Feeds = new[] { "f1" } },
+            new Station { Id = "s3", AccountId = "account-2", Name = "Theirs", Feeds = new[] { "f3" } }
         });
         await _dbContext.GetCollection<Feed>("FeedCollection").InsertManyAsync(new[]
         {
             new Feed { Id = "f1", Title = "Quiet Podcast", ImageUrl = "https://example.test/f1.jpg" },
-            new Feed { Id = "f3", Title = "Big Podcast", ImageUrl = "https://example.test/f3.jpg" }
+            new Feed { Id = "f3", Title = "Big Podcast", ImageUrl = "" }
+        });
+        // The favorite feed has no channel image, so the episode art must be used.
+        await _dbContext.GetCollection<Episode>("EpisodeCollection").InsertOneAsync(new Episode
+        {
+            Id = "e3",
+            FeedId = "f3",
+            Title = "Big Episode",
+            ImageUrl = "https://example.test/e3.jpg"
         });
 
         // Earliest day anchors stats coverage at the previous window start.
@@ -136,6 +145,13 @@ public class RewindServiceTests
         Assert.That(rewind.FavoritePodcast, Is.Not.Null);
         Assert.That(rewind.FavoritePodcast!.Title, Is.EqualTo("Big Podcast"));
         Assert.That(rewind.FavoritePodcast.ListenMinutes, Is.EqualTo(60));
+        Assert.That(rewind.FavoritePodcast.ImageUrl, Is.EqualTo("https://example.test/e3.jpg"),
+            "falls back to episode art when the feed has no channel image");
+        Assert.That(rewind.FavoriteStation, Is.Not.Null);
+        Assert.That(rewind.FavoriteStation!.Name, Is.EqualTo("Theirs"));
+        Assert.That(rewind.FavoriteStation.ListenMinutes, Is.EqualTo(60));
+        Assert.That(rewind.FavoriteStation.FeedCount, Is.EqualTo(1));
+        Assert.That(rewind.FavoriteStation.IsOwned, Is.False);
         Assert.That(rewind.HasComparison, Is.True);
         Assert.That(rewind.Previous!.ListenMinutes, Is.EqualTo(10));
         Assert.That(rewind.Previous.EpisodeCount, Is.EqualTo(1));

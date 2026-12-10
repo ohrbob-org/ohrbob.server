@@ -15,17 +15,20 @@ public class RewindService
     private readonly ProfilesService _profiles;
     private readonly StationsService _stations;
     private readonly FeedsService _feeds;
+    private readonly EpisodesService _episodes;
 
     public RewindService(
         ListeningStatsService stats,
         ProfilesService profiles,
         StationsService stations,
-        FeedsService feeds)
+        FeedsService feeds,
+        EpisodesService episodes)
     {
         _stats = stats;
         _profiles = profiles;
         _stations = stations;
         _feeds = feeds;
+        _episodes = episodes;
     }
 
     public async Task<RewindDto> GetForAccountAsync(Account account, DateTime now)
@@ -59,8 +62,27 @@ public class RewindService
                 {
                     FeedId = feed.Id,
                     Title = feed.Title,
-                    ImageUrl = feed.ImageUrl,
+                    ImageUrl = await ResolvePodcastImageAsync(feed),
                     ListenMinutes = (int)(favoriteFeed.Value / 60)
+                };
+            }
+        }
+
+        var favoriteStation = currentAggregate.StationSeconds
+            .OrderByDescending(kv => kv.Value)
+            .FirstOrDefault();
+        if (!string.IsNullOrEmpty(favoriteStation.Key))
+        {
+            var station = (await _stations.GetByIdsAsync(new[] { favoriteStation.Key })).FirstOrDefault();
+            if (station != null)
+            {
+                dto.FavoriteStation = new RewindStationStatDto
+                {
+                    StationId = station.Id,
+                    Name = station.Name,
+                    ListenMinutes = (int)(favoriteStation.Value / 60),
+                    FeedCount = station.Feeds?.Length ?? 0,
+                    IsOwned = station.AccountId == account.Id
                 };
             }
         }
@@ -170,7 +192,11 @@ public class RewindService
                     result.FeedSeconds[feedId] = result.FeedSeconds.GetValueOrDefault(feedId) + seconds;
                 }
                 if (!string.IsNullOrEmpty(stationId))
+                {
                     episodeStations[episodeId] = stationId;
+                    result.StationSeconds[stationId] =
+                        result.StationSeconds.GetValueOrDefault(stationId) + seconds;
+                }
 
                 if (seconds >= CountedEpisodeSeconds)
                     countedEpisodes.Add(episodeId);
@@ -195,6 +221,18 @@ public class RewindService
         };
 
         return result;
+    }
+
+    private async Task<string> ResolvePodcastImageAsync(Feed feed)
+    {
+        if (!string.IsNullOrWhiteSpace(feed.ImageUrl))
+            return feed.ImageUrl;
+
+        // Some feeds omit a channel image; the episodes usually still carry one.
+        var episodes = await _episodes.FindByFeedIdAsync(feed.Id);
+        return episodes
+            .Select(e => e.ImageUrl)
+            .FirstOrDefault(url => !string.IsNullOrWhiteSpace(url)) ?? string.Empty;
     }
 
     private async Task ApplyStationOwnershipAsync(AggregateResult aggregate, string accountId)
@@ -224,6 +262,7 @@ public class RewindService
         public long TotalSeconds { get; set; }
         public Dictionary<string, long> ProfileSeconds { get; } = new();
         public Dictionary<string, long> FeedSeconds { get; } = new();
+        public Dictionary<string, long> StationSeconds { get; } = new();
         public HashSet<string> StationIds { get; set; } = new();
         public RewindStatsDto Stats { get; set; } = new();
     }

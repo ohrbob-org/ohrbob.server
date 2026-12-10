@@ -16,6 +16,7 @@ public class RewindDto
     public RewindStatsDto? Previous { get; set; }
     public List<RewindProfileStatDto> Profiles { get; set; } = new();
     public RewindPodcastStatDto? FavoritePodcast { get; set; }
+    public RewindStationStatDto? FavoriteStation { get; set; }
 }
 
 public class RewindStatsDto
@@ -34,6 +35,15 @@ public class RewindPodcastStatDto
     public string Title { get; set; } = string.Empty;
     public string ImageUrl { get; set; } = string.Empty;
     public int ListenMinutes { get; set; }
+}
+
+public class RewindStationStatDto
+{
+    public string StationId { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public int ListenMinutes { get; set; }
+    public int FeedCount { get; set; }
+    public bool IsOwned { get; set; }
 }
 
 public class RewindProfileStatDto
