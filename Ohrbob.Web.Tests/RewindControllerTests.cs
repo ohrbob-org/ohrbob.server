@@ -122,6 +122,7 @@ public class RewindControllerTests
         var model = (result as ViewResult)?.Model as RewindViewModel;
         Assert.That(model, Is.Not.Null);
         Assert.That(model!.AccountName, Is.EqualTo("Listener"));
+        Assert.That(model.ActiveProfileName, Is.EqualTo("Bob"));
         Assert.That(model.Stats.Current.ListenMinutes, Is.EqualTo(42));
         Assert.That(model.TopProfile!.Name, Is.EqualTo("Alice"));
         Assert.That(model.AccentColor, Is.EqualTo("#ec4899"),

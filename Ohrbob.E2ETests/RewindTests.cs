@@ -144,6 +144,9 @@ public class RewindTests : E2EPageTest
         await Page.Locator(".rewind-dot.is-active").ClickAsync();
         await Expect(Page.Locator(".rewind-dot.is-active")).ToHaveAttributeAsync("aria-label", "Resume slideshow");
 
+        // The greeting uses the active profile, not the account name.
+        await Expect(Page.Locator(".rewind-slide.is-active .rewind-lede")).ToContainTextAsync(_profileName);
+
         // The stale stored colour is replaced by the portrait's top-left pixel
         // (arctic fox background) and written back to the profile.
         await Expect(Page.Locator("[data-rewind]"))

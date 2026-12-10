@@ -5,6 +5,7 @@ namespace Ohrbob.Web.Models;
 public class RewindViewModel
 {
     public string AccountName { get; set; } = string.Empty;
+    public string ActiveProfileName { get; set; } = string.Empty;
     public RewindDto Stats { get; set; } = new();
     public RewindProfileStatDto? TopProfile { get; set; }
     public string AccentColor { get; set; } = "#f97316";

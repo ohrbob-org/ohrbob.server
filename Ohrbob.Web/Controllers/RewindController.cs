@@ -63,6 +63,7 @@ public class RewindController : Controller
         var model = new RewindViewModel
         {
             AccountName = account.Name,
+            ActiveProfileName = activeProfile?.Name ?? account.Name,
             Stats = stats,
             TopProfile = topProfile,
             // The Rewind wears the active profile's colour: the stored portrait
