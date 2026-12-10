@@ -84,7 +84,7 @@
                 <h1 class="rewind-title">your ears<br /><span>are warming up</span></h1>
                 <p class="rewind-lede">
                     Play something and this page will fill up as you listen. You will see your
-                    minutes, profiles, shows, episodes and stations.
+                    minutes, profiles, podcasts, episodes and stations.
                 </p>
                 <a asp-controller="Home" asp-action="Index" class="rewind-cta">
                     <i class="bi bi-play-fill" aria-hidden="true"></i> start listening
@@ -143,10 +143,10 @@
             }
 
             <section class="rewind-slide rewind-slide--stat" data-rewind-slide data-title="feeds" aria-hidden="true">
-                <p class="rewind-kicker"><i class="bi bi-rss" aria-hidden="true"></i> the shows</p>
-                <p class="rewind-number">@Number(current.FeedCount)<span class="rewind-unit">@Unit(current.FeedCount, "show", "shows")</span></p>
+                <p class="rewind-kicker"><i class="bi bi-rss" aria-hidden="true"></i> the podcasts</p>
+                <p class="rewind-number">@Number(current.FeedCount)<span class="rewind-unit">@Unit(current.FeedCount, "podcast", "podcasts")</span></p>
                 <h2 class="rewind-heading">you kept up with</h2>
-                <p class="rewind-lede">Every show is a different world you visited.</p>
+                <p class="rewind-lede">Every podcast is a different world you visited.</p>
                 @if (!string.IsNullOrEmpty(CompareLine(current.FeedCount, previous?.FeedCount ?? 0)))
                 {
                     <p class="rewind-compare @DeltaClass(current.FeedCount, previous?.FeedCount ?? 0)">@CompareLine(current.FeedCount, previous!.FeedCount)</p>
@@ -192,7 +192,7 @@
                             <em class="@DeltaClass(current.EpisodeCount, previous.EpisodeCount)">@CompareLine(current.EpisodeCount, previous.EpisodeCount)</em>
                         </li>
                         <li>
-                            <span>shows</span>
+                            <span>podcasts</span>
                             <strong>@Number(current.FeedCount)</strong>
                             <em class="@DeltaClass(current.FeedCount, previous.FeedCount)">@CompareLine(current.FeedCount, previous.FeedCount)</em>
                         </li>
