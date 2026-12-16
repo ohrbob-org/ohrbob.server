@@ -13,6 +13,19 @@ public class VersionPollingService(
     public const string ApiClientName = "version-api";
     public const string PlayerClientName = "version-player";
 
+    // At a 5 s interval this is ~60 s, long enough to cover a normal startup race
+    // (including API migrations) without staying silent forever on a real misconfiguration.
+    private const int FailureWarningThreshold = 12;
+
+    private readonly ProbeState _apiState = new();
+    private readonly ProbeState _playerState = new();
+
+    private sealed class ProbeState
+    {
+        public bool? Reachable;
+        public int ConsecutiveFailures;
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try
@@ -30,12 +43,14 @@ public class VersionPollingService(
 
     public async Task PollOnceAsync(CancellationToken ct)
     {
-        var api = await ProbeAsync(ApiClientName, "Api", ct);
-        var player = await ProbeAsync(PlayerClientName, "Player", ct);
+        var api = await ProbeAsync(ApiClientName, ct);
+        var player = await ProbeAsync(PlayerClientName, ct);
         cache.Update(api.Version, api.Tag, api.Reachable, player.Version, player.Tag, player.Reachable, DateTime.UtcNow);
+        LogProbeResult("Api", api, _apiState);
+        LogProbeResult("Player", player, _playerState);
     }
 
-    private async Task<(string Version, string Tag, bool Reachable)> ProbeAsync(string clientName, string label, CancellationToken ct)
+    private async Task<(string Version, string Tag, bool Reachable, string? Error)> ProbeAsync(string clientName, CancellationToken ct)
     {
         try
         {
@@ -46,12 +61,40 @@ public class VersionPollingService(
             var root = json.RootElement;
             return (root.GetProperty("version").GetString() ?? "unknown",
                     root.TryGetProperty("tag", out var t) ? t.GetString() ?? "" : "",
-                    true);
+                    true,
+                    null);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            logger.LogWarning(ex, "Version probe for {Label} failed", label);
-            return ("unknown", "", false);
+            return ("unknown", "", false, ex.Message);
         }
+    }
+
+    private void LogProbeResult(
+        string label,
+        (string Version, string Tag, bool Reachable, string? Error) result,
+        ProbeState state)
+    {
+        if (result.Reachable)
+        {
+            if (state.Reachable == false)
+                logger.LogInformation("Version probe for {Label} recovered", label);
+            state.Reachable = true;
+            state.ConsecutiveFailures = 0;
+            return;
+        }
+
+        state.ConsecutiveFailures++;
+        var wasReachable = state.Reachable == true;
+        state.Reachable = false;
+
+        if (wasReachable)
+            logger.LogWarning("Version probe for {Label} failed: {Error}", label, result.Error);
+        else if (state.ConsecutiveFailures == FailureWarningThreshold)
+            logger.LogWarning(
+                "Version probe for {Label} is still failing after {Attempts} attempts: {Error}",
+                label, state.ConsecutiveFailures, result.Error);
+        else
+            logger.LogDebug("Version probe for {Label} failed: {Error}", label, result.Error);
     }
 }
