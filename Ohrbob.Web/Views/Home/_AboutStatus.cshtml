@@ -32,7 +32,7 @@
                 <span class="status-label @(Model.ApiReachable ? string.Empty : "is-error")">@(Model.ApiReachable ? "reachable" : "unreachable")</span>
             </div>
             <p class="status-card__version"><code>@(Model.ApiReachable ? Model.ApiVersion : "unknown")</code> @if (!string.IsNullOrEmpty(Model.ApiTag)) { <span class="status-card__tag">@Model.ApiTag</span> }</p>
-            <p class="status-card__note">Manages stations, feeds &amp; background polling.</p>
+            <p class="status-card__note">Manages stations, podcasts &amp; background polling.</p>
         </article>
 
         <article class="status-card @(Model.PlayerReachable ? string.Empty : "is-error")">

@@ -36,7 +36,7 @@
         if (meta) {
             meta.textContent = already
                 ? 'Added'
-                : feedCountOf(row) + ' ' + (feedCountOf(row) === 1 ? 'feed' : 'feeds');
+                : feedCountOf(row) + ' ' + (feedCountOf(row) === 1 ? 'podcast' : 'podcasts');
         }
     }
 
@@ -110,10 +110,10 @@
         setStatus(picker, '');
 
         if (already) {
-            postFeed('/Discover/RemoveFeed', { feedUrl: feedUrl, stationId: stationId }, 'Could not remove this feed.')
+            postFeed('/Discover/RemoveFeed', { feedUrl: feedUrl, stationId: stationId }, 'Could not remove this podcast.')
                 .then(function (result) {
                     if (!result.ok) {
-                        setStatus(picker, result.message || 'Could not remove this feed.');
+                        setStatus(picker, result.message || 'Could not remove this podcast.');
                         return;
                     }
                     row.dataset.feeds = feeds.filter(function (f) {
@@ -122,8 +122,8 @@
                     refreshRow(row, feedUrl);
                     setStatus(picker, 'Removed podcast from ' + stationName + '.');
                 }).catch(function () {
-                    setStatus(picker, 'Network error removing feed.');
-                    toast('Network error removing feed.', 'danger');
+                    setStatus(picker, 'Network error removing podcast.');
+                    toast('Network error removing podcast.', 'danger');
                 }).finally(function () {
                     button.disabled = false;
                 });
@@ -135,18 +135,18 @@
             feedTitle: feedTitle,
             stationIds: [stationId],
             createNewStation: false
-        }, 'Could not add this feed.').then(function (result) {
+        }, 'Could not add this podcast.').then(function (result) {
             if (!result.ok) {
-                setStatus(picker, result.message || 'Could not add this feed.');
+                setStatus(picker, result.message || 'Could not add this podcast.');
                 return;
             }
             feeds.push(feedUrl);
             row.dataset.feeds = feeds.join(';');
             refreshRow(row, feedUrl);
-            setStatus(picker, 'Feed added to ' + stationName + '.');
+            setStatus(picker, 'Podcast added to ' + stationName + '.');
         }).catch(function () {
-            setStatus(picker, 'Network error adding feed.');
-            toast('Network error adding feed.', 'danger');
+            setStatus(picker, 'Network error adding podcast.');
+            toast('Network error adding podcast.', 'danger');
         }).finally(function () {
             button.disabled = false;
         });
@@ -235,8 +235,8 @@
             if (empty) empty.hidden = picker.querySelectorAll('[data-station-row]').length > 0;
             setStatus(picker, 'Created station ' + stationName + '.');
         }).catch(function () {
-            setStatus(picker, 'Network error adding feed.');
-            toast('Network error adding feed.', 'danger');
+            setStatus(picker, 'Network error adding podcast.');
+            toast('Network error adding podcast.', 'danger');
         }).finally(function () {
             button.disabled = false;
         });

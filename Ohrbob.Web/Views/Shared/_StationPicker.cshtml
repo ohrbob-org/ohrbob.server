@@ -21,7 +21,7 @@
                         role="checkbox" aria-checked="false">
                     <span class="station-picker-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
                     <span class="station-picker-name">@station.Station.Name</span>
-                    <span class="station-picker-meta" data-station-meta>@feedCount @(feedCount == 1 ? "feed" : "feeds")</span>
+                    <span class="station-picker-meta" data-station-meta>@feedCount @(feedCount == 1 ? "podcast" : "podcasts")</span>
                 </button>
                 <a class="station-picker-edit"
                    href="@Url.Action("Edit", "Stations", new { id = station.Station.Id })"

@@ -923,6 +923,82 @@ public class StationsEditTests : E2EPageTest
         await Expect(Page.Locator("#endlessSpinInput")).ToBeCheckedAsync();
     }
 
+    [Test]
+    public async Task Station_Discover_Modal_Searches_And_Adds_Podcast_To_Current_Station()
+    {
+        var stationsService = _factory.Services.GetRequiredService<Ohrbob.Web.Services.StationsApiService>();
+        var station = await stationsService.CreateStationAsync(_testAccountId, new Station
+        {
+            AccountId = _testAccountId,
+            Name = $"Station Discover {Guid.NewGuid():N}",
+            Feeds = Array.Empty<string>()
+        });
+        Assert.That(station, Is.Not.Null);
+
+        var feedUrl = $"https://example.com/station-discover-{Guid.NewGuid():N}.xml";
+        var feedTitle = $"Station Discover Podcast {Guid.NewGuid():N}";
+        var searchRequests = new List<string>();
+
+        var mongo = new MongoClient("mongodb://localhost:27019");
+        var feedsCollection = mongo.GetDatabase("OhrbobData").GetCollection<Feed>("FeedCollection");
+        var seededFeed = new Feed
+        {
+            Id = $"station-discover-{Guid.NewGuid():N}",
+            Url = feedUrl,
+            Title = feedTitle,
+            Description = "A seeded podcast for the station discover modal.",
+            CreatedAt = DateTime.UtcNow
+        };
+        await feedsCollection.InsertOneAsync(seededFeed);
+
+        try
+        {
+            await Page.RouteAsync("**/Discover/Search**", async route =>
+            {
+                searchRequests.Add(route.Request.Url);
+                var body = $@"<div class=""discover-results__head""><h2 class=""discover-results__title"">results</h2></div>
+<div class=""col""><div class=""card-feed h-100 podcast-card"" data-feed-url=""{feedUrl}"" data-feed-title=""{feedTitle}"">
+<div class=""card-feed-art podcast-card-cover""><button type=""button"" class=""card-feed-add"" data-station-modal-open data-feed-url=""{feedUrl}"" data-feed-title=""{feedTitle}""><i class=""bi bi-plus-lg""></i></button></div>
+<div class=""card-feed-body""><h3 class=""card-feed-title"">{feedTitle}</h3></div></div></div>";
+                await route.FulfillAsync(new() { Status = 200, ContentType = "text/html", Body = body });
+            });
+
+            await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Edit/{station!.Id}");
+            await Expect(Page.Locator("h1 #stationNameDisplay")).ToBeVisibleAsync(new() { Timeout = 10000 });
+
+            var discoverButton = Page.Locator("#stationDiscoverBtn");
+            await Expect(discoverButton).ToBeVisibleAsync();
+            await discoverButton.ClickAsync();
+
+            var modal = Page.Locator("#stationDiscoverModal");
+            await Expect(modal).ToBeVisibleAsync(new() { Timeout = 5000 });
+            await Page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'station-discover-search'");
+
+            await Page.Locator("#station-discover-search").PressSequentiallyAsync("modal test", new() { Delay = 50 });
+
+            var card = Page.Locator("#station-discover-results .podcast-card");
+            await Expect(card).ToBeVisibleAsync(new() { Timeout = 10000 });
+            await Expect(card).ToContainTextAsync(feedTitle);
+            Assert.That(searchRequests, Has.Some.Contains("query=modal"));
+
+            await card.Locator(".card-feed-add").ClickAsync();
+
+            await Expect(Page.Locator("#toast-body-text"))
+                .ToContainTextAsync($"Added podcast to: {station.Name}", new() { Timeout = 10000 });
+            await Expect(modal).Not.ToBeVisibleAsync(new() { Timeout = 5000 });
+            Assert.That(Page.Url, Does.Contain($"/Stations/Edit/{station.Id}"));
+
+            var updated = await stationsService.GetStationByIdAsync(station.Id);
+            Assert.That(updated?.Feeds, Does.Contain(feedUrl));
+            await Expect(Page.Locator($"#rotationContainer .rotation-item[data-url=\"{feedUrl}\"]"))
+                .ToBeVisibleAsync(new() { Timeout = 10000 });
+        }
+        finally
+        {
+            await feedsCollection.DeleteOneAsync(f => f.Id == seededFeed.Id);
+        }
+    }
+
     private async Task ClickStationMoreMenuItemAsync(string itemSelector)
     {
         await Page.ClickAsync("#stationMoreMenuBtn");

@@ -204,14 +204,14 @@
                         ', end ' + formatTime(state.suggestedEndOffset) + ' from the end (' +
                         (state.suggestionCount === 1 ? '1 edit' : state.suggestionCount + ' edits') + ').');
                 } else {
-                    parts.push('No suggestion yet. Your pair is the first for this feed.');
+                    parts.push('No suggestion yet. Your pair is the first for this podcast.');
                 }
             } else if (hasSuggestion()) {
                 parts.push('Using the suggestion: start ' + formatTime(state.suggestedStart) +
                     ', end ' + formatTime(state.suggestedEndOffset) + ' from the end (' +
                     (state.suggestionCount === 1 ? '1 edit' : state.suggestionCount + ' edits') + ').');
             } else {
-                parts.push('No markers yet. Set the first pair for this feed.');
+                parts.push('No markers yet. Set the first pair for this podcast.');
             }
             el.suggestion.textContent = parts.join(' ');
             if (el.useSuggestionButton) {

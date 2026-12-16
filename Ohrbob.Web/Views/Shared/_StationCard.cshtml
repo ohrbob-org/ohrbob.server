@@ -44,11 +44,11 @@
                 <a asp-action="Edit" asp-route-id="@dto.Station.Id">@dto.Station.Name</a>
             </h2>
             <p class="card-station-meta">
-                <span class="card-station-count">@feedCount @(feedCount == 1 ? "feed" : "feeds")</span>
+                <span class="card-station-count">@feedCount @(feedCount == 1 ? "podcast" : "podcasts")</span>
                 <span class="status-label">@(dto.Station.IsPublic ? "Public" : "Private")</span>
                 @if (dto.IsUpdating)
                 {
-                    <span class="status-label is-compiling" title="Updating feeds...">
+                    <span class="status-label is-compiling" title="Updating podcasts...">
                         <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>Compiling...
                     </span>
                 }

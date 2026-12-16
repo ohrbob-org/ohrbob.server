@@ -2432,6 +2432,90 @@ body.with-player .app-toast-container {
     cursor: wait;
 }
 
+.editor-discover-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    margin: 0 0 24px;
+    padding: 12px 14px;
+    border: 1px dashed var(--metro-hairline);
+    border-radius: 0;
+    background: transparent;
+    color: var(--metro-muted);
+    font-family: var(--metro-body);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1;
+    text-transform: lowercase;
+    cursor: pointer;
+    transition: color var(--metro-transition), border-color var(--metro-transition), background-color var(--metro-transition);
+}
+
+.editor-discover-btn:hover,
+.editor-discover-btn:focus {
+    border-color: var(--metro-orange);
+    background: color-mix(in srgb, var(--metro-orange) 8%, transparent);
+    color: var(--metro-orange);
+}
+
+.editor-discover-btn .bi {
+    font-size: 14px;
+}
+
+.station-discover-search {
+    margin: 0 0 16px;
+}
+
+#station-discover-search {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 2px solid var(--metro-hairline);
+    border-radius: 0;
+    background: transparent;
+    color: var(--metro-ink);
+    font-family: var(--metro-body);
+    font-size: 16px;
+    line-height: 1.4;
+    box-shadow: none;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+#station-discover-search::placeholder {
+    color: var(--metro-muted);
+}
+
+#station-discover-search:focus {
+    outline: 0;
+    border-bottom-color: var(--metro-orange);
+    box-shadow: none;
+}
+
+#station-discover-search:focus-visible {
+    outline: 2px solid var(--metro-orange);
+    outline-offset: 4px;
+}
+
+.station-discover-results {
+    margin-top: 4px;
+}
+
+.station-discover-results .podcast-card {
+    cursor: default;
+}
+
+.station-discover-results .card-feed-add {
+    opacity: 1;
+}
+
 #rotationContainer,
 #resolvedList {
     padding: 0 0 24px;

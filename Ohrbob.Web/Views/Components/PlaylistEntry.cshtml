@@ -74,7 +74,7 @@
         Variant = EpisodeCardVariant.Feed,
         FeedEpisode = new PodcastEpisode
         {
-            Title = "How the city wakes up (feed details)",
+            Title = "How the city wakes up (podcast details)",
             Link = "https://example.com/episode-1",
             EnclosureUrl = "https://example.com/episode-1.mp3",
             Description = "<p>A walk through the early streets before the shops open.</p>",
@@ -87,7 +87,7 @@
 
 <partial name="_DemoHeader" model="@("playlist entry")" />
 
-<p class="metro-hint">The station editor's episode row: playing, completed and normal, with the feed colour rule.</p>
+<p class="metro-hint">The station editor's episode row: playing, completed and normal, with the podcast colour rule.</p>
 
 <ul class="list-group" id="resolvedList">
     @foreach (var item in items)
@@ -96,7 +96,7 @@
     }
 </ul>
 
-<p class="metro-hint">The same card in its feed-details variant.</p>
+<p class="metro-hint">The same card in its podcast-details variant.</p>
 
 <div class="episode-list">
     <partial name="_EpisodeCard" model="feedCard" />

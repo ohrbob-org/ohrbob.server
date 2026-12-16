@@ -36,7 +36,7 @@ public class FeedsApiService : OhrbobApiService
             var feed = await response.Content.ReadFromJsonAsync<FeedRefreshResultDto>();
             return new FeedRefreshApiResult(
                 feed,
-                feed == null ? "The feed returned no data." : null);
+                feed == null ? "The podcast returned no data." : null);
         }
 
         string? detail = null;
@@ -53,7 +53,7 @@ public class FeedsApiService : OhrbobApiService
         return new FeedRefreshApiResult(
             null,
             string.IsNullOrWhiteSpace(detail)
-                ? $"The feed could not be refreshed ({(int)response.StatusCode})."
+                ? $"The podcast could not be refreshed ({(int)response.StatusCode})."
                 : detail);
     }
 

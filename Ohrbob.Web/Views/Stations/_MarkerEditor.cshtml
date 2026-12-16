@@ -10,11 +10,11 @@
 
 @if (Model.Episode == null)
 {
-    <p class="fm-empty-hint">Select an episode in the playlist to edit its feed’s markers.</p>
+    <p class="fm-empty-hint">Select an episode in the playlist to edit its podcast’s markers.</p>
 }
 else
 {
-    <section class="fm-panel fm-panel--embedded" aria-label="Feed markers"
+    <section class="fm-panel fm-panel--embedded" aria-label="Podcast markers"
              style="--fm-accent: @accent; --fm-ink: @ink">
         <div class="fm-feed-head">
             <span class="fm-feed-head__dot" style="background: @accent" aria-hidden="true"></span>
@@ -92,7 +92,7 @@ else
 
             <p class="fm-hint">
                 Drag the bars or type a position. The start marker is measured from the beginning,
-                the end marker backwards from the end, so one pair fits every episode of this feed.
+                the end marker backwards from the end, so one pair fits every episode of this podcast.
             </p>
             @Html.AntiForgeryToken()
         </div>
