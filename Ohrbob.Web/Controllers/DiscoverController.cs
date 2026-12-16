@@ -15,6 +15,12 @@ public class AddFeedRequest
     public string? NewStationName { get; set; }
 }
 
+public class RemoveFeedRequest
+{
+    public string FeedUrl { get; set; } = string.Empty;
+    public string StationId { get; set; } = string.Empty;
+}
+
 [Authorize]
 public class DiscoverController : Controller
 {
@@ -42,6 +48,12 @@ public class DiscoverController : Controller
         }
 
         ViewBag.CategoryRoster = await _recommendationService.GetCategoryRosterAsync();
+
+        var accountId = GetAccountId();
+        ViewBag.Stations = accountId != null
+            ? await _stationsService.GetStationsByAccountIdAsync(accountId) ?? new List<Ohrbob.Server.Shared.Requests.StationWithFeedsDto>()
+            : new List<Ohrbob.Server.Shared.Requests.StationWithFeedsDto>();
+
         return View(await _recommendationService.BuildLanesAsync());
     }
 
@@ -99,6 +111,39 @@ public class DiscoverController : Controller
     }
 
     [HttpPost]
+    public async Task<IActionResult> RemoveFeed([FromBody] RemoveFeedRequest request)
+    {
+        var accountId = GetAccountId();
+        if (string.IsNullOrEmpty(accountId)) return Unauthorized();
+
+        if (string.IsNullOrEmpty(request.FeedUrl) || string.IsNullOrEmpty(request.StationId))
+        {
+            return StatusCode(422, "Invalid feed data.");
+        }
+
+        var station = await _stationsService.GetStationByIdAsync(request.StationId);
+        if (station == null || station.AccountId != accountId)
+        {
+            return StatusCode(404, "Station not found.");
+        }
+
+        station.Feeds = (station.Feeds ?? Array.Empty<string>())
+            .Where(f => !string.Equals(f, request.FeedUrl, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (station.Schedule?.Feeds != null)
+        {
+            station.Schedule.Feeds.RemoveAll(f =>
+                string.Equals(f.Url, request.FeedUrl, StringComparison.OrdinalIgnoreCase));
+        }
+
+        await _stationsService.UpdateStationAsync(station);
+
+        var payload = new { showToast = new { message = $"Removed podcast from: {station.Name}", type = "success" } };
+        Response.Headers["HX-Trigger"] = System.Text.Json.JsonSerializer.Serialize(payload);
+        return StatusCode(204);
+    }
+
+    [HttpPost]
     public async Task<IActionResult> AddFeed([FromBody] AddFeedRequest request)
     {
         var accountId = GetAccountId();
@@ -118,6 +163,8 @@ public class DiscoverController : Controller
         {
             var createdStationNames = new List<string>();
             var updatedStationNames = new List<string>();
+            var addedStationId = string.Empty;
+            var addedStationName = string.Empty;
 
             // 1. Create New Station if checked
             if (request.CreateNewStation)
@@ -134,6 +181,8 @@ public class DiscoverController : Controller
                 };
                 var created = await _stationsService.CreateStationAsync(accountId, newStation);
                 createdStationNames.Add(targetName);
+                addedStationId = created?.Id ?? string.Empty;
+                addedStationName = targetName;
 
                 // Add to active profile
                 var activeId = HttpContext.Request.Cookies["Ohrbob_ActiveProfileId"];
@@ -157,6 +206,10 @@ public class DiscoverController : Controller
                     if (station == null || station.AccountId != accountId) continue;
 
                     var feeds = station.Feeds?.ToList() ?? new List<string>();
+                    if (feeds.Any(f => string.Equals(f, request.FeedUrl, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        continue;
+                    }
                     feeds.Add(request.FeedUrl);
                     station.Feeds = feeds.ToArray();
 
@@ -166,6 +219,11 @@ public class DiscoverController : Controller
 
                     await _stationsService.UpdateStationAsync(station);
                     updatedStationNames.Add(station.Name);
+                    if (string.IsNullOrEmpty(addedStationId))
+                    {
+                        addedStationId = station.Id;
+                        addedStationName = station.Name;
+                    }
                 }
             }
 
@@ -179,13 +237,18 @@ public class DiscoverController : Controller
             {
                 msg = $"Created new station: {createdStationNames[0]}";
             }
-            else
+            else if (updatedStationNames.Count > 0)
             {
                 msg = $"Added podcast to: {string.Join(", ", updatedStationNames)}";
             }
+            else
+            {
+                msg = "This podcast is already in the selected station.";
+            }
 
             var payload = new { 
-                stationAdded = "", 
+                stationAdded = addedStationId,
+                stationName = addedStationName,
                 showToast = new { message = msg, type = "success" } 
             };
             Response.Headers["HX-Trigger"] = System.Text.Json.JsonSerializer.Serialize(payload);

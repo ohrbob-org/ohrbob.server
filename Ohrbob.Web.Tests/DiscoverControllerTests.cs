@@ -162,6 +162,7 @@ public class DiscoverControllerTests
 
         var hxTrigger = _controller.Response.Headers["HX-Trigger"].ToString();
         Assert.That(hxTrigger, Does.Contain("Created new station: My New Station"));
+        Assert.That(hxTrigger, Does.Contain("new-station-123"));
     }
 
     [Test]
@@ -195,6 +196,83 @@ public class DiscoverControllerTests
 
         var hxTrigger = _controller.Response.Headers["HX-Trigger"].ToString();
         Assert.That(hxTrigger, Does.Contain("Added podcast to: Station One, Station Two"));
+        Assert.That(hxTrigger, Does.Contain("station-1"));
+    }
+
+    [Test]
+    public async Task AddFeed_WhenStationAlreadyHasFeed_DoesNotAddDuplicate()
+    {
+        var request = new AddFeedRequest
+        {
+            FeedUrl = "https://test.feed",
+            FeedTitle = "Some Title",
+            StationIds = new List<string> { "station-1" }
+        };
+        var station = new Station
+        {
+            Id = "station-1",
+            Name = "Station One",
+            AccountId = TestAccountId,
+            Feeds = new[] { "https://test.feed" }
+        };
+        _stationsServiceMock.Setup(s => s.GetStationByIdAsync("station-1")).ReturnsAsync(station);
+
+        var result = await _controller.AddFeed(request);
+
+        Assert.That(result, Is.InstanceOf<StatusCodeResult>());
+        Assert.That((result as StatusCodeResult)!.StatusCode, Is.EqualTo(204));
+        _stationsServiceMock.Verify(s => s.UpdateStationAsync(It.IsAny<Station>()), Times.Never);
+    }
+
+    [Test]
+    public async Task RemoveFeed_RemovesFromFeedsAndSchedule_AndReturnsToast()
+    {
+        var station = new Station
+        {
+            Id = "station-1",
+            Name = "Station One",
+            AccountId = TestAccountId,
+            Feeds = new[] { "https://test.feed", "https://other.feed" },
+            Schedule = new StationSchedule
+            {
+                Feeds = new List<StationFeedSchedule>
+                {
+                    new StationFeedSchedule { Url = "https://test.feed" },
+                    new StationFeedSchedule { Url = "https://other.feed" }
+                }
+            }
+        };
+        _stationsServiceMock.Setup(s => s.GetStationByIdAsync("station-1")).ReturnsAsync(station);
+
+        var result = await _controller.RemoveFeed(new RemoveFeedRequest
+        {
+            FeedUrl = "https://test.feed",
+            StationId = "station-1"
+        });
+
+        Assert.That(result, Is.InstanceOf<StatusCodeResult>());
+        Assert.That((result as StatusCodeResult)!.StatusCode, Is.EqualTo(204));
+        Assert.That(station.Feeds, Is.EqualTo(new[] { "https://other.feed" }));
+        Assert.That(station.Schedule.Feeds.Select(f => f.Url), Is.EqualTo(new[] { "https://other.feed" }));
+        _stationsServiceMock.Verify(s => s.UpdateStationAsync(station), Times.Once);
+        Assert.That(_controller.Response.Headers["HX-Trigger"].ToString(), Does.Contain("Removed podcast from: Station One"));
+    }
+
+    [Test]
+    public async Task RemoveFeed_ForAnotherAccountsStation_Returns404()
+    {
+        _stationsServiceMock.Setup(s => s.GetStationByIdAsync("station-1"))
+            .ReturnsAsync(new Station { Id = "station-1", AccountId = "someone-else" });
+
+        var result = await _controller.RemoveFeed(new RemoveFeedRequest
+        {
+            FeedUrl = "https://test.feed",
+            StationId = "station-1"
+        });
+
+        Assert.That(result, Is.InstanceOf<ObjectResult>());
+        Assert.That((result as ObjectResult)!.StatusCode, Is.EqualTo(404));
+        _stationsServiceMock.Verify(s => s.UpdateStationAsync(It.IsAny<Station>()), Times.Never);
     }
 
     [Test]

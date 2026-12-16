@@ -137,7 +137,7 @@ public class MetroShareStreamTests : E2EPageTest
     }
 
     [Test]
-    public async Task ShareModalsUseSquareCheckboxes()
+    public async Task ShareModalUsesOneClickStationRows()
     {
         var station = await SeedShareStationAsync("#457B9D");
         SignIn();
@@ -147,10 +147,10 @@ public class MetroShareStreamTests : E2EPageTest
 
         var modal = Page.Locator(".share-modal.show");
         await Expect(modal).ToBeVisibleAsync(new() { Timeout = 15000 });
-        var checkbox = modal.Locator(".form-check-input").First;
-        await Expect(checkbox).ToHaveCountAsync(1);
-        Assert.That(await checkbox.EvaluateAsync<string>("el => getComputedStyle(el).borderRadius"),
-            Is.EqualTo("0px"), "share-modal checkboxes must be square");
+        var row = modal.Locator(".station-picker-row").First;
+        await Expect(row).ToBeVisibleAsync();
+        Assert.That(await row.Locator(".station-picker-main").EvaluateAsync<string>("el => getComputedStyle(el).borderRadius"),
+            Is.EqualTo("0px"), "share-modal station rows must be square");
     }
 
     [Test]
