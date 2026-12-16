@@ -157,6 +157,19 @@ public class OnboardingTests : E2EPageTest
             Assert.That(chrome[3], Is.GreaterThan(0), "brandline logo must load");
         });
 
+        // The minimal brandline uses the full colour logo and split-colour wordmark.
+        await Expect(Page.Locator(".minimal-brandline .ohrbob-logo-icon img"))
+            .ToHaveAttributeAsync("src", "/images/ohrbob-logo.svg");
+        var wordmarkColors = await Page.EvaluateAsync<string[]>(@"() => [
+            getComputedStyle(document.querySelector('.minimal-brandline .char-1')).color,
+            getComputedStyle(document.querySelector('.minimal-brandline .char-3')).color
+        ]");
+        Assert.Multiple(() =>
+        {
+            Assert.That(wordmarkColors[0], Is.EqualTo("rgb(255, 255, 255)"), "wordmark default letters are white");
+            Assert.That(wordmarkColors[1], Is.EqualTo("rgb(255, 154, 0)"), "wordmark accent letters are orange");
+        });
+
         // Podcasts must be picked manually: no automatic preselection based on station name.
         var finishBtn = Page.Locator("#finish-form button[type='submit']");
         await Expect(finishBtn).ToBeVisibleAsync();

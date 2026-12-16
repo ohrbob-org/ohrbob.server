@@ -4397,18 +4397,16 @@ body.minimal-shell.metro-night .minimal-brandline {
     text-decoration: none;
 }
 
-.minimal-brandline__brand img {
+.minimal-brandline__brand .ohrbob-logo-icon img {
+    display: block;
     width: 44px;
     height: 44px;
     object-fit: contain;
 }
 
-.minimal-brandline__name {
-    font-family: var(--metro-display);
+.minimal-brandline__brand .ohrbob-logo-text {
     font-size: 24px;
-    font-weight: 700;
     line-height: 1;
-    letter-spacing: -0.01em;
 }
 
 .minimal-brandline__kicker {
