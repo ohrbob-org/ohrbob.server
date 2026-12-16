@@ -94,9 +94,13 @@ public class ProfilesTests : E2EPageTest
         await Page.GotoAsync($"{_factory.ServerAddress}/Profiles");
 
         await Page.Locator(".profile-card__cog").First.ClickAsync();
+        await Page.WaitForFunctionAsync("() => typeof window.__ohrbobProfileEditCleanup === 'function'");
         await Page.Locator("[data-hue-slider]").EvaluateAsync(
             "(el) => { el.value = '60'; el.dispatchEvent(new Event('input', { bubbles: true })); }");
-        await Page.Locator("input[type='submit']").ClickAsync();
+        await Expect(Page.Locator("#profileDirtyStar")).ToBeVisibleAsync();
+        await Page.Locator("a.fd-back").ClickAsync();
+        await Expect(Page.Locator("#profileUnsavedModal")).ToBeVisibleAsync();
+        await Page.Locator("#profileSaveChangesBtn").ClickAsync();
 
         await Page.WaitForURLAsync("**/Profiles");
 

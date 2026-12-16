@@ -314,6 +314,100 @@ public class MetroProfilesTests : E2EPageTest
     }
 
     [Test]
+    public async Task Edit_ShowsDirtyAsterisk_AndSaveOnLeaveContinuesToDestination()
+    {
+        await Page.GotoAsync($"{_factory.ServerAddress}/Profiles/Edit/{_profileId}");
+
+        await Expect(Page.Locator("#profileEditTitle")).ToHaveTextAsync("edit profile");
+        await Expect(Page.Locator("#profileDirtyStar")).ToBeHiddenAsync();
+        await Expect(Page.Locator("a.fd-back")).ToContainTextAsync("profiles");
+
+        var portrait = Page.Locator(".profile-portrait-option:not(.is-selected)").First;
+        await Expect(portrait).ToBeVisibleAsync();
+        var portraitKey = await portrait.GetAttributeAsync("data-portrait");
+        Assert.That(portraitKey, Is.Not.Null.And.Not.Empty);
+        await portrait.ClickAsync();
+        await Expect(Page.Locator("[data-portrait-value]")).ToHaveValueAsync(portraitKey!);
+
+        await Expect(Page.Locator("#profileDirtyStar")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#profileEditTitle")).ToHaveTextAsync("edit profile*");
+
+        // Leaving while dirty asks first and keeps the editor on screen.
+        await Page.Locator(".app-nav-link", new() { HasTextString = "Discover" }).ClickAsync();
+        var modal = Page.Locator("#profileUnsavedModal");
+        await Expect(modal).ToBeVisibleAsync();
+        Assert.That(Page.Url, Does.Contain($"/Profiles/Edit/{_profileId}"));
+
+        // Cancel keeps the edit page and its dirty state.
+        await modal.Locator(".btn-secondary").ClickAsync();
+        await Expect(modal).Not.ToBeVisibleAsync();
+        await Expect(Page.Locator("#profileEditTitle")).ToHaveTextAsync("edit profile*");
+
+        // Saving continues to the destination the user clicked.
+        await Page.Locator(".app-nav-link", new() { HasTextString = "Discover" }).ClickAsync();
+        await Expect(modal).ToBeVisibleAsync();
+        await Page.Locator("#profileSaveChangesBtn").ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Discover"),
+            new() { Timeout = 10000 });
+
+        var saved = await _factory.Services.GetRequiredService<ProfilesApiService>().GetProfileByIdAsync(_profileId);
+        Assert.That(saved, Is.Not.Null);
+        Assert.That(saved!.Portrait, Is.EqualTo(portraitKey));
+        Assert.That(saved.AllowedStationIds, Does.Contain(_stationId),
+            "saving a portrait must not clear allowed stations");
+    }
+
+    [Test]
+    public async Task Edit_BrowserBackWhileDirtyShowsSaveDiscardModal()
+    {
+        await Page.GotoAsync($"{_factory.ServerAddress}/Profiles");
+        await Page.Locator(".profile-card__cog").First.ClickAsync();
+        await Expect(Page).ToHaveURLAsync(
+            new System.Text.RegularExpressions.Regex($"/Profiles/Edit/{_profileId}"));
+        await Page.WaitForFunctionAsync("() => typeof window.__ohrbobProfileEditCleanup === 'function'");
+
+        var portrait = Page.Locator(".profile-portrait-option:not(.is-selected)").First;
+        await Expect(portrait).ToBeVisibleAsync();
+        await portrait.ClickAsync();
+        await Expect(Page.Locator("#profileDirtyStar")).ToBeVisibleAsync();
+
+        await Page.EvaluateAsync("() => history.back()");
+        var modal = Page.Locator("#profileUnsavedModal");
+        await Expect(modal).ToBeVisibleAsync(new() { Timeout = 5000 });
+        Assert.That(Page.Url, Does.Contain($"/Profiles/Edit/{_profileId}"));
+
+        await Page.Locator("#profileDiscardChangesBtn").ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Profiles$"),
+            new() { Timeout = 10000 });
+    }
+
+    [Test]
+    public async Task Edit_DiscardOnLeaveKeepsOriginalProfile()
+    {
+        var profileService = _factory.Services.GetRequiredService<ProfilesApiService>();
+        var original = await profileService.GetProfileByIdAsync(_profileId);
+        Assert.That(original, Is.Not.Null);
+
+        await Page.GotoAsync($"{_factory.ServerAddress}/Profiles/Edit/{_profileId}");
+        var portrait = Page.Locator(".profile-portrait-option:not(.is-selected)").First;
+        await Expect(portrait).ToBeVisibleAsync();
+        await portrait.ClickAsync();
+        await Expect(Page.Locator("#profileDirtyStar")).ToBeVisibleAsync();
+
+        await Page.Locator("a.fd-back").ClickAsync();
+        var modal = Page.Locator("#profileUnsavedModal");
+        await Expect(modal).ToBeVisibleAsync();
+        await Page.Locator("#profileDiscardChangesBtn").ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Profiles$"),
+            new() { Timeout = 10000 });
+
+        var after = await profileService.GetProfileByIdAsync(_profileId);
+        Assert.That(after, Is.Not.Null);
+        Assert.That(after!.Portrait, Is.EqualTo(original!.Portrait));
+        Assert.That(after.AllowedStationIds, Does.Contain(_stationId));
+    }
+
+    [Test]
     public async Task Profiles_Fit390WithoutPageOverflow()
     {
         await Page.SetViewportSizeAsync(390, 844);

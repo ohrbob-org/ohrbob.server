@@ -585,6 +585,14 @@ button.profile-portrait-option.is-selected {
     max-width: none;
 }
 
+.profile-back {
+    --fd-accent: var(--metro-orange);
+}
+
+.profile-dirty-star {
+    color: var(--metro-orange);
+}
+
 .profile-pane {
     max-width: 560px;
 }
@@ -1668,7 +1676,7 @@ body.with-player .app-toast-container {
     align-items: flex-end;
     justify-content: space-between;
     gap: 16px 24px;
-    padding: 0 0 26px;
+    padding: 0;
     margin-bottom: 0;
 }
 
@@ -2143,10 +2151,6 @@ body.with-player .app-toast-container {
 }
 
 @media (max-width: 575.98px) {
-    .page-head {
-        padding-top: 24px;
-    }
-
     .page-head__action {
         padding: 9px 12px;
     }

@@ -21,10 +21,14 @@
     };
 }
 
+<a class="fd-back profile-back" asp-action="Index">
+    <i class="bi bi-arrow-left" aria-hidden="true"></i> profiles
+</a>
+
 <div class="page-head">
     <div class="page-head__text">
         <p class="metro-kicker" aria-hidden="true">profiles</p>
-        <h1 class="metro-title metro-title--compact">edit profile</h1>
+        <h1 class="metro-title metro-title--compact" id="profileEditTitle">edit profile<span class="profile-dirty-star" id="profileDirtyStar" hidden></span></h1>
     </div>
 </div>
 
@@ -32,6 +36,7 @@
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
     <input type="hidden" asp-for="Id" />
     <input type="hidden" asp-for="AccountId" />
+    <input type="hidden" name="returnUrl" id="profileReturnUrl" value="" />
 
     <div id="profileTabs" data-panorama>
         <partial name="_Panorama" model="pivotTabs" />
@@ -105,17 +110,35 @@
             </div>
         </div>
     </div>
-
-    <div class="profile-form__actions form-actions">
-        <input type="submit" value="Save" class="btn btn-primary" />
-        <a asp-action="Index" class="btn btn-ghost">Back to List</a>
-    </div>
 </form>
 
 @if (profileCount > 1)
 {
     <form asp-action="Delete" asp-route-id="@Model.Id" method="post" hx-boost="false" id="profile-delete-form" class="profile-delete" hidden></form>
 }
+
+<div class="modal fade" id="profileUnsavedModal" tabindex="-1" aria-labelledby="profileUnsavedModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content editor-modal">
+            <div class="metro-modal-accent"></div>
+            <div class="modal-header">
+                <h5 class="modal-title" id="profileUnsavedModalLabel">Unsaved changes</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-body">
+                You have unsaved changes to this profile. Do you want to save them before leaving?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-outline-danger" id="profileDiscardChangesBtn">Discard</button>
+                <button type="button" class="btn btn-primary" id="profileSaveChangesBtn">Save changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Loaded with the view content so htmx re-executes it after a boosted navigation (which drops layout sections). *@
+<script src="~/js/profile-edit.js" asp-append-version="true"></script>
 
 @section Scripts {
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}

@@ -89,7 +89,7 @@ public class ProfilesController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(string id, Profile profile, List<string> selectedStations)
+    public async Task<IActionResult> Edit(string id, Profile profile, List<string> selectedStations, string? returnUrl = null)
     {
         var accountId = GetAccountId();
         if (string.IsNullOrEmpty(accountId)) return Forbid();
@@ -109,10 +109,14 @@ public class ProfilesController : Controller
 
         if (ModelState.IsValid)
         {
-            // Update profile info
+            // Update profile info. Preserve fields the edit form does not post so
+            // saving a portrait or hue shift cannot wipe station assignments.
             profile.AccountId = accountId;
-            profile.StreamToken = existingProfile.StreamToken; // ensure it isn't wiped out
+            profile.StreamToken = existingProfile.StreamToken;
             profile.SubscribedStationIds = existingProfile.SubscribedStationIds ?? Array.Empty<string>();
+            profile.AllowedStationIds = existingProfile.AllowedStationIds?.ToArray() ?? Array.Empty<string>();
+            profile.LastActiveStationId = existingProfile.LastActiveStationId;
+            profile.LastActiveEpisodeId = existingProfile.LastActiveEpisodeId;
             await _profilesService.UpdateProfileAsync(profile);
 
             // Handle stations assignments
@@ -131,6 +135,11 @@ public class ProfilesController : Controller
             foreach (var sId in toRemove)
             {
                 await _profilesService.RemoveStationFromProfileAsync(id, sId);
+            }
+
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return LocalRedirect(returnUrl);
             }
 
             return RedirectToAction(nameof(Index));

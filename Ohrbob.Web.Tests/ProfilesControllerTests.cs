@@ -74,4 +74,73 @@ public class ProfilesControllerTests
             profile.StreamToken == "token" &&
             profile.SubscribedStationIds.SequenceEqual(new[] { "st-1", "st-2" }))), Times.Once);
     }
+
+    [Test]
+    public async Task EditProfile_Post_SavingPortraitPreservesAllowedStationIds()
+    {
+        var existing = new Profile
+        {
+            Id = "p1",
+            AccountId = TestAccountId,
+            Name = "Main",
+            StreamToken = "token",
+            AllowedStationIds = new[] { "st-1", "st-2" },
+            LastActiveStationId = "st-2",
+            LastActiveEpisodeId = "ep-1"
+        };
+        _profiles.Setup(p => p.GetProfileByIdAsync("p1")).ReturnsAsync(existing);
+
+        // The edit form does not round-trip AllowedStationIds; stations are posted
+        // as selectedStations instead. Saving a portrait must not clear them.
+        var posted = new Profile
+        {
+            Id = "p1",
+            AccountId = TestAccountId,
+            Name = "Main",
+            Portrait = "arctic_fox_00001_.webp",
+            HueOffset = 45,
+            AllowedStationIds = Array.Empty<string>()
+        };
+
+        var result = await CreateController().Edit("p1", posted, new List<string> { "st-1", "st-2" });
+
+        Assert.That(result, Is.InstanceOf<RedirectToActionResult>());
+        _profiles.Verify(p => p.UpdateProfileAsync(It.Is<Profile>(profile =>
+            profile.Portrait == "arctic_fox_00001_.webp" &&
+            profile.HueOffset == 45 &&
+            profile.AllowedStationIds.SequenceEqual(new[] { "st-1", "st-2" }) &&
+            profile.LastActiveStationId == "st-2" &&
+            profile.LastActiveEpisodeId == "ep-1")), Times.Once);
+        _profiles.Verify(p => p.AddStationToProfileAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        _profiles.Verify(p => p.RemoveStationFromProfileAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Test]
+    public async Task EditProfile_Post_RedirectsToLocalReturnUrl()
+    {
+        var existing = new Profile
+        {
+            Id = "p1",
+            AccountId = TestAccountId,
+            Name = "Main",
+            StreamToken = "token"
+        };
+        _profiles.Setup(p => p.GetProfileByIdAsync("p1")).ReturnsAsync(existing);
+
+        var posted = new Profile
+        {
+            Id = "p1",
+            AccountId = TestAccountId,
+            Name = "Main",
+            Color = "#ffffff"
+        };
+
+        var controller = CreateController();
+        controller.Url = Mock.Of<IUrlHelper>(u => u.IsLocalUrl(It.IsAny<string>()) == true);
+
+        var result = await controller.Edit("p1", posted, new List<string>(), "/Discover");
+
+        Assert.That(result, Is.InstanceOf<LocalRedirectResult>());
+        Assert.That(((LocalRedirectResult)result).Url, Is.EqualTo("/Discover"));
+    }
 }
