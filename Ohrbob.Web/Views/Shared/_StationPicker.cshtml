@@ -1,0 +1,56 @@
+@model Ohrbob.Web.Models.StationPickerViewModel
+@{
+    var feeds = Model.Stations;
+    var inputId = "station-picker-new-name-" + Guid.NewGuid().ToString("N");
+}
+
+<div class="station-picker"
+     data-station-picker
+     data-feed-url="@Model.FeedUrl"
+     data-feed-title="@Model.FeedTitle">
+    <div class="station-picker-list" data-station-list>
+        @foreach (var station in feeds)
+        {
+            var feedCount = station.Station.Feeds?.Length ?? 0;
+            <div class="station-picker-row"
+                 data-station-row
+                 data-station-id="@station.Station.Id"
+                 data-station-name="@station.Station.Name"
+                 data-feeds="@string.Join(";", station.Station.Feeds ?? Array.Empty<string>())">
+                <button type="button" class="station-picker-main" data-station-add
+                        role="checkbox" aria-checked="false">
+                    <span class="station-picker-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+                    <span class="station-picker-name">@station.Station.Name</span>
+                    <span class="station-picker-meta" data-station-meta>@feedCount @(feedCount == 1 ? "feed" : "feeds")</span>
+                </button>
+                <a class="station-picker-edit"
+                   href="@Url.Action("Edit", "Stations", new { id = station.Station.Id })"
+                   hx-boost="false"
+                   title="Edit @station.Station.Name"
+                   aria-label="Edit @station.Station.Name">
+                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                </a>
+            </div>
+        }
+    </div>
+
+    <p class="station-picker-empty" data-station-empty @(feeds.Count > 0 ? "hidden" : null)>
+        No stations yet. Create one below to add this podcast.
+    </p>
+
+    <div class="station-picker-new">
+        <label class="visually-hidden" for="@inputId">New station name</label>
+        <input type="text"
+               class="form-control"
+               data-station-new-name
+               id="@inputId"
+               value="@Model.FeedTitle"
+               placeholder="New station name"
+               autocomplete="off">
+        <button type="button" class="station-picker-create" data-station-create>
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Create &amp; add
+        </button>
+    </div>
+
+    <p class="station-picker-status" data-station-status role="status"></p>
+</div>

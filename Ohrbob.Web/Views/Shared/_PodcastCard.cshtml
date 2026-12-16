@@ -67,13 +67,15 @@
 else
 {
     <div class="col">
-        <div class="card-feed h-100 podcast-card">
+        <div class="card-feed h-100 podcast-card"
+             data-feed-url="@feed.Url"
+             data-feed-title="@feed.Title"
+             data-details-url="@detailsUrl"
+             role="link"
+             tabindex="0"
+             aria-label="Open details for @feed.Title">
             <div class="card-feed-art podcast-card-cover">
-                <button type="button"
-                        class="podcast-details-toggle"
-                        aria-expanded="false"
-                        aria-controls="podcast-details-@safeId"
-                        aria-label="Show details for @feed.Title">
+                <div class="podcast-details-toggle">
                     <span class="podcast-cover-media">
                         @if (!string.IsNullOrEmpty(feed.Image))
                         {
@@ -84,18 +86,20 @@ else
                             <span class="card-feed-cover card-feed-cover-empty" role="img" aria-label="No cover art">@((feed.Title.Length > 0 ? feed.Title[0].ToString() : "?").ToUpper())</span>
                         }
                     </span>
-                    <span class="podcast-details-overlay" id="podcast-details-@safeId">
-                        <span class="podcast-details-text">@description</span>
-                    </span>
-                </button>
-                <span class="podcast-details-close" aria-hidden="true">&times;</span>
+                </div>
+                <div class="podcast-details-overlay" id="podcast-details-@safeId">
+                    <a class="podcast-details-text" href="@detailsUrl">@description</a>
+                </div>
                 <span class="card-feed-badge" aria-hidden="true"><i class="bi bi-rss"></i></span>
-                <a class="card-feed-add"
-                   href="@detailsUrl"
-                   aria-label="View details and add @feed.Title to a station"
-                   title="View details and add to a station">
+                <button type="button"
+                        class="card-feed-add"
+                        data-station-modal-open
+                        data-feed-url="@feed.Url"
+                        data-feed-title="@feed.Title"
+                        aria-label="Add @feed.Title to a station"
+                        title="Add this podcast to a station">
                     <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                </a>
+                </button>
             </div>
             <div class="card-feed-body">
                 <h3 class="card-feed-title" title="@feed.Title">

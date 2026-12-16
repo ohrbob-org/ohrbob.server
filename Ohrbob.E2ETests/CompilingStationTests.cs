@@ -281,7 +281,7 @@ public class CompilingStationTests : E2EPageTest
     }
 
     [Test]
-    public async Task Discover_Card_TogglesDescriptionOverlay()
+    public async Task Discover_Card_DescriptionOpensDetailsPage()
     {
         var feed = new Feed
         {
@@ -303,7 +303,6 @@ public class CompilingStationTests : E2EPageTest
 
             var card = Page.Locator(".discover-lane .podcast-card", new PageLocatorOptions { HasTextString = "E2E Details Show" }).First;
             var overlay = card.Locator(".podcast-details-overlay");
-            var toggle = card.Locator(".podcast-details-toggle");
 
             await Expect(card).ToBeVisibleAsync();
             await Expect(overlay).ToHaveTextAsync("An insightful show.");
@@ -314,14 +313,16 @@ public class CompilingStationTests : E2EPageTest
             await Page.Mouse.MoveAsync(0, 0);
             await Expect(overlay).ToBeHiddenAsync();
 
-            await toggle.ClickAsync();
-            await Expect(card).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bis-open\\b"));
-            await Expect(toggle).ToHaveAttributeAsync("aria-expanded", "true");
-            await Expect(overlay).ToBeVisibleAsync();
+            // The whole card opens the details page; the description link is not underlined.
+            var decoration = await card.Locator(".podcast-details-text")
+                .EvaluateAsync<string>("el => getComputedStyle(el).textDecorationLine");
+            Assert.That(decoration, Is.EqualTo("none"));
+            await Expect(card.Locator(".podcast-details-close")).ToHaveCountAsync(0);
 
-            await toggle.ClickAsync();
-            await Expect(card).Not.ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bis-open\\b"));
-            await Expect(toggle).ToHaveAttributeAsync("aria-expanded", "false");
+            await card.Locator(".podcast-details-toggle").ClickAsync();
+            await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Discover/Feed"), new() { Timeout = 20000 });
+            await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 20000 });
+            await Expect(Page.Locator(".fd-feed-title")).ToContainTextAsync("E2E Details Show");
         }
         finally
         {
@@ -376,21 +377,16 @@ public class CompilingStationTests : E2EPageTest
         var searchCard = Page.Locator("#search-results .col").First;
         await searchCard.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
 
-        // The '+' now opens the feed details page; stations are chosen in its add tab.
+        // The '+' opens the station selector modal directly.
         await searchCard.Locator(".card-feed-add").ClickAsync();
-        await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 20000 });
+        var modal = Page.Locator("#discover-station-modal");
+        await Expect(modal).ToBeVisibleAsync(new() { Timeout = 10000 });
+        var picker = modal.Locator("[data-station-picker]");
+        await Expect(picker).ToBeVisibleAsync();
 
-        await Page.Locator("#fd-tab-add").ClickAsync();
-        var form = Page.Locator("#fd-add-form");
-        await Expect(form).ToBeVisibleAsync();
-
-        // Ensure "Create New Station" option is checked (stations exist, so it is unchecked by default)
-        var createNewCheck = form.Locator("input[name='createNewStation']");
-        await createNewCheck.CheckAsync();
-
-        // Confirm Add (this should fail because of limit exceeded!)
-        var confirmBtn = form.Locator("#fd-add-submit");
-        await confirmBtn.ClickAsync();
+        // Creating a new station fails because of the limit.
+        await picker.Locator("[data-station-new-name]").FillAsync("Too Many");
+        await picker.Locator("[data-station-create]").ClickAsync();
 
         // Verify that the red Toast notification appears with the limit exceeded message!
         var toastBody = Page.Locator("#toast-body-text");
@@ -400,23 +396,17 @@ public class CompilingStationTests : E2EPageTest
         var toast = Page.Locator("#liveToast");
         await Expect(toast).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("is-danger"));
 
-        // The add form stays visible and intact.
-        await Expect(form).ToBeVisibleAsync();
-        await Expect(confirmBtn).ToBeVisibleAsync();
+        // The modal stays open and intact.
+        await Expect(modal).ToBeVisibleAsync();
+        await Expect(picker).ToBeVisibleAsync();
 
-        // Uncheck the "Create New" checkbox
-        await createNewCheck.UncheckAsync();
-
-        // Check the "Station 1" checkbox
-        var station1Check = form.Locator("input[name='stationIds']").First;
-        await station1Check.CheckAsync();
-
-        // Confirm Add again (this should now succeed!)
-        await confirmBtn.ClickAsync();
+        // Clicking an existing station row adds directly without closing the modal.
+        await picker.Locator("[data-station-row]", new() { HasTextString = "Station 1" }).Locator("[data-station-add]").ClickAsync();
 
         // Verify that the green success Toast notification appears!
         await Expect(toastBody).ToHaveTextAsync("Added podcast to: Station 1", new() { Timeout = 10000 });
         await Expect(toast).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("is-success"));
+        await Expect(modal).ToBeVisibleAsync();
     }
 
     [Test]
@@ -432,14 +422,15 @@ public class CompilingStationTests : E2EPageTest
         var searchCard = Page.Locator("#search-results .col").First;
         await searchCard.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
 
-        // Open the feed details page and read the URL from its add form.
+        // Open the station selector modal and read the feed URL from its picker.
         await searchCard.Locator(".card-feed-add").ClickAsync();
-        await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 20000 });
-        var detailsUrl = Page.Url;
-
-        var feedUrlInput = Page.Locator("#fd-add-form input[name='feedUrl']");
-        var feedUrl = await feedUrlInput.GetAttributeAsync("value");
+        var modal = Page.Locator("#discover-station-modal");
+        await Expect(modal).ToBeVisibleAsync(new() { Timeout = 10000 });
+        var picker = modal.Locator("[data-station-picker]");
+        var feedUrl = await picker.GetAttributeAsync("data-feed-url");
         Assert.That(feedUrl, Is.Not.Null.And.Not.Empty);
+        await modal.Locator(".btn-close").ClickAsync();
+        await Expect(modal).Not.ToBeVisibleAsync();
 
         // Go to Stations and create 1 station "Duplicate Station" with that dynamic feed URL
         await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
@@ -450,72 +441,44 @@ public class CompilingStationTests : E2EPageTest
         await submitBtn.ClickAsync();
         await Page.WaitForURLAsync("**/Stations");
 
-        // Return to the feed details page.
-        await Page.GotoAsync(detailsUrl);
-        await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 20000 });
-        await Page.Locator("#fd-tab-add").ClickAsync();
+        // Return to Discover, search again and open the station selector modal.
+        await Page.GotoAsync($"{_factory.ServerAddress}/Discover");
+        await Page.FillAsync("input[name='query']", "maus");
+        await Page.PressAsync("input[name='query']", "Enter");
+        var searchCardAgain = Page.Locator("#search-results .col").First;
+        await searchCardAgain.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
+        await searchCardAgain.Locator(".card-feed-add").ClickAsync();
+        await Expect(modal).ToBeVisibleAsync(new() { Timeout = 10000 });
 
-        var form = Page.Locator("#fd-add-form");
-        await Expect(form).ToBeVisibleAsync();
+        var duplicateRow = picker.Locator("[data-station-row]", new() { HasTextString = "Duplicate Station" });
+        await Expect(duplicateRow).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bis-added\\b"));
+        await Expect(duplicateRow.Locator("[data-station-add]")).ToHaveAttributeAsync("aria-checked", "true");
 
-        // Uncheck "Create New Station" if it is checked
-        var createNewCheck = form.Locator("input[name='createNewStation']");
-        if (await createNewCheck.IsCheckedAsync())
-        {
-            await createNewCheck.UncheckAsync();
-        }
-
-        // Check the checkbox for "Duplicate Station"
-        var duplicateCheck = form.Locator("input[name='stationIds']");
-        await duplicateCheck.CheckAsync();
-
-        // Confirm Add (this should trigger the Bootstrap confirmation modal!)
-        var confirmBtn = form.Locator("#fd-add-submit");
-        await confirmBtn.ClickAsync();
-
-        // Locate the Bootstrap modal elements
-        var confirmationModal = Page.Locator("#confirmationModal");
-        var modalBody = Page.Locator("#confirmationModalBody");
-        var cancelBtn = Page.Locator("#confirmationModalCancelBtn");
-        var okBtn = Page.Locator("#confirmationModalConfirmBtn");
-
-        // Verify that the Bootstrap modal is shown and contains the duplicate warning message
-        await Expect(confirmationModal).ToBeVisibleAsync();
-        await Expect(modalBody).ToHaveTextAsync("The station 'Duplicate Station' already has this podcast. Are you sure you want to add it again?");
-
-        // Click Cancel on the modal (this should dismiss the modal and NOT submit the form)
-        await cancelBtn.ClickAsync();
-
-        // Verify that the modal is now hidden/dismissed
-        await Expect(confirmationModal).Not.ToBeVisibleAsync();
-
-        // Verify that the add form is still visible
-        await Expect(form).ToBeVisibleAsync();
-        await Expect(confirmBtn).ToBeVisibleAsync();
-
-        // Confirm Add again to trigger the modal again
-        await confirmBtn.ClickAsync();
-
-        // Verify modal is visible again
-        await Expect(confirmationModal).ToBeVisibleAsync();
-
-        // Click OK/Confirm on the modal (this should submit the form and complete successfully!)
-        await okBtn.ClickAsync();
-
-        // Verify that the modal is now hidden/dismissed
-        await Expect(confirmationModal).Not.ToBeVisibleAsync();
-
-        // Verify that the green success Toast notification appears!
         var toastBody = Page.Locator("#toast-body-text");
-        await Expect(toastBody).ToHaveTextAsync("Added podcast to: Duplicate Station", new() { Timeout = 10000 });
-
-        // Verify in the database that the feed was actually added TWICE to the station
         var client = new MongoClient("mongodb://localhost:27019");
-        var database = client.GetDatabase("OhrbobData");
-        var stationsCollection = database.GetCollection<Station>("StationCollection");
+        var stationsCollection = client.GetDatabase("OhrbobData").GetCollection<Station>("StationCollection");
+
+        // Clicking a checked station row deselects it and removes the podcast from the station.
+        await duplicateRow.Locator("[data-station-add]").ClickAsync();
+        await Expect(toastBody).ToHaveTextAsync("Removed podcast from: Duplicate Station", new() { Timeout = 10000 });
+        await Expect(duplicateRow).Not.ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bis-added\\b"));
+        await Expect(duplicateRow.Locator("[data-station-add]")).ToHaveAttributeAsync("aria-checked", "false");
+        await Expect(modal).ToBeVisibleAsync();
+        await Expect(picker).ToBeVisibleAsync();
+
+        var removedStation = await stationsCollection.Find(s => s.AccountId == _testAccountId && s.Name == "Duplicate Station").FirstOrDefaultAsync();
+        Assert.That(removedStation, Is.Not.Null);
+        Assert.That(removedStation.Feeds.Count(f => f == feedUrl), Is.EqualTo(0));
+        Assert.That(removedStation.Schedule.Feeds.Count(f => f.Url == feedUrl), Is.EqualTo(0));
+
+        // Selecting it again adds the podcast once; it can never be added twice to the same station.
+        await duplicateRow.Locator("[data-station-add]").ClickAsync();
+        await Expect(toastBody).ToHaveTextAsync("Added podcast to: Duplicate Station", new() { Timeout = 10000 });
+        await Expect(duplicateRow).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bis-added\\b"));
+
         var updatedStation = await stationsCollection.Find(s => s.AccountId == _testAccountId && s.Name == "Duplicate Station").FirstOrDefaultAsync();
         Assert.That(updatedStation, Is.Not.Null);
-        Assert.That(updatedStation.Feeds.Count(f => f == feedUrl), Is.EqualTo(2));
-        Assert.That(updatedStation.Schedule.Feeds.Count(f => f.Url == feedUrl), Is.EqualTo(2));
+        Assert.That(updatedStation.Feeds.Count(f => f == feedUrl), Is.EqualTo(1));
+        Assert.That(updatedStation.Schedule.Feeds.Count(f => f.Url == feedUrl), Is.EqualTo(1));
     }
 }

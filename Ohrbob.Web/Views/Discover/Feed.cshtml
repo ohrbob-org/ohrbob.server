@@ -455,47 +455,9 @@
                 <div class="fd-page-inner">
                     <p class="fd-eyebrow">add to a station</p>
 
-                    <form class="fd-add-form" id="fd-add-form" hx-boost="false"
-                          data-feed-url="@Model.FeedUrl" data-feed-title="@Model.Title">
-                        <input type="hidden" name="feedUrl" value="@Model.FeedUrl">
-                        <input type="hidden" name="feedTitle" value="@Model.Title">
-
-                        @if (hasStations)
-                        {
-                            <div class="fd-station-list">
-                                @foreach (var station in stations)
-                                {
-                                    var feedCount = station.Station.Feeds?.Length ?? 0;
-                                    <label class="fd-station">
-                                        <input class="fd-check" type="checkbox" name="stationIds"
-                                               value="@station.Station.Id"
-                                               data-feeds="@string.Join(";", station.Station.Feeds ?? Array.Empty<string>())">
-                                        <span class="fd-station-name">@station.Station.Name</span>
-                                        <span class="fd-station-meta">@feedCount @(feedCount == 1 ? "feed" : "feeds")</span>
-                                    </label>
-                                }
-                            </div>
-                        }
-
-                        <label class="fd-check-row">
-                            <input class="fd-check" type="checkbox" name="createNewStation" value="true"
-                                   id="fd-create-new" checked="@(!hasStations)">
-                            <span>Create a new station from this feed</span>
-                        </label>
-
-                        <div class="fd-new-station" id="fd-new-station-wrap" style="display:@(hasStations ? "none" : "block");">
-                            <label class="form-label" for="fd-new-station">New station name</label>
-                            <input class="form-control" id="fd-new-station" name="newStationName"
-                                   type="text" value="@Model.Title" autocomplete="off">
-                        </div>
-
-                        <div class="fd-add-actions">
-                            <button class="fd-btn fd-btn--accent" type="submit" id="fd-add-submit"
-                                    disabled="@(hasStations)">Add to station</button>
-                        </div>
-
-                        <p class="fd-status" id="fd-add-status" role="status"></p>
-                    </form>
+                    <div class="fd-add-form" id="fd-add-form">
+                        <partial name="_StationPicker" model="new StationPickerViewModel { FeedUrl = Model.FeedUrl, FeedTitle = Model.Title, Stations = stations }" />
+                    </div>
                 </div>
             </section>
 

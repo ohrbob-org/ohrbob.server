@@ -36,8 +36,10 @@
             countTo(element, Number(element.dataset.count));
         });
 
-        var form = root.querySelector('#fd-add-form');
-        if (form) updateAddState(form);
+        var picker = root.querySelector('[data-station-picker]');
+        if (picker && window.OhrbobStationPicker) {
+            window.OhrbobStationPicker.refreshPicker(picker);
+        }
 
         syncHeight(root);
     }
@@ -84,128 +86,4 @@
         syncHeight(root);
     });
 
-    /* ------------------------------------------------------------------
-       Add to station
-       ------------------------------------------------------------------ */
-    function selectedStations(form) {
-        return Array.prototype.slice.call(form.querySelectorAll('input[name="stationIds"]:checked'));
-    }
-
-    function updateAddState(form) {
-        var createNew = form.querySelector('#fd-create-new');
-        var wrap = form.querySelector('#fd-new-station-wrap');
-        var name = form.querySelector('#fd-new-station');
-        var submit = form.querySelector('#fd-add-submit');
-        if (!submit) return;
-
-        if (wrap) wrap.style.display = createNew && createNew.checked ? 'block' : 'none';
-
-        var hasSelection = selectedStations(form).length > 0;
-        var validNew = createNew && createNew.checked && name && name.value.trim().length > 0;
-        submit.disabled = !(hasSelection || validNew);
-    }
-
-    function toast(message, type) {
-        document.body.dispatchEvent(new CustomEvent('showToast', {
-            detail: { message: message, type: type || 'success' }
-        }));
-    }
-
-    function buildPayload(form) {
-        return {
-            feedUrl: form.dataset.feedUrl,
-            feedTitle: form.dataset.feedTitle,
-            stationIds: selectedStations(form).map(function (input) { return input.value; }),
-            createNewStation: !!(form.querySelector('#fd-create-new') && form.querySelector('#fd-create-new').checked),
-            newStationName: (form.querySelector('#fd-new-station') || {}).value || ''
-        };
-    }
-
-    function submitAdd(form, confirmed) {
-        var payload = buildPayload(form);
-        var submit = form.querySelector('#fd-add-submit');
-        var status = form.querySelector('#fd-add-status');
-
-        if (!confirmed) {
-            var already = selectedStations(form)
-                .filter(function (input) {
-                    return (input.getAttribute('data-feeds') || '').split(';').indexOf(payload.feedUrl) !== -1;
-                })
-                .map(function (input) {
-                    var row = input.closest('.fd-station');
-                    return row ? row.querySelector('.fd-station-name').textContent.trim() : 'that station';
-                });
-
-            if (already.length > 0) {
-                var message = already.length === 1
-                    ? 'The station \'' + already[0] + '\' already has this podcast. Are you sure you want to add it again?'
-                    : 'The stations ' + already.map(function (name) { return '\'' + name + '\''; }).join(', ') +
-                      ' already have this podcast. Are you sure you want to add it again?';
-                if (typeof window.showConfirmationModal === 'function') {
-                    window.showConfirmationModal(message, function () { submitAdd(form, true); });
-                    return;
-                }
-            }
-        }
-
-        if (submit) submit.disabled = true;
-
-        fetch('/Discover/AddFeed', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        })
-        .then(function (response) {
-            if (!response.ok) {
-                return response.text().then(function (text) {
-                    throw new Error(text || 'Could not add this feed.');
-                });
-            }
-
-            var trigger = response.headers.get('HX-Trigger');
-            if (trigger) {
-                try {
-                    var events = JSON.parse(trigger);
-                    Object.keys(events).forEach(function (name) {
-                        document.body.dispatchEvent(new CustomEvent(name, { detail: events[name] }));
-                    });
-                } catch (error) {
-                    // The server still added the feed; a missing toast is not fatal.
-                }
-            }
-
-            if (status) status.textContent = 'Feed added. Refresh your stations to see it.';
-        })
-        .catch(function (error) {
-            if (status) status.textContent = error.message;
-            toast(error.message || 'Could not add this feed.', 'danger');
-        })
-        .finally(function () {
-            if (submit) submit.disabled = false;
-        });
-    }
-
-    document.addEventListener('change', function (event) {
-        var form = event.target.closest('#fd-add-form');
-        if (!form) return;
-        updateAddState(form);
-        var root = rootOf(form);
-        if (root) syncHeight(root);
-    });
-
-    document.addEventListener('input', function (event) {
-        if (!event.target.closest('#fd-add-form')) return;
-        var form = event.target.closest('#fd-add-form');
-        if (!form) return;
-        updateAddState(form);
-        var root = rootOf(form);
-        if (root) syncHeight(root);
-    });
-
-    document.addEventListener('submit', function (event) {
-        var form = event.target.closest('#fd-add-form');
-        if (!form) return;
-        event.preventDefault();
-        submitAdd(form, false);
-    });
 })();

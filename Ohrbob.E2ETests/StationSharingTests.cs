@@ -208,8 +208,12 @@ public class StationSharingTests : E2EPageTest
         await Page.GotoAsync($"{_factory.ServerAddress}/s/{station.ShareCode}");
 
         await Page.Locator("button[title='Add this podcast to a station']").First.ClickAsync();
-        await Page.CheckAsync($"input[name='stationIds'][value='{target.Id}']");
-        await Page.Locator(".modal.show button[type='submit']:has-text('Confirm Add')").ClickAsync();
+        var modal = Page.Locator(".modal.show");
+        await Expect(modal).ToBeVisibleAsync(new() { Timeout = 15000 });
+        await modal.Locator($"[data-station-row][data-station-id='{target.Id}'] [data-station-add]").ClickAsync();
+        await Expect(modal.Locator("[data-station-row][data-station-id='" + target.Id + "']"))
+            .ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bis-added\\b"), new() { Timeout = 15000 });
+        await modal.Locator(".btn-close").ClickAsync();
         await Expect(Page.Locator(".modal.show")).ToHaveCountAsync(0, new() { Timeout = 15000 });
 
         var stations = _factory.Services.GetRequiredService<StationsApiService>();

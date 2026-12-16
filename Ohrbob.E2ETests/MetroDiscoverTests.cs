@@ -163,7 +163,6 @@ public class MetroDiscoverTests : E2EPageTest
 
         var card = SeededCard;
         var add = card.Locator(".card-feed-add");
-        var toggle = card.Locator(".podcast-details-toggle");
         var overlay = card.Locator(".podcast-details-overlay");
 
         var hidden = await Page.EvaluateAsync<string[]>(@"(title) => {
@@ -185,30 +184,87 @@ public class MetroDiscoverTests : E2EPageTest
         await Page.Mouse.MoveAsync(0, 0);
         await Page.WaitForTimeoutAsync(250);
 
-        await toggle.FocusAsync();
-        await Expect(add).ToHaveCSSAsync("opacity", "1");
         await add.FocusAsync();
         await Expect(add).ToHaveCSSAsync("opacity", "1");
 
-        await toggle.FocusAsync();
+        // The add square is a real keyboard target too — it opens the station selector modal.
         await Page.Keyboard.PressAsync("Enter");
-        await Expect(card).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bis-open\\b"));
-        await Expect(toggle).ToHaveAttributeAsync("aria-expanded", "true");
-        await Expect(overlay).ToBeVisibleAsync();
+        var modal = Page.Locator("#discover-station-modal");
+        await Expect(modal).ToBeVisibleAsync(new() { Timeout = 5000 });
+        await Expect(modal.Locator("[data-station-picker]")).ToBeVisibleAsync();
+        await modal.Locator(".btn-close").ClickAsync();
+        await Expect(modal).Not.ToBeVisibleAsync();
 
-        await Page.Keyboard.PressAsync("Escape");
-        await Expect(card).Not.ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bis-open\\b"));
-        await Expect(toggle).ToHaveAttributeAsync("aria-expanded", "false");
-
-        // The add square is a real keyboard target too — and it opens the feed details
-        // page before offering the station picker.
-        await add.FocusAsync();
-        var href = await add.GetAttributeAsync("href");
-        Assert.That(href, Does.Contain("/Discover/Feed"));
-        await Page.Keyboard.PressAsync("Enter");
+        // Clicking anywhere on the card except the "+" opens the feed details page.
+        await card.Locator(".podcast-details-toggle").ClickAsync();
         await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Discover/Feed"));
         await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 20000 });
         await Expect(Page.Locator(".fd-feed-title")).ToContainTextAsync(_seededFeed.Title);
+    }
+
+    [Test]
+    public async Task Discover_AddSquareOpensStationPicker_RowAddsAndEditOpensStation()
+    {
+        var stationsService = _factory.Services.GetRequiredService<StationsApiService>();
+        var station = await stationsService.CreateStationAsync(_accountId, new Station
+        {
+            AccountId = _accountId,
+            Name = $"Picker Target {Guid.NewGuid():N}",
+            Feeds = Array.Empty<string>()
+        });
+        Assert.That(station, Is.Not.Null);
+
+        await Page.GotoAsync($"{_factory.ServerAddress}/Discover");
+        await Expect(SeededCard).ToBeVisibleAsync(new() { Timeout = 15000 });
+
+        await SeededCard.Locator(".card-feed-add").ClickAsync();
+        var modal = Page.Locator("#discover-station-modal");
+        await Expect(modal).ToBeVisibleAsync(new() { Timeout = 10000 });
+        var picker = modal.Locator("[data-station-picker]");
+        await Expect(picker).ToHaveAttributeAsync("data-feed-url", _seededFeed.Url);
+
+        var row = picker.Locator($"[data-station-row][data-station-id='{station!.Id}']");
+        await Expect(row).ToBeVisibleAsync();
+        var editHref = await row.Locator(".station-picker-edit").GetAttributeAsync("href");
+        Assert.That(editHref, Is.EqualTo($"/Stations/Edit/{station.Id}"));
+
+        await row.Locator("[data-station-add]").ClickAsync();
+        await Expect(Page.Locator("#toast-body-text"))
+            .ToContainTextAsync($"Added podcast to: {station.Name}", new() { Timeout = 10000 });
+        await Expect(row).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bis-added\\b"));
+        await Expect(row.Locator("[data-station-add]")).ToHaveAttributeAsync("aria-checked", "true");
+        await Expect(modal).ToBeVisibleAsync();
+
+        var updated = await stationsService.GetStationByIdAsync(station.Id);
+        Assert.That(updated?.Feeds, Does.Contain(_seededFeed.Url));
+
+        // Clicking the checked row again deselects the podcast from the station.
+        await row.Locator("[data-station-add]").ClickAsync();
+        await Expect(Page.Locator("#toast-body-text"))
+            .ToContainTextAsync($"Removed podcast from: {station.Name}", new() { Timeout = 10000 });
+        await Expect(row).Not.ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bis-added\\b"));
+        await Expect(row.Locator("[data-station-add]")).ToHaveAttributeAsync("aria-checked", "false");
+        var afterRemove = await stationsService.GetStationByIdAsync(station.Id);
+        Assert.That(afterRemove?.Feeds, Does.Not.Contain(_seededFeed.Url));
+
+        // And selecting it again adds it once more.
+        await row.Locator("[data-station-add]").ClickAsync();
+        await Expect(Page.Locator("#toast-body-text"))
+            .ToContainTextAsync($"Added podcast to: {station.Name}", new() { Timeout = 10000 });
+        await Expect(row).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bis-added\\b"));
+
+        // The modal can also create a new station and add the podcast to it.
+        var newStationName = $"Picker Created {Guid.NewGuid():N}";
+        await picker.Locator("[data-station-new-name]").FillAsync(newStationName);
+        await picker.Locator("[data-station-create]").ClickAsync();
+        await Expect(picker.Locator("[data-station-status]"))
+            .ToContainTextAsync("Created station", new() { Timeout = 15000 });
+        var createdRow = picker.Locator("[data-station-row]", new() { HasTextString = newStationName });
+        await Expect(createdRow).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("\\bis-added\\b"));
+        await Expect(modal).ToBeVisibleAsync();
+
+        await row.Locator(".station-picker-edit").ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex($"/Stations/Edit/{System.Text.RegularExpressions.Regex.Escape(station.Id)}"));
     }
 
     [Test]
@@ -218,7 +274,7 @@ public class MetroDiscoverTests : E2EPageTest
         await Page.GotoAsync($"{_factory.ServerAddress}/Discover");
         await Expect(SeededCard).ToBeVisibleAsync(new() { Timeout = 15000 });
 
-        var href = await SeededCard.Locator(".card-feed-add").GetAttributeAsync("href");
+        var href = await SeededCard.Locator(".card-feed-title a").GetAttributeAsync("href");
         await Page.GotoAsync($"{_factory.ServerAddress}{href}");
         await Expect(Page.Locator(".feed-details")).ToBeVisibleAsync(new() { Timeout = 20000 });
 
@@ -257,7 +313,7 @@ public class MetroDiscoverTests : E2EPageTest
         await Page.GotoAsync($"{_factory.ServerAddress}/Discover");
         await Expect(SeededCard).ToBeVisibleAsync(new() { Timeout = 15000 });
 
-        var href = await SeededCard.Locator(".card-feed-add").GetAttributeAsync("href");
+        var href = await SeededCard.Locator(".card-feed-title a").GetAttributeAsync("href");
         Assert.That(href, Is.Not.Null.And.Not.Empty);
 
         await Page.GotoAsync($"{_factory.ServerAddress}{href}");
@@ -280,15 +336,14 @@ public class MetroDiscoverTests : E2EPageTest
         Assert.That(movedTransform, Is.Not.EqualTo(initialTransform));
 
         await Page.Locator("#fd-tab-add").ClickAsync();
-        await Expect(Page.Locator("#fd-add-form")).ToBeVisibleAsync();
-        await Page.Locator("#fd-create-new").CheckAsync();
-        await Expect(Page.Locator("#fd-new-station-wrap")).ToBeVisibleAsync();
+        var picker = Page.Locator("#fd-add-form [data-station-picker]");
+        await Expect(picker).ToBeVisibleAsync();
 
         var stationName = $"Feed Details {Guid.NewGuid():N}";
-        await Page.Locator("#fd-new-station").FillAsync(stationName);
-        await Page.Locator("#fd-add-submit").ClickAsync();
+        await picker.Locator("[data-station-new-name]").FillAsync(stationName);
+        await picker.Locator("[data-station-create]").ClickAsync();
 
-        await Expect(Page.Locator("#fd-add-status")).ToContainTextAsync("Feed added", new() { Timeout = 15000 });
+        await Expect(picker.Locator("[data-station-status]")).ToContainTextAsync("Created station", new() { Timeout = 15000 });
 
         var stations = await _factory.Services.GetRequiredService<StationsApiService>()
             .GetStationsByAccountIdAsync(_accountId);
@@ -331,7 +386,7 @@ public class MetroDiscoverTests : E2EPageTest
         await Page.GotoAsync($"{_factory.ServerAddress}/Discover");
         await Expect(SeededCard).ToBeVisibleAsync(new() { Timeout = 15000 });
 
-        await SeededCard.Locator(".podcast-details-toggle").ClickAsync();
+        await SeededCard.HoverAsync();
         await Expect(SeededCard.Locator(".podcast-details-overlay")).ToBeVisibleAsync();
 
         var m = await Page.EvaluateAsync<string[]>(@"(title) => {
@@ -347,17 +402,19 @@ public class MetroDiscoverTests : E2EPageTest
                     close ? getComputedStyle(close).display : 'missing',
                     img ? getComputedStyle(img).filter : 'missing',
                     img ? getComputedStyle(img).transform : 'missing',
-                    cardStyle.transform, cardStyle.boxShadow];
+                    cardStyle.transform, cardStyle.boxShadow,
+                    text.textDecorationLine];
         }", _seededFeed.Title);
 
         Assert.That(m[0], Is.EqualTo("none"), "no blur behind the description");
         Assert.That(m[1], Is.Not.EqualTo("rgba(0, 0, 0, 0)"), "the overlay is a flat ink scrim");
         Assert.That(m[2], Is.EqualTo("12px"), "description body text is 12 px");
-        Assert.That(m[4], Is.Not.EqualTo("missing"), "the overlay offers a close glyph");
+        Assert.That(m[4], Is.EqualTo("missing"), "the overlay has no close glyph");
         Assert.That(m[5], Is.EqualTo("none"), "the cover is not blurred");
         Assert.That(m[6], Is.EqualTo("none"), "the cover does not scale");
         Assert.That(m[7], Is.EqualTo("none"), "the card does not scale");
         Assert.That(m[8], Is.EqualTo("none"), "no shadow on the card");
+        Assert.That(m[9], Is.EqualTo("none"), "the description link is not underlined");
     }
 
     [Test]
@@ -465,12 +522,12 @@ public class MetroDiscoverTests : E2EPageTest
                 };
             };
 
-            card.querySelector('.podcast-details-toggle').focus();
+            card.focus();
             const first = ring(card);
 
             track.scrollLeft = track.scrollWidth;
             const lastCard = track.lastElementChild.querySelector('.card-feed');
-            lastCard.querySelector('.podcast-details-toggle').focus();
+            lastCard.focus();
             const last = ring(lastCard);
 
             return [first.width, first.style, first.color,
