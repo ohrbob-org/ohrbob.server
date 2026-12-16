@@ -1,6 +1,6 @@
 ﻿@using Ohrbob.Web.Models
 @{
-    ViewData["Title"] = "Discover feed";
+    ViewData["Title"] = "Discover podcast";
     var feeds = new List<PodcastSearchResult>
     {
         new()
@@ -33,9 +33,9 @@
     };
 }
 
-<partial name="_DemoHeader" model="@("discover feed")" />
+<partial name="_DemoHeader" model="@("discover podcast")" />
 
-<p class="metro-hint">The Discover result card. Hover the cover or the plus to open the feed details.</p>
+<p class="metro-hint">The Discover result card. Hover the cover or the plus to open the podcast details.</p>
 
 <div class="discover-results-grid">
     @foreach (var feed in feeds)

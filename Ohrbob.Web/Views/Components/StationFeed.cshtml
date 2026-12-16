@@ -1,7 +1,7 @@
 ﻿@using Ohrbob.Server.Shared.Data
 @using Ohrbob.Server.Shared.Requests
 @{
-    ViewData["Title"] = "Station feed";
+    ViewData["Title"] = "Station podcast";
     var now = DateTime.UtcNow;
 
     var cards = new List<StationFeedCardViewModel>
@@ -66,9 +66,9 @@
     };
 }
 
-<partial name="_DemoHeader" model="@("station feed")" />
+<partial name="_DemoHeader" model="@("station podcast")" />
 
-<p class="metro-hint">The rotation row: playback order, span and the feed actions menu, each in its own feed colour.</p>
+<p class="metro-hint">The rotation row: playback order, span and the podcast actions menu, each in its own podcast colour.</p>
 
 <div class="list-group" id="rotationContainer" style="max-width: 100%;">
     @foreach (var card in cards)

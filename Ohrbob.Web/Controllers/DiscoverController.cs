@@ -118,7 +118,7 @@ public class DiscoverController : Controller
 
         if (string.IsNullOrEmpty(request.FeedUrl) || string.IsNullOrEmpty(request.StationId))
         {
-            return StatusCode(422, "Invalid feed data.");
+            return StatusCode(422, "Invalid podcast data.");
         }
 
         var station = await _stationsService.GetStationByIdAsync(request.StationId);
@@ -151,7 +151,7 @@ public class DiscoverController : Controller
 
         if (string.IsNullOrEmpty(request.FeedUrl) || string.IsNullOrEmpty(request.FeedTitle))
         {
-            return StatusCode(422, "Invalid feed data.");
+            return StatusCode(422, "Invalid podcast data.");
         }
 
         if (!request.CreateNewStation && (request.StationIds == null || request.StationIds.Count == 0))
@@ -262,9 +262,9 @@ public class DiscoverController : Controller
         }
         catch (Exception)
         {
-            var payload = new { showToast = new { message = "Error adding feed.", type = "danger" } };
+            var payload = new { showToast = new { message = "Error adding podcast.", type = "danger" } };
             Response.Headers["HX-Trigger"] = System.Text.Json.JsonSerializer.Serialize(payload);
-            return StatusCode(422, "Error adding feed.");
+            return StatusCode(422, "Error adding podcast.");
         }
     }
 }

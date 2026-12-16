@@ -147,7 +147,7 @@ window.submitAddFeedJson = function (event, safeId) {
         } else {
             const text = await response.text();
             document.body.dispatchEvent(new CustomEvent('showToast', {
-                detail: { message: text || 'Failed to add feed.', type: 'danger' }
+                detail: { message: text || 'Failed to add podcast.', type: 'danger' }
             }));
             if (confirmBtn) confirmBtn.disabled = false;
         }
@@ -155,7 +155,7 @@ window.submitAddFeedJson = function (event, safeId) {
     .catch(err => {
         console.error('Error adding feed:', err);
         document.body.dispatchEvent(new CustomEvent('showToast', {
-            detail: { message: 'Network error adding feed.', type: 'danger' }
+            detail: { message: 'Network error adding podcast.', type: 'danger' }
         }));
         if (confirmBtn) confirmBtn.disabled = false;
     });
@@ -484,7 +484,7 @@ window.initMoveFeed = function (sourceStationId) {
                 const text = await response.text();
                 confirmBtn.disabled = false;
                 document.body.dispatchEvent(new CustomEvent('showToast', {
-                    detail: { message: text || 'Failed to move feed.', type: 'danger' }
+                    detail: { message: text || 'Failed to move podcast.', type: 'danger' }
                 }));
             }
         })
@@ -492,7 +492,7 @@ window.initMoveFeed = function (sourceStationId) {
             console.error('Error moving feed:', err);
             confirmBtn.disabled = false;
             document.body.dispatchEvent(new CustomEvent('showToast', {
-                detail: { message: 'Network error moving feed.', type: 'danger' }
+                detail: { message: 'Network error moving podcast.', type: 'danger' }
             }));
         });
     });

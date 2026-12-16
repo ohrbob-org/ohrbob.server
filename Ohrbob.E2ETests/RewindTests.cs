@@ -180,7 +180,7 @@ public class RewindTests : E2EPageTest
 
         // Keyboard navigation works and keeps the URL.
         await Page.Keyboard.PressAsync("ArrowRight");
-        await Expect(Page.Locator("[data-rewind-announcer]")).ToContainTextAsync("Slide 4 of 9: feeds");
+        await Expect(Page.Locator("[data-rewind-announcer]")).ToContainTextAsync("Slide 4 of 9: podcasts");
         Assert.That(Page.Url, Does.EndWith("/Rewind"));
 
         // The favorite podcast is the feed with the most listening time, with cover art.

@@ -9,7 +9,7 @@
         var div = document.createElement('div');
         div.className = 'feed-item';
         div.innerHTML = `
-            <input type="url" name="Feeds" class="form-control" placeholder="https://..." required aria-label="Feed URL" />
+            <input type="url" name="Feeds" class="form-control" placeholder="https://..." required aria-label="Podcast URL" />
             <button type="button" class="btn btn-ghost remove-feed">Remove</button>
         `;
         container.appendChild(div);

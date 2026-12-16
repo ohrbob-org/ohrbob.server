@@ -74,7 +74,7 @@
                             <tr><th scope="row">Plan</th><td><span class="account-plan @(isMorebob ? "is-morebob" : "")">@Model.Tier</span></td></tr>
                             <tr><th scope="row">Stations</th><td>@Model.StationCount / @Limit(Model.Limits.MaxStations)</td></tr>
                             <tr><th scope="row">Profiles</th><td>@Model.ProfileCount / @Limit(Model.Limits.MaxProfiles)</td></tr>
-                            <tr><th scope="row">Max feeds per station</th><td>@Limit(Model.Limits.MaxFeedsPerStation) (most used: @Model.MaxFeedsPerStationUsed)</td></tr>
+                            <tr><th scope="row">Max podcasts per station</th><td>@Limit(Model.Limits.MaxFeedsPerStation) (most used: @Model.MaxFeedsPerStationUsed)</td></tr>
                             <tr><th scope="row">Streaming</th><td>@(Model.Limits.StreamEnabled ? $"On (up to {Limit(Model.Limits.MaxConcurrentListeners)} simultaneous listeners)" : "Off")</td></tr>
                         </tbody>
                     </table>
@@ -103,7 +103,7 @@
                             <li>
                                 <i class="bi bi-check-lg" aria-hidden="true"></i>
                                 <span>
-                                    <span class="morebob-panel__feature-title">Unlimited Feeds</span>
+                                    <span class="morebob-panel__feature-title">Unlimited Podcasts</span>
                                     <span class="morebob-panel__feature-desc">Add any number of RSS, podcast, and news sources per station.</span>
                                 </span>
                             </li>

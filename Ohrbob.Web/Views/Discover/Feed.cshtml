@@ -60,7 +60,7 @@
     {
         NavId = "fdPivotNav",
         TrackId = "fdPivotNavTrack",
-        AriaLabel = "Feed sections",
+        AriaLabel = "Podcast sections",
         Tabs = new[]
         {
             new PanoramaTab { Id = "fd-tab-latest", Label = "latest", PaneId = "fd-page-latest", Active = true },
@@ -127,7 +127,7 @@
                         {
                             <a class="fd-btn" href="@Model.Link" target="_blank" rel="noopener">Visit website</a>
                         }
-                        <a class="fd-btn fd-btn--icon" href="@Model.FeedUrl" aria-label="RSS feed" title="RSS feed">
+                        <a class="fd-btn fd-btn--icon" href="@Model.FeedUrl" aria-label="RSS URL" title="RSS URL">
                             <i class="bi bi-rss" aria-hidden="true"></i>
                         </a>
                     </div>
@@ -170,7 +170,7 @@
                                 </span>
                                 <span class="tile-face tile-back">
                                     <span class="tile-back-title">@Model.ReleaseFrequency.ToLowerInvariant()</span>
-                                    <span class="tile-back-text">Based on the most recent episodes in the feed.</span>
+                                    <span class="tile-back-text">Based on the most recent episodes in the podcast.</span>
                                 </span>
                             </span>
                         </button>
@@ -227,7 +227,7 @@
                                 </span>
                                 <span class="tile-face tile-back">
                                     <span class="tile-back-title">@Model.Language.ToLowerInvariant()</span>
-                                    <span class="tile-back-text">The feed's declared language.</span>
+                                    <span class="tile-back-text">The podcast's declared language.</span>
                                 </span>
                             </span>
                         </button>
@@ -243,7 +243,7 @@
                                 </span>
                                 <span class="tile-face tile-back">
                                     <span class="tile-back-title">@(Model.Explicit ? "explicit" : "not explicit")</span>
-                                    <span class="tile-back-text">As declared by the feed.</span>
+                                    <span class="tile-back-text">As declared by the podcast.</span>
                                 </span>
                             </span>
                         </button>
@@ -324,7 +324,7 @@
                     @if (!isInStation)
                     {
                         <p class="fd-note">
-                            Add this feed to a station to listen to episodes in ohrbob.
+                            Add this podcast to a station to listen to episodes in ohrbob.
                             <button class="fd-note-link" type="button" data-panorama-goto="4">Add to a station</button>
                         </p>
                     }
@@ -332,7 +332,7 @@
                     <div class="episode-list" id="fd-episode-list">
                         @if (Model.Episodes.Count == 0)
                         {
-                            <p class="fd-empty" id="fd-empty-episodes">No episodes are available for this feed.</p>
+                            <p class="fd-empty" id="fd-empty-episodes">No episodes are available for this podcast.</p>
                         }
                         @foreach (var episode in Model.Episodes)
                         {
@@ -357,7 +357,7 @@
                     <p class="fd-eyebrow">explore similar shows</p>
                     @if (Model.Topics.Count == 0)
                     {
-                        <p class="fd-empty">No categories were declared by this feed.</p>
+                        <p class="fd-empty">No categories were declared by this podcast.</p>
                     }
                     else
                     {
@@ -391,7 +391,7 @@
             <!-- ==================== ABOUT ==================== -->
             <section class="tab-pane fd-pivot-page" id="fd-page-about" role="tabpanel" aria-labelledby="fd-tab-about" aria-hidden="true">
                 <div class="fd-page-inner">
-                    <p class="fd-eyebrow">feed details</p>
+                    <p class="fd-eyebrow">podcast details</p>
                     <dl class="fd-facts">
                         <div>
                             <dt>Release frequency</dt>
@@ -414,7 +414,7 @@
                             <dd>@(Model.Explicit ? "Yes" : "No")</dd>
                         </div>
                         <div>
-                            <dt>Feed URL</dt>
+                            <dt>Podcast URL</dt>
                             <dd class="fd-fact-url">@Model.FeedUrl</dd>
                         </div>
                         <div>
@@ -443,7 +443,7 @@
                     @if (!Model.HasFeedData)
                     {
                         <p class="fd-fineprint">
-                            PodcastIndex did not return live metadata for this feed. The page is showing
+                            PodcastIndex did not return live metadata for this podcast. The page is showing
                             the details available from Discover.
                         </p>
                     }

@@ -480,7 +480,7 @@ public class StationsController : Controller
         if (source == null || source.AccountId != accountId) return NotFound();
 
         var sourceEntry = source.Schedule?.Feeds?.FirstOrDefault(f => f.Url == request.FeedUrl);
-        if (sourceEntry == null) return ToastError("Feed is not in this station.", 422);
+        if (sourceEntry == null) return ToastError("Podcast is not in this station.", 422);
 
         string destName;
         try
@@ -527,7 +527,7 @@ public class StationsController : Controller
             else
             {
                 if (request.TargetStationId == request.SourceStationId)
-                    return ToastError("A feed cannot be moved to its own station.", 422);
+                    return ToastError("A podcast cannot be moved to its own station.", 422);
 
                 var target = await _stationsService.GetStationByIdAsync(request.TargetStationId!);
                 if (target == null || target.AccountId != accountId) return NotFound();
@@ -561,7 +561,7 @@ public class StationsController : Controller
         }
         catch (Exception)
         {
-            return ToastError("Feed was added to the destination but could not be removed from the source.", 422);
+            return ToastError("Podcast was added to the destination but could not be removed from the source.", 422);
         }
 
         return ToastSuccess($"Moved '{request.FeedTitle}' to '{destName}'");
@@ -597,11 +597,11 @@ public class StationsController : Controller
         }
 
         if (urls.Count == 0)
-            return ToastError("No feeds were found in that OPML file.", 422);
+            return ToastError("No podcasts were found in that OPML file.", 422);
 
         var result = await _stationsService.AddFeedsAsync(id, urls);
         if (result == null)
-            return ToastError("The feeds could not be imported.", 422);
+            return ToastError("The podcasts could not be imported.", 422);
 
         var message = BuildImportMessage(result);
         return result.Added.Count > 0 ? ToastSuccess(message) : ToastError(message, 422);
@@ -613,9 +613,9 @@ public class StationsController : Controller
         if (result.Added.Count > 0) parts.Add($"Imported {result.Added.Count}");
         if (result.AlreadyPresent.Count > 0) parts.Add($"{result.AlreadyPresent.Count} already present");
         if (result.Invalid.Count > 0) parts.Add($"{result.Invalid.Count} could not be read");
-        if (result.NotAddedDueToLimit.Count > 0) parts.Add($"{result.NotAddedDueToLimit.Count} skipped (feed limit reached)");
+        if (result.NotAddedDueToLimit.Count > 0) parts.Add($"{result.NotAddedDueToLimit.Count} skipped (podcast limit reached)");
 
-        if (parts.Count == 0) return "No feeds were imported.";
+        if (parts.Count == 0) return "No podcasts were imported.";
         return string.Join(", ", parts) + ".";
     }
 

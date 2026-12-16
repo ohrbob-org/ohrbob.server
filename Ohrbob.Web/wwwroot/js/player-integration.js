@@ -464,7 +464,7 @@
 
                 widget.setAttribute('station', state.stationName || 'Unknown Station');
                 widget.setAttribute('track', state.isCompiling ? 'Compiling Station...' : 'No Episodes Available');
-                widget.setAttribute('artist', state.isCompiling ? 'We are fetching the latest episodes.' : 'Please add some active feeds.');
+                widget.setAttribute('artist', state.isCompiling ? 'We are fetching the latest episodes.' : 'Please add some active podcasts.');
                 widget.removeAttribute('cover');
                 applyStationLink(state.stationId);
                 widget.removeAttribute('next-episode');

@@ -50,13 +50,13 @@
                 <label class="card-station-feed-span">
                     <span>
                         Span
-                        <i class="bi bi-question-circle" data-bs-toggle="tooltip" data-bs-placement="top" title="How many unplayed episodes this feed contributes on its turn before rotating to the next."></i>:
+                        <i class="bi bi-question-circle" data-bs-toggle="tooltip" data-bs-placement="top" title="How many unplayed episodes this podcast contributes on its turn before rotating to the next."></i>:
                     </span>
                     <input type="number" class="form-control form-control-sm episodes-input" min="1" max="99" value="@(feedSchedule.EpisodesToPlay < 1 ? 1 : feedSchedule.EpisodesToPlay)" />
                 </label>
 
                 <div class="dropdown">
-                    <button type="button" class="btn btn-link card-station-feed-menu feed-actions-menu" data-bs-toggle="dropdown" aria-expanded="false" title="Feed options">
+                    <button type="button" class="btn btn-link card-station-feed-menu feed-actions-menu" data-bs-toggle="dropdown" aria-expanded="false" title="Podcast options">
                         <i class="bi bi-three-dots-vertical"></i>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end">
@@ -64,7 +64,7 @@
                         <li><button type="button" class="dropdown-item refresh-feed"><i class="bi bi-arrow-clockwise me-2"></i>Refresh</button></li>
                         <li><button type="button" class="dropdown-item move-feed"><i class="bi bi-arrow-left-right me-2"></i>Move to another station</button></li>
                         <li><hr class="dropdown-divider"></li>
-                        <li><button type="button" class="dropdown-item feed-delete remove-feed"><i class="bi bi-trash3-fill me-2"></i>Delete feed</button></li>
+                        <li><button type="button" class="dropdown-item feed-delete remove-feed"><i class="bi bi-trash3-fill me-2"></i>Delete podcast</button></li>
                     </ul>
                 </div>
             </div>

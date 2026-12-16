@@ -103,7 +103,7 @@ public class DiscoverControllerTests
         Assert.That(result, Is.InstanceOf<ObjectResult>());
         var objResult = result as ObjectResult;
         Assert.That(objResult.StatusCode, Is.EqualTo(422));
-        Assert.That(objResult.Value, Is.EqualTo("Invalid feed data."));
+        Assert.That(objResult.Value, Is.EqualTo("Invalid podcast data."));
     }
 
     [Test]
