@@ -24,9 +24,14 @@
     {
         <header class="minimal-brandline">
             <div class="minimal-brandline__inner">
-                <a class="minimal-brandline__brand" asp-area="" asp-controller="Home" asp-action="Index">
-                    <img src="~/images/ohrbob-logo-white.svg" alt="" />
-                    <span class="minimal-brandline__name">ohrbob</span>
+                <a class="minimal-brandline__brand ohrbob-logo" asp-area="" asp-controller="Home" asp-action="Index">
+                    <span class="ohrbob-logo-icon">
+                        <img src="~/images/ohrbob-logo.svg" alt="" />
+                    </span>
+                    <span class="ohrbob-logo-text" aria-hidden="true">
+                        <span class="char-1">o</span><span class="char-2">h</span><span class="char-3">r</span><span class="char-4">b</span><span class="char-5">o</span><span class="char-6">b</span>
+                    </span>
+                    <span class="visually-hidden">ohrbob</span>
                 </a>
                 <span class="minimal-brandline__kicker">connect</span>
             </div>

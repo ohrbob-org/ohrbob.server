@@ -4373,6 +4373,13 @@ body.minimal-shell.metro-night {
     padding: 14px var(--landing-inset);
 }
 
+/* The minimal night shell is always dark, independent of the page theme:
+   pin its chrome so the white brandmark stays readable. */
+body.minimal-shell.metro-night .minimal-brandline {
+    background-color: #001957;
+    color: var(--metro-night-text);
+}
+
 .minimal-brandline__inner {
     display: flex;
     align-items: center;
@@ -4390,18 +4397,16 @@ body.minimal-shell.metro-night {
     text-decoration: none;
 }
 
-.minimal-brandline__brand img {
+.minimal-brandline__brand .ohrbob-logo-icon img {
+    display: block;
     width: 44px;
     height: 44px;
     object-fit: contain;
 }
 
-.minimal-brandline__name {
-    font-family: var(--metro-display);
+.minimal-brandline__brand .ohrbob-logo-text {
     font-size: 24px;
-    font-weight: 700;
     line-height: 1;
-    letter-spacing: -0.01em;
 }
 
 .minimal-brandline__kicker {
@@ -4424,6 +4429,7 @@ body.minimal-shell.metro-night {
 
 body.minimal-shell.metro-night .minimal-footer {
     border-color: var(--metro-night-border);
+    background-color: #0e0f13;
     color: var(--metro-night-faint);
 }
 
@@ -5050,6 +5056,9 @@ body:not(.metro-night) .onboarding-page.metro-night {
 }
 
 .onboarding-empty {
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
     padding: 24px 0;
     color: var(--metro-night-muted);
     text-align: center;
@@ -5062,7 +5071,7 @@ body:not(.metro-night) .onboarding-page.metro-night {
     left: 0;
     z-index: 1050;
     border-top: 1px solid var(--metro-night-border);
-    background: var(--metro-canvas);
+    background: #0e0f13;
     color: var(--metro-night-text);
 }
 

@@ -70,6 +70,28 @@ public class OnboardingControllerTests
     }
 
     [Test]
+    public async Task Finish_WhenNoFeedsSelected_DoesNotCreateStationOrCompleteOnboarding()
+    {
+        var logger = new Mock<ILogger<OhrbobApiService>>();
+        var options = Options.Create(new OhrbobApiOptions { BaseUrl = "https://test.api/", ApiKey = "k" });
+        var factory = new Mock<IHttpClientFactory>();
+        var profilesMock = new Mock<ProfilesApiService>(logger.Object, options, factory.Object);
+        var stationsMock = new Mock<StationsApiService>(logger.Object, options, factory.Object);
+        var accountMock = new Mock<AccountApiService>(logger.Object, options, factory.Object);
+
+        var controller = CreateController(profilesMock, stationsMock, accountMock);
+
+        var result = await controller.Finish(new List<string>(), "p1", "History");
+
+        stationsMock.Verify(s => s.CreateStationAsync(It.IsAny<string>(), It.IsAny<Station>()), Times.Never);
+        var redirect = result as RedirectToActionResult;
+        Assert.That(redirect, Is.Not.Null);
+        Assert.That(redirect!.ActionName, Is.EqualTo("Feeds"));
+        Assert.That(redirect.RouteValues!["profileId"], Is.EqualTo("p1"));
+        Assert.That(redirect.RouteValues!["stationName"], Is.EqualTo("History"));
+    }
+
+    [Test]
     public async Task CreateProfile_WhenAccountHasNoProfile_CreatesTheFirstProfile()
     {
         var logger = new Mock<ILogger<OhrbobApiService>>();
