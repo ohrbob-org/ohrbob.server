@@ -9,7 +9,7 @@
     <div class="onboarding-intro">
         <p class="onboarding-kicker">step 3 · podcasts</p>
         <h2 class="onboarding-subtitle">Fill "@ViewBag.StationName"</h2>
-        <p class="onboarding-hint">Search for your favorite podcasts and add them to your station.</p>
+        <p class="onboarding-hint">Search for your favorite podcasts and add at least one to your station.</p>
     </div>
 
     <div class="onboarding-card onboarding-card--wide">
@@ -26,16 +26,15 @@
         </div>
 
         <div id="search-results" class="row row-cols-1 row-cols-sm-2 g-2">
-            @if (Model != null && Model.Any())
-            {
-                <partial name="_FeedSearchResults" model="Model" />
-            }
+            <div class="col-12 onboarding-empty">
+                <p>Search for a podcast above to get started.</p>
+            </div>
         </div>
     </div>
 </div>
 
 <!-- Floating Finish Button -->
-<div class="onboarding-finishbar" id="finish-bar" style="display: none;">
+<div class="onboarding-finishbar" id="finish-bar">
     <div class="onboarding-finishbar__inner">
         <div class="onboarding-finishbar__count">
             <span id="selected-count" class="onboarding-count">0</span> <span>podcasts added</span>
@@ -45,21 +44,13 @@
             <input type="hidden" name="stationName" value="@ViewBag.StationName" />
             <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
             <!-- Hidden inputs added dynamically -->
-            <button type="submit" class="btn btn-primary onboarding-finishbar__button">Complete Setup <i class="bi bi-check-circle ms-2"></i></button>
+            <button type="submit" class="btn btn-primary onboarding-finishbar__button" disabled>Complete Setup <i class="bi bi-check-circle ms-2"></i></button>
         </form>
     </div>
 </div>
 
 <script>
     var selectedFeeds = new Set();
-
-    @if (Model != null && Model.Any())
-    {
-        foreach(var feed in Model)
-        {
-            <text>selectedFeeds.add("@Html.Raw(feed.Url)");</text>
-        }
-    }
 
     window.applyButtonStates = function() {
         document.querySelectorAll('.add-feed-btn').forEach(btn => {
@@ -68,6 +59,10 @@
                 btn.classList.remove('btn-outline-primary');
                 btn.classList.add('btn-success');
                 btn.innerHTML = '<i class="bi bi-check-circle"></i> Added';
+            } else {
+                btn.classList.remove('btn-success');
+                btn.classList.add('btn-outline-primary');
+                btn.innerHTML = '<i class="bi bi-plus-circle"></i> Add';
             }
         });
     };
@@ -91,11 +86,9 @@
             form.appendChild(input);
         });
 
-        if (selectedFeeds.size > 0) {
-            bar.style.display = 'block';
-        } else {
-            bar.style.display = 'none';
-        }
+        // At least one podcast must be picked manually before setup can complete.
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = selectedFeeds.size === 0;
     };
 
     if (typeof window.onboardingFeedsInitialized === 'undefined') {

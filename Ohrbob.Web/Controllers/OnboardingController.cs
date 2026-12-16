@@ -124,7 +124,7 @@ public class OnboardingController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Feeds(string profileId, string stationName, string? returnUrl = null)
+    public IActionResult Feeds(string profileId, string stationName, string? returnUrl = null)
     {
         if (string.IsNullOrEmpty(profileId) || string.IsNullOrEmpty(stationName))
             return RedirectToAction(nameof(Index), new { returnUrl });
@@ -133,11 +133,8 @@ public class OnboardingController : Controller
         ViewBag.StationName = stationName;
         ViewData["ReturnUrl"] = returnUrl;
         
-        // Auto-populate 4 podcasts based on station name
-        var results = await _podcastApi.SearchAsync(stationName ?? "Podcast");
-        var topResults = results?.Take(4).ToList() ?? new List<Ohrbob.Web.Models.PodcastSearchResult>();
-        
-        return View(topResults);
+        // The person picks their own podcasts; start with an empty selection.
+        return View(new List<Ohrbob.Web.Models.PodcastSearchResult>());
     }
 
     [HttpGet]
@@ -157,13 +154,23 @@ public class OnboardingController : Controller
         if (string.IsNullOrEmpty(accountId) || string.IsNullOrEmpty(profileId) || string.IsNullOrEmpty(stationName))
             throw new Exception($"Finish failed. accountId={accountId}, profileId={profileId}, stationName={stationName}");
 
+        var feedsToAdd = selectedFeeds?
+            .Where(feed => !string.IsNullOrWhiteSpace(feed))
+            .Distinct()
+            .ToArray() ?? Array.Empty<string>();
+
+        if (feedsToAdd.Length == 0)
+        {
+            // At least one podcast must be picked manually before finishing onboarding.
+            return RedirectToAction(nameof(Feeds), new { profileId, stationName, returnUrl });
+        }
 
         // Create Station
         var newStation = new Station
         {
             AccountId = accountId,
             Name = stationName,
-            Feeds = selectedFeeds?.ToArray() ?? Array.Empty<string>()
+            Feeds = feedsToAdd
         };
         var createdStation = await _stationsService.CreateStationAsync(accountId, newStation);
 

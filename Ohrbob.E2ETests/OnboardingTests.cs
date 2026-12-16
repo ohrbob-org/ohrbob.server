@@ -139,17 +139,23 @@ public class OnboardingTests : E2EPageTest
             Assert.That(feedsColumns[1], Is.EqualTo(1320).Within(2), "feeds brandline column");
         });
 
-        // The page auto-searches based on station name. Wait for results to appear.
-        // We look for the first add feed button.
+        // Podcasts must be picked manually: no automatic preselection based on station name.
+        var finishBtn = Page.Locator("#finish-form button[type='submit']");
+        await Expect(finishBtn).ToBeVisibleAsync();
+        await Expect(finishBtn).ToBeDisabledAsync();
+        await Expect(Page.Locator(".add-feed-btn")).ToHaveCountAsync(0);
+
+        // Search for podcasts manually. Wait for results to appear.
+        await Page.FillAsync("input[name='query']", "History");
+        await Page.Locator("input[name='query']").DispatchEventAsync("keyup");
         var addFeedBtn = Page.Locator(".add-feed-btn").First;
         await addFeedBtn.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
         
         // Click the first feed to add it
         await addFeedBtn.ClickAsync();
 
-        // The finish bar should now be visible and we can submit
-        var finishBtn = Page.Locator("#finish-form button[type='submit']");
-        await Expect(finishBtn).ToBeVisibleAsync();
+        // The finish button becomes enabled once at least one podcast is selected.
+        await Expect(finishBtn).ToBeEnabledAsync();
 
         var finishColumn = await Page.EvaluateAsync<double>(@"() => {
             const inner = document.querySelector('.onboarding-finishbar__inner');
