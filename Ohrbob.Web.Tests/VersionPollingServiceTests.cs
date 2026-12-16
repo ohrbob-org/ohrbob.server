@@ -25,7 +25,8 @@ public class VersionPollingServiceTests
     private static VersionPollingService CreateService(
         HttpMessageHandler apiHandler,
         HttpMessageHandler playerHandler,
-        BackendVersionCache cache)
+        BackendVersionCache cache,
+        Mock<ILogger<VersionPollingService>>? logger = null)
     {
         var apiClient = new HttpClient(apiHandler) { BaseAddress = new Uri("https://api.test/") };
         var playerClient = new HttpClient(playerHandler) { BaseAddress = new Uri("https://player.test/") };
@@ -38,8 +39,36 @@ public class VersionPollingServiceTests
             ApiKey = "key",
             PlayerApiUrl = "https://player.test/"
         });
-        var logger = new Mock<ILogger<VersionPollingService>>();
+        logger ??= new Mock<ILogger<VersionPollingService>>();
         return new VersionPollingService(factory.Object, options, cache, logger.Object);
+    }
+
+    private static void VerifyLog(
+        Mock<ILogger<VersionPollingService>> logger,
+        LogLevel level,
+        Times times)
+    {
+        logger.Verify(
+            x => x.Log(
+                level,
+                It.IsAny<EventId>(),
+                It.IsAny<It.IsAnyType>(),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            times);
+    }
+
+    private static Mock<HttpMessageHandler> CreateSwitchingHandler(Func<int, HttpResponseMessage> responseForCall)
+    {
+        var calls = 0;
+        var handler = new Mock<HttpMessageHandler>();
+        handler.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(() => responseForCall(++calls));
+        return handler;
     }
 
     [Test]
@@ -92,5 +121,81 @@ public class VersionPollingServiceTests
         Assert.That(cache.ApiReachable, Is.False);
         Assert.That(cache.ApiVersion, Is.EqualTo("unknown"));
         Assert.That(cache.PlayerReachable, Is.True);
+    }
+
+    [Test]
+    public async Task PollOnce_StartupFailure_LogsDebugInsteadOfWarning()
+    {
+        var apiHandler = new Mock<HttpMessageHandler>();
+        apiHandler.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("Connection refused"));
+        var playerHandler = CreateHandler(new HttpResponseMessage
+        {
+            StatusCode = HttpStatusCode.OK,
+            Content = new StringContent("""{"version":"player-sha","tag":"beta"}""")
+        });
+        var cache = new BackendVersionCache();
+        var logger = new Mock<ILogger<VersionPollingService>>();
+        var service = CreateService(apiHandler.Object, playerHandler.Object, cache, logger);
+
+        await service.PollOnceAsync(CancellationToken.None);
+
+        VerifyLog(logger, LogLevel.Warning, Times.Never());
+        VerifyLog(logger, LogLevel.Debug, Times.Once());
+    }
+
+    [Test]
+    public async Task PollOnce_TransitionToUnreachable_LogsWarningOnceAndRecoveryInfo()
+    {
+        var apiHandler = CreateSwitchingHandler(call => call switch
+        {
+            1 => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"version":"api-sha","tag":"beta"}""")
+            },
+            2 => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
+            _ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"version":"api-sha-2","tag":"beta"}""")
+            }
+        });
+        var playerHandler = CreateSwitchingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"version":"player-sha","tag":"beta"}""")
+        });
+        var cache = new BackendVersionCache();
+        var logger = new Mock<ILogger<VersionPollingService>>();
+        var service = CreateService(apiHandler.Object, playerHandler.Object, cache, logger);
+
+        await service.PollOnceAsync(CancellationToken.None);
+        await service.PollOnceAsync(CancellationToken.None);
+        await service.PollOnceAsync(CancellationToken.None);
+
+        VerifyLog(logger, LogLevel.Warning, Times.Once());
+        VerifyLog(logger, LogLevel.Information, Times.Once());
+        VerifyLog(logger, LogLevel.Error, Times.Never());
+    }
+
+    [Test]
+    public async Task PollOnce_PersistentFailure_WarnsOnlyAtThreshold()
+    {
+        var apiHandler = CreateSwitchingHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        var playerHandler = CreateSwitchingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"version":"player-sha","tag":"beta"}""")
+        });
+        var cache = new BackendVersionCache();
+        var logger = new Mock<ILogger<VersionPollingService>>();
+        var service = CreateService(apiHandler.Object, playerHandler.Object, cache, logger);
+
+        for (var i = 0; i < 15; i++)
+            await service.PollOnceAsync(CancellationToken.None);
+
+        VerifyLog(logger, LogLevel.Warning, Times.Once());
+        VerifyLog(logger, LogLevel.Debug, Times.Exactly(14));
     }
 }
