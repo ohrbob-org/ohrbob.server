@@ -167,6 +167,18 @@ public class OnboardingTests : E2EPageTest
         await Page.Locator("input[name='query']").PressSequentiallyAsync("History");
         var addFeedBtn = Page.Locator(".add-feed-btn").First;
         await addFeedBtn.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
+
+        // The search results htmx swap must not drop the night body class / chrome.
+        await Expect(Page.Locator("body.metro-night")).ToHaveCountAsync(1);
+        var chromeAfterSearch = await Page.EvaluateAsync<double[]>(@"() => {
+            const rgb = selector => {
+                const parts = getComputedStyle(document.querySelector(selector)).backgroundColor.match(/\d+/g).map(Number);
+                return parts[0] + parts[1] + parts[2];
+            };
+            return [rgb('.minimal-brandline'), rgb('.minimal-footer'), rgb('.onboarding-finishbar')];
+        }");
+        Assert.That(chromeAfterSearch, Is.All.LessThan(150),
+            "minimal night chrome must stay dark after the search swap");
         
         // Click the first feed to add it
         await addFeedBtn.ClickAsync();
