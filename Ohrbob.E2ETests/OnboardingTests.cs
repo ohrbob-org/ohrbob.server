@@ -139,6 +139,24 @@ public class OnboardingTests : E2EPageTest
             Assert.That(feedsColumns[1], Is.EqualTo(1320).Within(2), "feeds brandline column");
         });
 
+        // The minimal night chrome (brandline, footer, finish bar) must stay dark
+        // so the white logo remains visible, even when the browser theme is light.
+        var chrome = await Page.EvaluateAsync<double[]>(@"() => {
+            const rgb = selector => {
+                const parts = getComputedStyle(document.querySelector(selector)).backgroundColor.match(/\d+/g).map(Number);
+                return parts[0] + parts[1] + parts[2];
+            };
+            const logo = document.querySelector('.minimal-brandline img');
+            return [rgb('.minimal-brandline'), rgb('.minimal-footer'), rgb('.onboarding-finishbar'), logo ? logo.naturalWidth : 0];
+        }");
+        Assert.Multiple(() =>
+        {
+            Assert.That(chrome[0], Is.LessThan(150), "brandline must be dark");
+            Assert.That(chrome[1], Is.LessThan(150), "minimal footer must be dark");
+            Assert.That(chrome[2], Is.LessThan(150), "onboarding finish bar must be dark");
+            Assert.That(chrome[3], Is.GreaterThan(0), "brandline logo must load");
+        });
+
         // Podcasts must be picked manually: no automatic preselection based on station name.
         var finishBtn = Page.Locator("#finish-form button[type='submit']");
         await Expect(finishBtn).ToBeVisibleAsync();
@@ -146,8 +164,7 @@ public class OnboardingTests : E2EPageTest
         await Expect(Page.Locator(".add-feed-btn")).ToHaveCountAsync(0);
 
         // Search for podcasts manually. Wait for results to appear.
-        await Page.FillAsync("input[name='query']", "History");
-        await Page.Locator("input[name='query']").DispatchEventAsync("keyup");
+        await Page.Locator("input[name='query']").PressSequentiallyAsync("History");
         var addFeedBtn = Page.Locator(".add-feed-btn").First;
         await addFeedBtn.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
         
