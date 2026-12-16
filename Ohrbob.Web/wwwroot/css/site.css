@@ -5056,6 +5056,9 @@ body:not(.metro-night) .onboarding-page.metro-night {
 }
 
 .onboarding-empty {
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
     padding: 24px 0;
     color: var(--metro-night-muted);
     text-align: center;
