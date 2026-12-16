@@ -3,7 +3,10 @@
     // field and into the tinted preview next to the grid.
     function select(picker, key) {
         var input = picker.querySelector('[data-portrait-value]');
-        if (input) input.value = key;
+        if (input) {
+            input.value = key;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
 
         var option = picker.querySelector('.profile-portrait-option[data-portrait="' + key + '"]');
         picker.querySelectorAll('.profile-portrait-option').forEach(function (button) {
