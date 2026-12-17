@@ -228,18 +228,14 @@ public class MetroListenTests : E2EPageTest
     }
 
     [Test]
-    public async Task Stations_IndexAndCreateUseMetroLayout()
+    public async Task Stations_CreateUsesMetroLayout()
     {
         if (!await TestCasts.IsAvailableAsync())
         {
             Assert.Ignore($"podcast-testcasts is not reachable at {TestCasts.ConfigureBaseUrl}.");
         }
 
-        // The index mirrors the Listen grid and carries Edit/Delete in a hairline footer.
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Expect(Page.Locator(".page-head .metro-title")).ToContainTextAsync("stations");
-
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
         await Expect(Page.Locator(".form-narrow")).ToBeVisibleAsync();
         await Expect(Page.Locator(".feed-item")).ToHaveCountAsync(1);
 
@@ -257,14 +253,13 @@ public class MetroListenTests : E2EPageTest
         }));
         await Page.FillAsync("input[name='Feeds']", TestCasts.FeedUrl(slug));
         await Page.ClickAsync("input[type='submit']");
-        await Page.WaitForURLAsync("**/Stations", new() { Timeout = 15000 });
+        await Page.WaitForURLAsync("**/", new() { Timeout = 15000 });
 
-        var card = Page.Locator(".card-station--manage", new() { HasTextString = "Metro Manage Station" }).First;
+        await Expect(Page.Locator(".page-head__action")).ToHaveCountAsync(0);
+        var card = Page.Locator(".card-station", new() { HasTextString = "Metro Manage Station" }).First;
         await Expect(card).ToBeVisibleAsync(new() { Timeout = 15000 });
         await Expect(Page.Locator(".station-grid")).ToBeVisibleAsync();
         await Expect(card.Locator(".card-station-title")).ToContainTextAsync("Metro Manage Station");
-        await Expect(card.Locator(".card-station-footer a", new() { HasTextString = "Edit" })).ToBeVisibleAsync();
-        await Expect(card.Locator(".card-station-footer button", new() { HasTextString = "Delete" })).ToBeVisibleAsync();
     }
 
     private async Task<Station> CreateStationAsync(string name, string[] feedUrls, bool waitForEpisodes = true)

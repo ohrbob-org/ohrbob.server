@@ -792,8 +792,9 @@ button.profile-portrait-option.is-selected {
     display: flex;
     align-items: center;
     gap: 24px;
-    padding-top: 16px;
-    padding-bottom: 16px;
+    min-height: 88px;
+    padding-top: 0;
+    padding-bottom: 0;
 }
 
 .app-header--landing .app-header__inner {
@@ -825,10 +826,10 @@ button.profile-portrait-option.is-selected {
     display: inline-block;
     /* Symmetric vertical padding keeps the label on the app bar's centreline;
        the 5 px active bar still lives in the lower padding. */
-    padding: 9px 0;
+    padding: 12px 0;
     border-bottom: 0;
     color: var(--metro-muted);
-    font-size: 0.6875rem;
+    font-size: 0.8125rem;
     font-weight: 300;
     letter-spacing: 0.16em;
     line-height: 1;
@@ -882,8 +883,8 @@ button.profile-portrait-option.is-selected {
     border: 1px solid var(--metro-hairline);
     background: var(--metro-tile);
     color: var(--metro-muted);
-    font-size: 0.5625rem;
-    padding: 3px 5px;
+    font-size: 0.625rem;
+    padding: 4px 7px;
 }
 
 .app-profile-tier.is-morebob {
@@ -892,13 +893,13 @@ button.profile-portrait-option.is-selected {
     color: var(--metro-navy);
 }
 
-/* The header avatar stays a 34 px square even though the folded profile page
+/* The header avatar stays a 56 px square even though the folded profile page
    styles size .profile-avatar for the large profile cards. */
 .app-header .profile-avatar {
-    width: 34px;
-    height: 34px;
+    width: 56px;
+    height: 56px;
     aspect-ratio: auto;
-    font-size: 17px;
+    font-size: 28px;
     text-shadow: none;
 }
 
@@ -1956,6 +1957,12 @@ body.with-player .app-toast-container {
 .station-add:focus {
     background: var(--metro-orange);
     color: var(--metro-navy);
+}
+
+/* The profile grid tiles are shorter than the station mosaic; keep the add
+   tile aligned with the profile cards. */
+.profile-grid .profile-add {
+    min-height: 132px;
 }
 
 /* Listen empty state: type on the canvas, like the app's empty stations screen. */

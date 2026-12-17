@@ -66,7 +66,7 @@ public class ProfilesTests : E2EPageTest
 
         // Create a second profile.
         await Page.GotoAsync($"{_factory.ServerAddress}/Profiles");
-        await Page.ClickAsync(".page-head__action");
+        await Page.ClickAsync(".profile-add");
         await Page.FillAsync("input[name='Name']", "Secondary Profile");
         await Page.ClickAsync("input[type='submit']");
         await Page.WaitForURLAsync("**/Profiles");

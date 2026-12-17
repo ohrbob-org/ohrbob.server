@@ -47,9 +47,6 @@
     <div class="editor-pane__head">
         <h3 class="editor-pane__title d-none">Podcasts</h3>
         <div class="editor-pane__actions">
-            <a href="/Discover" class="editor-top-action" title="Discover podcasts">
-                <i class="bi bi-compass" aria-hidden="true"></i><span>discover</span>
-            </a>
             <div class="dropdown">
                 <button type="button" class="editor-top-action" id="shareMenuBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-haspopup="true">
                     <i class="bi bi-share" aria-hidden="true"></i><span>share</span>
@@ -193,7 +190,7 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <form asp-action="Delete" asp-route-id="@Model.Station.Id" method="post" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="/Stations" id="delete-station-form-edit" class="me-auto">
+                <form asp-action="Delete" asp-route-id="@Model.Station.Id" method="post" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="/" id="delete-station-form-edit" class="me-auto">
                     <button type="button" class="btn btn-outline-danger" id="deleteStationBtn">
                         <i class="bi bi-trash3-fill me-1"></i>Delete
                     </button>

@@ -148,12 +148,11 @@ public class AudioPlaybackTests : E2EPageTest
         await Page.GotoAsync(_factory.ServerAddress);
 
         // Create a station
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
         await Page.FillAsync("input[name='Name']", "Link Target Station");
         await Page.FillAsync("input[name='Feeds']", firstFeed);
         await Page.ClickAsync("input[type='submit']");
-        await Page.WaitForURLAsync("**/Stations", new() { Timeout = 10000 });
+        await Page.WaitForURLAsync("**/", new() { Timeout = 10000 });
 
         // Go to Home (Dashboard) and wait for the feed to be parsed
         await Page.GotoAsync(_factory.ServerAddress);
@@ -197,12 +196,11 @@ public class AudioPlaybackTests : E2EPageTest
         await Page.GotoAsync(_factory.ServerAddress);
 
         // Create a station
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
         await Page.FillAsync("input[name='Name']", "Pause State Station");
         await Page.FillAsync("input[name='Feeds']", firstFeed);
         await Page.ClickAsync("input[type='submit']");
-        await Page.WaitForURLAsync("**/Stations", new() { Timeout = 10000 });
+        await Page.WaitForURLAsync("**/", new() { Timeout = 10000 });
 
         // Go to Home (Dashboard) and wait for the feed to be parsed
         await Page.GotoAsync(_factory.ServerAddress);
@@ -262,8 +260,7 @@ public class AudioPlaybackTests : E2EPageTest
         await Page.GotoAsync(_factory.ServerAddress);
         
         // Go to Stations and Create
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
 
         // Fill form
         await Page.FillAsync("input[name='Name']", "Test E2E Station");
@@ -271,7 +268,7 @@ public class AudioPlaybackTests : E2EPageTest
         await Page.ClickAsync("input[type='submit']");
         
         // Wait for redirect to Stations list
-        await Page.WaitForURLAsync("**/Stations", new() { Timeout = 10000 });
+        await Page.WaitForURLAsync("**/", new() { Timeout = 10000 });
         
         // Now we are redirected to Stations index. Go to Home (Dashboard)
         await Page.GotoAsync(_factory.ServerAddress);
@@ -323,15 +320,14 @@ public class AudioPlaybackTests : E2EPageTest
 
         await Page.GotoAsync(_factory.ServerAddress);
         
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
 
         await Page.FillAsync("input[name='Name']", "Test E2E Station");
         await Page.FillAsync("input[name='Feeds']", firstFeed);
         await Page.ClickAsync("input[type='submit']");
         
         // Wait for redirect to Stations list
-        await Page.WaitForURLAsync("**/Stations", new() { Timeout = 10000 });
+        await Page.WaitForURLAsync("**/", new() { Timeout = 10000 });
         
         // Go to Home (Dashboard)
         await Page.GotoAsync(_factory.ServerAddress);
@@ -396,15 +392,14 @@ public class AudioPlaybackTests : E2EPageTest
 
         await Page.GotoAsync(_factory.ServerAddress);
         
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
 
         await Page.FillAsync("input[name='Name']", "Test E2E Station");
         await Page.FillAsync("input[name='Feeds']", firstFeed);
         await Page.ClickAsync("input[type='submit']");
         
         // Wait for redirect to Stations list
-        await Page.WaitForURLAsync("**/Stations", new() { Timeout = 10000 });
+        await Page.WaitForURLAsync("**/", new() { Timeout = 10000 });
         
         // Go to Home (Dashboard)
         await Page.GotoAsync(_factory.ServerAddress);
@@ -475,14 +470,13 @@ public class AudioPlaybackTests : E2EPageTest
 
         await Page.GotoAsync(_factory.ServerAddress);
         
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
 
         await Page.FillAsync("input[name='Name']", stationName);
         await Page.FillAsync("input[name='Feeds']", firstFeed);
         await Page.ClickAsync("input[type='submit']");
         
-        await Page.WaitForURLAsync("**/Stations", new() { Timeout = 10000 });
+        await Page.WaitForURLAsync("**/", new() { Timeout = 10000 });
         
         await Page.GotoAsync(_factory.ServerAddress);
 

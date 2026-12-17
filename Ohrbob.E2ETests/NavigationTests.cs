@@ -89,15 +89,14 @@ public class NavigationTests : E2EPageTest
         Page.PageError += (_, msg) => Console.WriteLine($"BROWSER ERROR: {msg}");
         
         // Create station. The profile menu no longer carries a Stations entry, so
-        // open the management page directly; the dropdown behaviour itself is
+        // open the create page directly; the dropdown behaviour itself is
         // asserted further down on the editor page.
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
         await Page.FillAsync("input[name='Name']", "Nav Test Station");
         await Page.FillAsync("input[name='Feeds']", firstFeed);
         await Page.ClickAsync("input[type='submit']");
         
-        await Page.WaitForURLAsync("**/Stations", new() { Timeout = 10000 });
+        await Page.WaitForURLAsync("**/", new() { Timeout = 10000 });
         await Page.GotoAsync(_factory.ServerAddress);
         Page.Console += (_, msg) => Console.WriteLine($"BROWSER CONSOLE: {msg.Text}");
         Page.PageError += (_, msg) => Console.WriteLine($"BROWSER ERROR: {msg}");

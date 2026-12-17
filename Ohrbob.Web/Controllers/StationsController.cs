@@ -33,15 +33,6 @@ public class StationsController : Controller
 
     private string? GetAccountId() => User.FindFirst(Consts.OhrbobAccountIdClaim)?.Value;
 
-    public async Task<IActionResult> Index()
-    {
-        var accountId = GetAccountId();
-        if (string.IsNullOrEmpty(accountId)) return Forbid();
-
-        var stations = await _stationsService.GetStationsByAccountIdAsync(accountId);
-        return View(stations ?? new List<Ohrbob.Server.Shared.Requests.StationWithFeedsDto>());
-    }
-
     [HttpGet]
     public IActionResult Create()
     {
@@ -77,7 +68,7 @@ public class StationsController : Controller
                 await _profilesService.AddStationToProfileAsync(activeId, created.Id);
             }
 
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction("Index", "Home");
         }
         catch (LimitExceededException ex)
         {
@@ -234,7 +225,7 @@ public class StationsController : Controller
         station.HostProfileId = existingStation.HostProfileId;
 
         await _stationsService.UpdateStationAsync(station);
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction("Index", "Home");
     }
 
     [HttpPost]
@@ -249,7 +240,7 @@ public class StationsController : Controller
             return NotFound();
 
         await _stationsService.DeleteStationAsync(id);
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction("Index", "Home");
     }
 
     [HttpPost]

@@ -74,15 +74,14 @@ public class StationsEditTests : E2EPageTest
         var firstFeed = feeds.First(l => !string.IsNullOrWhiteSpace(l));
 
         // Go to Stations and Create
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
         
         await Page.FillAsync("input[name='Name']", "Test Edit Station");
         await Page.FillAsync("input[name='Feeds']", firstFeed);
         await Page.ClickAsync("input[type='submit']");
         
         // Wait for redirect to Stations list
-        await Page.WaitForURLAsync("**/Stations", new() { Timeout = 10000 });
+        await Page.WaitForURLAsync("**/", new() { Timeout = 10000 });
         
         // Go to Home (Dashboard)
         await Page.GotoAsync(_factory.ServerAddress);
@@ -154,15 +153,14 @@ public class StationsEditTests : E2EPageTest
         var secondFeed = feeds.Skip(1).First(l => !string.IsNullOrWhiteSpace(l));
 
         // Go to Stations and Create
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
         
         await Page.FillAsync("input[name='Name']", "Test Feed Station");
         await Page.FillAsync("input[name='Feeds']", firstFeed);
         await Page.ClickAsync("input[type='submit']");
         
         // Wait for redirect to Stations list
-        await Page.WaitForURLAsync("**/Stations", new() { Timeout = 10000 });
+        await Page.WaitForURLAsync("**/", new() { Timeout = 10000 });
         
         // Go to Home (Dashboard)
         await Page.GotoAsync(_factory.ServerAddress);
@@ -338,15 +336,14 @@ public class StationsEditTests : E2EPageTest
         var firstFeed = feeds.First(l => !string.IsNullOrWhiteSpace(l));
 
         // Go to Stations and Create
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
         
         await Page.FillAsync("input[name='Name']", "Original Station Name");
         await Page.FillAsync("input[name='Feeds']", firstFeed);
         await Page.ClickAsync("input[type='submit']");
         
         // Wait for redirect to Stations list
-        await Page.WaitForURLAsync("**/Stations", new() { Timeout = 10000 });
+        await Page.WaitForURLAsync("**/", new() { Timeout = 10000 });
         
         // Go to Home (Dashboard)
         await Page.GotoAsync(_factory.ServerAddress);
@@ -413,15 +410,14 @@ public class StationsEditTests : E2EPageTest
         var firstFeed = feeds.First(l => !string.IsNullOrWhiteSpace(l));
 
         // Go to Stations and Create
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
         
         await Page.FillAsync("input[name='Name']", "Station To Delete");
         await Page.FillAsync("input[name='Feeds']", firstFeed);
         await Page.ClickAsync("input[type='submit']");
         
         // Wait for redirect to Stations list
-        await Page.WaitForURLAsync("**/Stations", new() { Timeout = 10000 });
+        await Page.WaitForURLAsync("**/", new() { Timeout = 10000 });
         
         // Go to Home (Dashboard)
         await Page.GotoAsync(_factory.ServerAddress);
@@ -451,9 +447,9 @@ public class StationsEditTests : E2EPageTest
         // Confirm deletion
         await Page.ClickAsync("#confirmationModalConfirmBtn");
         
-        // Should be taken back to the stations list
-        await Page.WaitForURLAsync("**/Stations", new() { Timeout = 15000 });
-        await Expect(Page.Locator(".page-head .metro-title")).ToContainTextAsync("stations", new() { Timeout = 10000 });
+        // Should be taken back to Listen
+        await Page.WaitForURLAsync("**/", new() { Timeout = 15000 });
+        await Expect(Page.Locator(".page-head .metro-title")).ToContainTextAsync("listen", new() { Timeout = 10000 });
         
         // The deleted station should no longer be listed
         await Expect(Page.Locator(".card-station", new PageLocatorOptions { HasTextString = "Station To Delete" })).ToHaveCountAsync(0);
@@ -867,8 +863,9 @@ public class StationsEditTests : E2EPageTest
         await Page.GotoAsync($"{url}/Stations/Edit/{station!.Id}");
         await Expect(Page.Locator("h1 #stationNameDisplay")).ToBeVisibleAsync(new() { Timeout = 10000 });
 
-        // Discover stays a standalone primary action.
-        await Expect(Page.Locator(".editor-top-action[href='/Discover']")).ToBeVisibleAsync();
+        // Discover is only available from the add button at the bottom of the list.
+        await Expect(Page.Locator(".editor-top-action[href='/Discover']")).ToHaveCountAsync(0);
+        await Expect(Page.Locator("#stationDiscoverBtn")).ToBeVisibleAsync();
 
         // Feed Url and Import OPML are menu items now, not standalone buttons.
         await Expect(Page.Locator("#stationMoreMenu #manualAddBtn.dropdown-item")).ToHaveCountAsync(1);
