@@ -58,24 +58,6 @@ public class StationsControllerTests
     }
 
     [Test]
-    public async Task Index_ReturnsViewWithStationsForCurrentUser()
-    {
-        var stations = new List<StationWithFeedsDto> { new StationWithFeedsDto { Station = new Station { Name = "Station 1" } } };
-        _stationsServiceMock
-            .Setup(s => s.GetStationsByAccountIdAsync(TestAccountId))
-            .ReturnsAsync(stations);
-
-        var result = await _controller.Index();
-
-        var viewResult = result as ViewResult;
-        Assert.That(viewResult, Is.Not.Null);
-        var model = viewResult.Model as List<StationWithFeedsDto>;
-        Assert.That(model, Is.Not.Null);
-        Assert.That(model.Count, Is.EqualTo(1));
-        Assert.That(model[0].Station.Name, Is.EqualTo("Station 1"));
-    }
-    
-    [Test]
     public void Create_Get_ReturnsView()
     {
         var result = _controller.Create();
@@ -96,7 +78,8 @@ public class StationsControllerTests
 
         var redirectResult = result as RedirectToActionResult;
         Assert.That(redirectResult, Is.Not.Null);
-        Assert.That(redirectResult.ActionName, Is.EqualTo(nameof(StationsController.Index)));
+        Assert.That(redirectResult!.ActionName, Is.EqualTo("Index"));
+        Assert.That(redirectResult.ControllerName, Is.EqualTo("Home"));
         
         _stationsServiceMock.Verify(s => s.CreateStationAsync(TestAccountId, It.Is<Station>(st => st.IsPublic == true)), Times.Once);
     }
@@ -135,7 +118,8 @@ public class StationsControllerTests
 
         var redirectResult = result as RedirectToActionResult;
         Assert.That(redirectResult, Is.Not.Null);
-        Assert.That(redirectResult.ActionName, Is.EqualTo(nameof(StationsController.Index)));
+        Assert.That(redirectResult!.ActionName, Is.EqualTo("Index"));
+        Assert.That(redirectResult.ControllerName, Is.EqualTo("Home"));
         
         _stationsServiceMock.Verify(s => s.DeleteStationAsync(stationId), Times.Once);
     }
@@ -199,7 +183,8 @@ public class StationsControllerTests
 
         var redirectResult = result as RedirectToActionResult;
         Assert.That(redirectResult, Is.Not.Null);
-        Assert.That(redirectResult.ActionName, Is.EqualTo(nameof(StationsController.Index)));
+        Assert.That(redirectResult!.ActionName, Is.EqualTo("Index"));
+        Assert.That(redirectResult.ControllerName, Is.EqualTo("Home"));
         
         _stationsServiceMock.Verify(s => s.UpdateStationAsync(It.Is<Station>(st => st.IsPublic == true)), Times.Once);
     }

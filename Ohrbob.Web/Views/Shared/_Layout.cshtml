@@ -1,10 +1,22 @@
 ﻿@using Microsoft.Extensions.Options
 @using Ohrbob.Web.Configuration
+@using Ohrbob.Server.Shared.Data
 @inject IOptions<LegalOptions> LegalOptions
 @inject IOptions<HtmxNavigationOptions> HtmxNavOptions
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+@inject Ohrbob.Web.Services.AccountApiService AccountService
 @{
     var isLandingPage = ViewData["LandingPage"] is true;
+    var tier = SubscriptionTier.Free;
+    if (User.Identity?.IsAuthenticated == true)
+    {
+        var accountId = User.FindFirst(Ohrbob.Web.Consts.OhrbobAccountIdClaim)?.Value;
+        if (!string.IsNullOrEmpty(accountId))
+        {
+            var account = await AccountService.GetAccountAsync(accountId);
+            tier = account?.Tier ?? SubscriptionTier.Free;
+        }
+    }
 
     bool IsHtmxEnabled(string controller, string action)
     {
@@ -54,6 +66,7 @@
             <nav class="app-nav" aria-label="Primary">
                 @if (User.Identity?.IsAuthenticated == true)
                 {
+                    <span class="badge app-profile-tier @(tier == SubscriptionTier.Morebob ? "is-morebob" : "")" title="Subscription tier">@tier</span>
                     <a class="app-nav-link" asp-area="" asp-controller="Discover" asp-action="Index" hx-boost="@(IsHtmxEnabled("Discover", "Index") ? "true" : "false")">Discover</a>
                     <a class="app-nav-link" asp-area="" asp-controller="Home" asp-action="Index" hx-boost="@(IsHtmxEnabled("Home", "Index") ? "true" : "false")">Listen</a>
                 }

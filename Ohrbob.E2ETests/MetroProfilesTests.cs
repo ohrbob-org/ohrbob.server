@@ -90,15 +90,18 @@ public class MetroProfilesTests : E2EPageTest
         Assert.That(m, Is.EqualTo(new[] { 0d, 64d, 0d }));
         await Expect(card.Locator(".profile-avatar img")).ToHaveCountAsync(1);
 
-        // The header avatar keeps its own 34 px square, independent of the card tile.
+        // The header avatar has its own 56 px square, independent of the card tile.
         var header = await Page.EvaluateAsync<double[]>(@"() => {
             const avatar = document.querySelector('#profileDropdown .profile-avatar');
             return [parseFloat(getComputedStyle(avatar).width),
                     parseFloat(getComputedStyle(avatar).height),
                     parseFloat(getComputedStyle(avatar).borderTopLeftRadius)];
         }");
-        Assert.That(header, Is.EqualTo(new[] { 34d, 34d, 0d }));
+        Assert.That(header, Is.EqualTo(new[] { 56d, 56d, 0d }));
         await Expect(Page.Locator("#profileDropdown .profile-avatar img")).ToHaveCountAsync(1);
+
+        await Expect(Page.Locator(".profile-grid .profile-add")).ToBeVisibleAsync();
+        await Expect(Page.Locator(".page-head__action")).ToHaveCountAsync(0);
 
         await Page.GotoAsync($"{_factory.ServerAddress}/Profiles/Create");
         var slider = Page.Locator("[data-hue-slider]");

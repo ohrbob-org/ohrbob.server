@@ -236,6 +236,19 @@ public class MetroAccountTests : E2EPageTest
         Assert.That(transform, Does.StartWith("translateX(-"));
         await Expect(Page.Locator("#accountTabsBack")).ToHaveCountAsync(0);
         await Expect(Page.Locator("#accountTabsNav")).ToHaveCountAsync(0);
+
+        // Jumping to a later tab keeps the tail of the previous tab visible on
+        // the left, so the strip still advertises that it can be panned back.
+        await Page.ClickAsync("#api-keys-tab");
+        await Page.WaitForTimeoutAsync(450);
+        var previousPeek = await Page.EvaluateAsync<double>(@"() => {
+            const nav = document.querySelector('#accountPivotNav').getBoundingClientRect();
+            const previous = document.querySelector('#appearance-tab').getBoundingClientRect();
+            const active = document.querySelector('#api-keys-tab').getBoundingClientRect();
+            return Math.min(previous.right, active.left) - Math.max(previous.left, nav.left);
+        }");
+        Assert.That(previousPeek, Is.GreaterThan(0),
+            "the previous tab stays partially visible left of the active tab");
     }
 
     [Test]

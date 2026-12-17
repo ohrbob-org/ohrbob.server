@@ -52,11 +52,20 @@
             return clampToViewport ? Math.min(raw, maxTranslate()) : raw;
         }
 
+        // Keep the tail of the previous tab visible so the row reads as a
+        // scrollable strip and users can see there is a tab to the left.
+        var previousTabPeek = 56;
+
         function navShift(index) {
             var tab = tabs[index];
             if (!tab) return 0;
             var padding = parseFloat(getComputedStyle(track).paddingLeft) || 0;
             var raw = -Math.max(0, tab.offsetLeft - padding);
+            if (index > 0) {
+                var previous = tabs[index - 1];
+                var gap = Math.max(0, tab.offsetLeft - (previous.offsetLeft + previous.offsetWidth));
+                raw += Math.min(previous.offsetWidth, previousTabPeek) + gap;
+            }
             var min = Math.min(0, nav.clientWidth - track.scrollWidth);
             return Math.max(min, raw);
         }

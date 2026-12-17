@@ -13,9 +13,6 @@
         <p class="metro-kicker" aria-hidden="true">your profiles</p>
         <h1 class="metro-title metro-title--compact">profiles</h1>
     </div>
-    <a asp-action="Create" class="page-head__action">
-        <i class="bi bi-plus-lg" aria-hidden="true"></i> new profile
-    </a>
 </div>
 
 <div class="profile-grid">
@@ -51,4 +48,9 @@
 
         </article>
     }
+
+    <a asp-action="Create" class="station-add profile-add" title="New profile">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+        <span class="station-add__label">new profile</span>
+    </a>
 </div>

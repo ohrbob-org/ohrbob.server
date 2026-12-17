@@ -147,8 +147,7 @@ public class CompilingStationTests : E2EPageTest
         await Page.GotoAsync(_factory.ServerAddress);
 
         // Create a new station with a nonexistent fresh feed URL
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
         await Page.FillAsync("input[name='Name']", "Fresh Station");
         await Page.FillAsync("input[name='Feeds']", "https://example.com/compiling-test-feed.xml");
         
@@ -156,7 +155,7 @@ public class CompilingStationTests : E2EPageTest
         var submitBtn = Page.Locator("input[type='submit']");
         await submitBtn.ClickAsync();
 
-        await Page.WaitForURLAsync("**/Stations");
+        await Page.WaitForURLAsync("**/");
         await Page.GotoAsync(_factory.ServerAddress);
 
         var stationCard = Page.Locator(".card-station", new PageLocatorOptions { HasTextString = "Fresh Station" }).First;
@@ -183,15 +182,14 @@ public class CompilingStationTests : E2EPageTest
     {
         var feedUrl = "https://example.com/compiling-test-feed.xml";
 
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
         await Page.FillAsync("input[name='Name']", "Finishing Station");
         await Page.FillAsync("input[name='Feeds']", feedUrl);
 
         var submitBtn = Page.Locator("input[type='submit']");
         await submitBtn.ClickAsync();
 
-        await Page.WaitForURLAsync("**/Stations");
+        await Page.WaitForURLAsync("**/");
         await Page.GotoAsync(_factory.ServerAddress);
 
         var stationCard = Page.Locator(".card-station", new PageLocatorOptions { HasTextString = "Finishing Station" }).First;
@@ -357,13 +355,12 @@ public class CompilingStationTests : E2EPageTest
         // Create 2 stations first (which is the Free tier limit)
         for (int i = 1; i <= 2; i++)
         {
-            await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-            await Page.ClickAsync("text=new station");
+            await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
             await Page.FillAsync("input[name='Name']", $"Station {i}");
             await Page.FillAsync("input[name='Feeds']", "https://example.com/compiling-test-feed.xml");
             var submitBtn = Page.Locator("input[type='submit']");
             await submitBtn.ClickAsync();
-            await Page.WaitForURLAsync("**/Stations");
+            await Page.WaitForURLAsync("**/");
         }
 
         // Go to Discover page
@@ -433,13 +430,12 @@ public class CompilingStationTests : E2EPageTest
         await Expect(modal).Not.ToBeVisibleAsync();
 
         // Go to Stations and create 1 station "Duplicate Station" with that dynamic feed URL
-        await Page.GotoAsync($"{_factory.ServerAddress}/Stations");
-        await Page.ClickAsync("text=new station");
+        await Page.GotoAsync($"{_factory.ServerAddress}/Stations/Create");
         await Page.FillAsync("input[name='Name']", "Duplicate Station");
         await Page.FillAsync("input[name='Feeds']", feedUrl);
         var submitBtn = Page.Locator("input[type='submit']");
         await submitBtn.ClickAsync();
-        await Page.WaitForURLAsync("**/Stations");
+        await Page.WaitForURLAsync("**/");
 
         // Return to Discover, search again and open the station selector modal.
         await Page.GotoAsync($"{_factory.ServerAddress}/Discover");
